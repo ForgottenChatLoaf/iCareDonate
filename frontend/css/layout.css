@@ -41,7 +41,7 @@
   border-bottom: 1px solid var(--border);
   box-shadow: 0 2px 8px rgba(20, 33, 61, 0.05);
   z-index: 1000;
-  transition: box-shadow var(--transition-normal), background-color var(--transition-normal);
+  transition: box-shadow 200ms ease, background-color 200ms ease, border-color 200ms ease;
 }
 
 .header-public.scrolled,
@@ -103,6 +103,23 @@
   display: flex;
   align-items: center;
   gap: 24px;
+  position: relative;
+}
+
+.nav-active-indicator {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  height: 2.5px;
+  background-color: var(--cobalt);
+  border-radius: var(--radius-full);
+  pointer-events: none;
+  opacity: 0;
+  transition: transform 260ms cubic-bezier(0.22, 1, 0.36, 1), width 260ms cubic-bezier(0.22, 1, 0.36, 1), opacity 180ms ease;
+}
+
+.nav-public__links.has-sliding-indicator .nav-link.active::after {
+  display: none;
 }
 
 .nav-link {
@@ -113,7 +130,69 @@
   text-decoration: none;
   padding: 8px 4px;
   position: relative;
-  transition: color var(--transition-fast);
+  transition: color 200ms ease;
+}
+
+/* Smooth anchor offset for sticky header */
+section[id],
+[data-nav-section] {
+  scroll-margin-top: calc(var(--header-height, 72px) + 16px);
+}
+
+/* Floating Back-to-Top Button (Public Pages) */
+.icd-back-to-top {
+  position: fixed;
+  right: 22px;
+  bottom: 24px;
+  z-index: 950;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  border: 1px solid var(--border, #E2E8F0);
+  background: var(--surface, #FFFFFF);
+  color: var(--cobalt, #1F4FA3);
+  box-shadow: 0 6px 18px rgba(15, 23, 42, 0.14);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  opacity: 0;
+  transform: translateY(12px) scale(0.95);
+  pointer-events: none;
+  transition: opacity 200ms ease, transform 200ms ease, background-color 180ms ease, color 180ms ease, box-shadow 180ms ease;
+}
+
+.icd-back-to-top.is-visible {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+  pointer-events: auto;
+}
+
+.icd-back-to-top:hover,
+.icd-back-to-top:focus-visible {
+  background: var(--cobalt, #1F4FA3);
+  color: #FFFFFF;
+  border-color: var(--cobalt, #1F4FA3);
+  box-shadow: 0 10px 24px rgba(31, 79, 163, 0.28);
+  outline: none;
+}
+
+@media (max-width: 600px) {
+  .icd-back-to-top {
+    right: 14px;
+    bottom: 16px;
+    width: 40px;
+    height: 40px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nav-active-indicator,
+  .icd-back-to-top,
+  .header-public,
+  .nav-public {
+    transition: none !important;
+  }
 }
 
 .nav-link:hover {

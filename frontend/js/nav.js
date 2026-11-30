@@ -172,10 +172,138 @@
     }
   }
 
+  function initSlidingNavIndicator() {
+    const navContainer = document.querySelector('.nav-public__links');
+    if (!navContainer) return;
+    const links = Array.from(navContainer.querySelectorAll('.nav-link'));
+    if (links.length === 0) return;
+
+    let indicator = navContainer.querySelector('.nav-active-indicator');
+    if (!indicator) {
+      indicator = document.createElement('span');
+      indicator.className = 'nav-active-indicator';
+      indicator.setAttribute('aria-hidden', 'true');
+      navContainer.appendChild(indicator);
+    }
+    navContainer.classList.add('has-sliding-indicator');
+
+    function moveToLink(target) {
+      if (!target || navContainer.offsetParent === null) {
+        indicator.style.opacity = '0';
+        return;
+      }
+      const cRect = navContainer.getBoundingClientRect();
+      const lRect = target.getBoundingClientRect();
+      const left = lRect.left - cRect.left;
+      indicator.style.width = `${Math.round(lRect.width)}px`;
+      indicator.style.transform = `translateX(${Math.round(left)}px)`;
+      indicator.style.opacity = '1';
+    }
+
+    function getActive() {
+      return navContainer.querySelector('.nav-link.active') || links[0];
+    }
+
+    links.forEach(link => {
+      link.addEventListener('mouseenter', () => moveToLink(link));
+      link.addEventListener('focus', () => moveToLink(link));
+    });
+    navContainer.addEventListener('mouseleave', () => moveToLink(getActive()));
+    window.addEventListener('resize', () => moveToLink(getActive()), { passive: true });
+
+    requestAnimationFrame(() => moveToLink(getActive()));
+  }
+
+  function initSmoothSectionNav() {
+    const prefersReduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const header = document.querySelector('.header-public');
+
+    document.querySelectorAll('a[href^="#"]').forEach(anchor => {
+      const hash = anchor.getAttribute('href');
+      if (!hash || hash === '#') return;
+      const target = document.querySelector(hash);
+      if (!target) return;
+
+      anchor.addEventListener('click', function(e) {
+        e.preventDefault();
+        const headerH = header ? header.offsetHeight : 72;
+        const top = target.getBoundingClientRect().top + window.scrollY - headerH - 12;
+        window.scrollTo({
+          top: Math.max(0, top),
+          behavior: prefersReduced ? 'auto' : 'smooth'
+        });
+        if (history.pushState) {
+          history.pushState(null, '', hash);
+        }
+      });
+    });
+
+    // Track in-page sections if anchor links match IDs on current page
+    const sectionLinks = Array.from(document.querySelectorAll('.nav-public__links .nav-link[href*="#"]'));
+    if (sectionLinks.length > 0 && 'IntersectionObserver' in window) {
+      const observed = sectionLinks
+        .map(link => {
+          const id = link.getAttribute('href').split('#')[1];
+          const el = id ? document.getElementById(id) : null;
+          return el ? { link, el } : null;
+        })
+        .filter(Boolean);
+
+      if (observed.length > 0) {
+        const io = new IntersectionObserver(entries => {
+          const visible = entries.filter(en => en.isIntersecting).sort((a, b) => b.intersectionRatio - a.intersectionRatio);
+          if (visible.length > 0) {
+            const topEl = visible[0].target;
+            observed.forEach(item => {
+              item.link.classList.toggle('active', item.el === topEl);
+            });
+            const activeItem = observed.find(item => item.el === topEl);
+            if (activeItem) {
+              activeItem.link.dispatchEvent(new Event('focus'));
+            }
+          }
+        }, { rootMargin: '-25% 0px -55% 0px', threshold: [0.1, 0.4] });
+        observed.forEach(item => io.observe(item.el));
+      }
+    }
+  }
+
+  function initBackToTop() {
+    // Only mount on public pages with substantial scroll height
+    if (!document.querySelector('.header-public')) return;
+    if (document.getElementById('icdBackToTop')) return;
+
+    const btn = document.createElement('button');
+    btn.id = 'icdBackToTop';
+    btn.type = 'button';
+    btn.className = 'icd-back-to-top';
+    btn.setAttribute('aria-label', 'Back to top');
+    btn.title = 'Back to top';
+    btn.innerHTML = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="18 15 12 9 6 15"/></svg>';
+    document.body.appendChild(btn);
+
+    function toggleVisibility() {
+      const isLongPage = document.documentElement.scrollHeight > window.innerHeight * 1.35;
+      btn.classList.toggle('is-visible', isLongPage && window.scrollY > 300);
+    }
+
+    btn.addEventListener('click', function() {
+      const prefersReduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      window.scrollTo({ top: 0, behavior: prefersReduced ? 'auto' : 'smooth' });
+    });
+
+    window.addEventListener('scroll', toggleVisibility, { passive: true });
+    window.addEventListener('resize', toggleVisibility, { passive: true });
+    toggleVisibility();
+  }
+
   document.addEventListener('DOMContentLoaded', function() {
     initHeaderScroll();
     initMobileMenu();
     highlightActiveLink();
     updateAuthNavigation();
+    initSlidingNavIndicator();
+    initSmoothSectionNav();
+    initBackToTop();
   });
 })();

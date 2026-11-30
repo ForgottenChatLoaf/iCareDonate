@@ -589,23 +589,53 @@
   let currentNotifFilter = 'all';
   let cachedNotifsList = [];
 
+  function updateNotifBadgeUI(badgeEl, unreadCount) {
+    if (!badgeEl) return;
+    const count = Math.max(0, Number(unreadCount) || 0);
+    const prevCount = badgeEl.dataset.prevCount !== undefined ? Number(badgeEl.dataset.prevCount) : null;
+    badgeEl.dataset.prevCount = String(count);
+
+    if (count > 0) {
+      badgeEl.classList.remove('icd-notif-badge--hiding');
+      badgeEl.textContent = String(count);
+      badgeEl.style.display = 'inline-block';
+      if (prevCount === null || prevCount !== count) {
+        badgeEl.classList.remove('icd-notif-badge--pop');
+        void badgeEl.offsetWidth;
+        badgeEl.classList.add('icd-notif-badge--pop');
+      }
+    } else {
+      if (badgeEl.style.display !== 'none' && prevCount !== null && prevCount > 0) {
+        badgeEl.classList.add('icd-notif-badge--hiding');
+        setTimeout(function() {
+          if (Number(badgeEl.dataset.prevCount) === 0) {
+            badgeEl.style.display = 'none';
+            badgeEl.classList.remove('icd-notif-badge--hiding');
+          }
+        }, 200);
+      } else {
+        badgeEl.style.display = 'none';
+      }
+      badgeEl.textContent = '0';
+    }
+  }
+
   async function refreshSidebarNotifBadge() {
     const notifBadge = document.getElementById('sidebarNotifBadge');
     if (!notifBadge) return;
     try {
       const res = await fetchWithAuth('/actions/notifications.php');
       if (!res.ok) {
-        notifBadge.style.display = 'none';
+        updateNotifBadgeUI(notifBadge, 0);
         return;
       }
       const data = await res.json();
       if (data && data.success) {
         const unreadCount = Number(data.unread_count ?? (Array.isArray(data.notifications) ? data.notifications.filter(n => !n.is_read).length : 0));
-        notifBadge.textContent = String(Math.max(0, unreadCount));
-        notifBadge.style.display = unreadCount > 0 ? 'inline-block' : 'none';
+        updateNotifBadgeUI(notifBadge, unreadCount);
       }
     } catch (e) {
-      notifBadge.style.display = 'none';
+      updateNotifBadgeUI(notifBadge, 0);
     }
   }
 
@@ -628,10 +658,7 @@
 
     const unreadCount = cachedNotifsList.filter(n => !n.is_read).length;
     const notifBadge = document.getElementById('sidebarNotifBadge');
-    if (notifBadge) {
-      notifBadge.textContent = unreadCount;
-      notifBadge.style.display = unreadCount > 0 ? 'inline-block' : 'none';
-    }
+    updateNotifBadgeUI(notifBadge, unreadCount);
 
     const tabUnread = document.getElementById('notifTab-unread');
     if (tabUnread) {
@@ -1233,11 +1260,57 @@
   window.handleMarkAllRead = handleMarkAllRead;
   window.markAllRead = handleMarkAllRead;
 
+  function initUserSidebarDrawerUX() {
+    const sidebar = document.querySelector('.user-sidebar');
+    if (!sidebar || sidebar.dataset.icdDrawerBound) return;
+    sidebar.dataset.icdDrawerBound = '1';
+
+    const backdrop = document.getElementById('sidebarBackdrop');
+    const toggleBtn = document.getElementById('userSidebarToggle');
+
+    function closeDrawer() {
+      sidebar.classList.remove('sidebar-open');
+      if (backdrop) backdrop.classList.remove('is-active');
+      if (toggleBtn) toggleBtn.setAttribute('aria-expanded', 'false');
+    }
+
+    const brand = sidebar.querySelector('.brand-sidebar-container');
+    if (brand && !brand.querySelector('.sidebar-mobile-close')) {
+      const closeBtn = document.createElement('button');
+      closeBtn.type = 'button';
+      closeBtn.className = 'sidebar-mobile-close';
+      closeBtn.setAttribute('aria-label', 'Close navigation menu');
+      closeBtn.innerHTML = '&times;';
+      closeBtn.addEventListener('click', closeDrawer);
+      brand.appendChild(closeBtn);
+    }
+
+    sidebar.querySelectorAll('.sidebar-link').forEach(function(link) {
+      link.addEventListener('click', function() {
+        if (window.innerWidth <= 900) {
+          closeDrawer();
+        }
+      });
+    });
+
+    let wasOpen = sidebar.classList.contains('sidebar-open');
+    const obs = new MutationObserver(function() {
+      const isOpen = sidebar.classList.contains('sidebar-open');
+      document.body.classList.toggle('nav-drawer-open', isOpen);
+      if (wasOpen && !isOpen && toggleBtn && window.innerWidth <= 900) {
+        try { toggleBtn.focus(); } catch (e) {}
+      }
+      wasOpen = isOpen;
+    });
+    obs.observe(sidebar, { attributes: true, attributeFilter: ['class'] });
+  }
+
   document.addEventListener('DOMContentLoaded', function() {
     if (checkUserSession()) {
       setupActiveNav();
       setupTopbarUser();
       initLogoutModal();
+      initUserSidebarDrawerUX();
 
       // Automatically sync unread notification badge across all pages
       refreshSidebarNotifBadge();

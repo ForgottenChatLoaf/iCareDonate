@@ -619,12 +619,58 @@
     });
   }
 
+  function initPortalSidebarDrawerUX() {
+    const sidebar = document.querySelector('.admin-sidebar');
+    if (!sidebar || sidebar.dataset.icdDrawerBound) return;
+    sidebar.dataset.icdDrawerBound = '1';
+
+    const backdrop = document.getElementById('sidebarBackdrop');
+    const toggleBtn = document.getElementById('adminSidebarToggle');
+
+    function closeDrawer() {
+      sidebar.classList.remove('sidebar-open');
+      if (backdrop) backdrop.classList.remove('is-active');
+      if (toggleBtn) toggleBtn.setAttribute('aria-expanded', 'false');
+    }
+
+    const brand = sidebar.querySelector('.brand-sidebar-container');
+    if (brand && !brand.querySelector('.sidebar-mobile-close')) {
+      const closeBtn = document.createElement('button');
+      closeBtn.type = 'button';
+      closeBtn.className = 'sidebar-mobile-close';
+      closeBtn.setAttribute('aria-label', 'Close navigation menu');
+      closeBtn.innerHTML = '&times;';
+      closeBtn.addEventListener('click', closeDrawer);
+      brand.appendChild(closeBtn);
+    }
+
+    sidebar.querySelectorAll('.sidebar-link').forEach(function(link) {
+      link.addEventListener('click', function() {
+        if (window.innerWidth <= 900) {
+          closeDrawer();
+        }
+      });
+    });
+
+    let wasOpen = sidebar.classList.contains('sidebar-open');
+    const obs = new MutationObserver(function() {
+      const isOpen = sidebar.classList.contains('sidebar-open');
+      document.body.classList.toggle('nav-drawer-open', isOpen);
+      if (wasOpen && !isOpen && toggleBtn && window.innerWidth <= 900) {
+        try { toggleBtn.focus(); } catch (e) {}
+      }
+      wasOpen = isOpen;
+    });
+    obs.observe(sidebar, { attributes: true, attributeFilter: ['class'] });
+  }
+
   document.addEventListener('DOMContentLoaded', function() {
     if (checkAdminSession()) {
       setupAdminNav();
       setupAdminTopbarUser();
       initLogoutModal();
       initGlobalDialogUX();
+      initPortalSidebarDrawerUX();
     }
   });
 
