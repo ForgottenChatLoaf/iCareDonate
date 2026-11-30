@@ -39,13 +39,14 @@ if (file_exists($envFile)) {
 $appEnv  = strtolower((string)(getenv('APP_ENV') ?: 'development'));
 $isProd  = ($appEnv === 'production' || getenv('RENDER') !== false);
 
-$host    = getenv('DB_HOST')     ?: ($isProd ? '' : '127.0.0.1');
-$port    = getenv('DB_PORT')     ?: '3306';
-$dbName  = getenv('DB_DATABASE') ?: ($isProd ? '' : 'icaredonate');
-$dbUser  = getenv('DB_USERNAME') ?: ($isProd ? '' : 'root');
-$dbPass  = getenv('DB_PASSWORD') ?: '';
-$sslCa   = getenv('DB_SSL_CA')   ?: '';
-$charset = 'utf8mb4';
+$host     = getenv('DB_HOST')       ?: ($isProd ? '' : '127.0.0.1');
+$port     = getenv('DB_PORT')       ?: '3306';
+$dbName   = getenv('DB_DATABASE')   ?: ($isProd ? '' : 'icaredonate');
+$dbUser   = getenv('DB_USERNAME')   ?: ($isProd ? '' : 'root');
+$dbPass   = getenv('DB_PASSWORD')   ?: '';
+$sslCa    = getenv('DB_SSL_CA')     ?: '';
+$sslCaPem = getenv('DB_SSL_CA_PEM') ?: '';
+$charset  = 'utf8mb4';
 
 $pdo = null;
 if ($isProd && ($host === '' || $dbName === '' || $dbUser === '')) {
@@ -58,9 +59,24 @@ if ($isProd && ($host === '' || $dbName === '' || $dbUser === '')) {
         PDO::ATTR_EMULATE_PREPARES   => false,
     ];
 
-    // Add SSL CA cert for Aiven / remote MySQL (SSL-REQUIRED connections)
-    if ($sslCa && file_exists($sslCa)) {
-        $options[PDO::MYSQL_ATTR_SSL_CA]               = $sslCa;
+    // Resolve SSL CA certificate for TiDB Cloud / remote MySQL (always verify server cert)
+    $resolvedCa = '';
+    if ($sslCa !== '' && file_exists($sslCa)) {
+        $resolvedCa = $sslCa;
+    } elseif ($sslCaPem !== '') {
+        $tmpCaPath = sys_get_temp_dir() . '/icd_tidb_ca.pem';
+        if (!file_exists($tmpCaPath) || sha1_file($tmpCaPath) !== sha1($sslCaPem)) {
+            @file_put_contents($tmpCaPath, str_replace("\\n", "\n", $sslCaPem));
+        }
+        if (file_exists($tmpCaPath)) {
+            $resolvedCa = $tmpCaPath;
+        }
+    } elseif (($isProd || str_contains($host, 'tidbcloud.com')) && file_exists('/etc/ssl/certs/ca-certificates.crt')) {
+        $resolvedCa = '/etc/ssl/certs/ca-certificates.crt';
+    }
+
+    if ($resolvedCa !== '') {
+        $options[PDO::MYSQL_ATTR_SSL_CA]               = $resolvedCa;
         $options[PDO::MYSQL_ATTR_SSL_VERIFY_SERVER_CERT] = true;
     }
 
