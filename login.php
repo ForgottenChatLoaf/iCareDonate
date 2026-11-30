@@ -15,7 +15,8 @@ require_once __DIR__ . '/includes/auth.php';
 // If already logged in, redirect to the right portal
 if (isLoggedIn()) {
     $root = _icd_root();
-    if (currentRole() === 'admin') {
+    $adminRoles = ['admin', 'head_admin', 'superadmin', 'donation_admin', 'campaign_admin', 'moderator', 'support_admin'];
+    if (in_array(currentRole(), $adminRoles, true)) {
         header('Location: ' . $root . ICD_REDIRECT_ADMIN);
     } else {
         header('Location: ' . $root . ICD_REDIRECT_USER);

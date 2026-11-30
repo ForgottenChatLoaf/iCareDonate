@@ -20,6 +20,11 @@ require_once __DIR__ . '/includes/database.php';
 
 $isCli = (php_sapi_name() === 'cli');
 
+if (getenv('APP_ENV') === 'production') {
+    http_response_code(403);
+    exit('403 Forbidden: Disabled in production.');
+}
+
 // If accessed via web, enforce strict localhost-only access
 if (!$isCli) {
     $remoteAddr = $_SERVER['REMOTE_ADDR'] ?? '';

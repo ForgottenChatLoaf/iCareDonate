@@ -130,7 +130,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 exit;
             }
             // Check for in-progress handovers
-            $activeAlloc = (int)$pdo->query("SELECT COUNT(*) FROM donation_allocations WHERE request_id = {$reqId} AND status IN ('preparing','ready_for_handover','completed')")->fetchColumn();
+            $allocStmt = $pdo->prepare("SELECT COUNT(*) FROM donation_allocations WHERE request_id = :rid AND status IN ('preparing','ready_for_handover','completed')");
+            $allocStmt->execute([':rid' => $reqId]);
+            $activeAlloc = (int)$allocStmt->fetchColumn();
             if ($activeAlloc > 0) {
                 http_response_code(409);
                 echo json_encode(['success' => false, 'message' => 'Cannot cancel a request with an active or completed handover allocation.']);

@@ -142,6 +142,11 @@ if ($method === 'GET') {
 // ─────────────────────────────────────────────────────────────
 if ($method === 'POST') {
     // $payload and $action already parsed above
+    if (($memberUserId !== null || $isAdmin) && !icd_verify_csrf_request($payload)) {
+        http_response_code(403);
+        echo json_encode(['success' => false, 'error' => 'Invalid security token. Please refresh and try again.']);
+        exit;
+    }
 
     // --- Admin Actions ---
     if ($isAdmin && in_array($action, ['admin_reply', 'update_status'], true)) {

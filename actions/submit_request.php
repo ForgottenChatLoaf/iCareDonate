@@ -223,21 +223,63 @@ try {
         exit;
     }
 
-    // Handle optional proof file upload
+    // Handle optional proof file upload (size, MIME, and Apache 2.4 execution-blocking)
     $proofFilePath = null;
     $proofFile = $_FILES['proof_file'] ?? ($_FILES['proof'] ?? ($_FILES['proof_doc'] ?? null));
-    if ($proofFile && is_array($proofFile) && !empty($proofFile['name']) && $proofFile['error'] === UPLOAD_ERR_OK) {
+    if ($proofFile && is_array($proofFile) && !empty($proofFile['name'])) {
+        if ($proofFile['error'] !== UPLOAD_ERR_OK) {
+            $pdo->rollBack();
+            http_response_code(422);
+            echo json_encode(['success' => false, 'message' => 'Proof document upload failed. Please try again.']);
+            exit;
+        }
+        $maxProofBytes = 5 * 1024 * 1024;
+        if ((int)($proofFile['size'] ?? 0) > $maxProofBytes) {
+            $pdo->rollBack();
+            http_response_code(422);
+            echo json_encode(['success' => false, 'message' => 'Proof document exceeds the 5MB size limit.']);
+            exit;
+        }
+
+        $finfo = finfo_open(FILEINFO_MIME_TYPE);
+        $mime = $finfo ? (string)finfo_file($finfo, $proofFile['tmp_name']) : '';
+        if ($finfo) {
+            finfo_close($finfo);
+        }
+
+        $allowedProofMimes = [
+            'application/pdf' => 'pdf',
+            'image/jpeg'      => 'jpg',
+            'image/png'       => 'png',
+            'image/webp'      => 'webp',
+        ];
+        if (!isset($allowedProofMimes[$mime])) {
+            $pdo->rollBack();
+            http_response_code(422);
+            echo json_encode(['success' => false, 'message' => 'Invalid proof file format. Allowed formats: PDF, JPG, PNG, or WEBP.']);
+            exit;
+        }
+        if (str_starts_with($mime, 'image/') && @getimagesize($proofFile['tmp_name']) === false) {
+            $pdo->rollBack();
+            http_response_code(422);
+            echo json_encode(['success' => false, 'message' => 'Uploaded proof image is invalid or corrupted.']);
+            exit;
+        }
+
         $uploadDir = __DIR__ . '/../uploads/proofs';
         if (!is_dir($uploadDir)) {
             @mkdir($uploadDir, 0755, true);
-            @file_put_contents($uploadDir . '/.htaccess', "Options -ExecCGI\nphp_flag engine off\n<FilesMatch \"\.(php|phtml|php5|php7|php8)$\">\nOrder allow,deny\nDeny from all\n</FilesMatch>");
         }
-        $ext = strtolower(pathinfo($proofFile['name'], PATHINFO_EXTENSION));
-        if (in_array($ext, ['pdf', 'png', 'jpg', 'jpeg', 'webp'], true)) {
-            $safeName = 'proof_' . $userId . '_' . bin2hex(random_bytes(8)) . '.' . $ext;
-            if (move_uploaded_file($proofFile['tmp_name'], $uploadDir . '/' . $safeName)) {
-                $proofFilePath = 'uploads/proofs/' . $safeName;
-            }
+        if (!is_file($uploadDir . '/.htaccess')) {
+            @file_put_contents(
+                $uploadDir . '/.htaccess',
+                "Options -Indexes -ExecCGI\n<FilesMatch \"\\.(php|phtml|php5|php7|php8|phar|cgi|pl)$\">\n  Require all denied\n</FilesMatch>\n"
+            );
+        }
+        $ext = $allowedProofMimes[$mime];
+        $safeName = 'proof_' . $userId . '_' . bin2hex(random_bytes(8)) . '.' . $ext;
+        if (move_uploaded_file($proofFile['tmp_name'], $uploadDir . '/' . $safeName)) {
+            $proofFilePath = 'uploads/proofs/' . $safeName;
         }
     }
 

@@ -12,30 +12,31 @@ declare(strict_types=1);
 
 if (!function_exists('handleCors')) {
     function handleCors(): void {
-        // Explicitly allowed origins (expand for production deployment)
+        // Explicitly allowed origins (exclude localhost in production)
         $allowedOrigins = [
-            'http://localhost',
-            'http://localhost:3000',
-            'http://localhost:8080',
-            'http://127.0.0.1',
             'https://icaredonate.vercel.app',
             'https://icaredonate.onrender.com',
         ];
+        if (getenv('APP_ENV') !== 'production') {
+            $allowedOrigins = array_merge($allowedOrigins, [
+                'http://localhost',
+                'http://localhost:3000',
+                'http://localhost:8080',
+                'http://127.0.0.1',
+            ]);
+        }
 
         $origin = $_SERVER['HTTP_ORIGIN'] ?? '';
 
         if ($origin !== '') {
+            header('Vary: Origin');
             if (in_array($origin, $allowedOrigins, true)) {
                 // Trusted origin: allow credentials
                 header("Access-Control-Allow-Origin: {$origin}");
                 header('Access-Control-Allow-Credentials: true');
                 header('Access-Control-Max-Age: 86400');
-                header('Vary: Origin');
-            } else {
-                // Untrusted origin: reject with wildcard (no credentials)
-                header('Access-Control-Allow-Origin: *');
-                // Do NOT send Allow-Credentials for untrusted origins
             }
+            // Untrusted origins receive no Access-Control-Allow-Origin header
         } else {
             // Same-origin or server-to-server: no CORS headers needed
         }

@@ -58,14 +58,19 @@ try {
         $stmtU->execute([':uid' => $uid]);
         $role = (string)($stmtU->fetchColumn() ?: 'donor');
 
-        $donSubmitted = (int)$pdo->query("SELECT COUNT(*) FROM donations WHERE donor_id = {$uid}")->fetchColumn();
-        $donApproved  = (int)$pdo->query("SELECT COUNT(*) FROM donations WHERE donor_id = {$uid} AND status IN ('approved','claimed','completed')")->fetchColumn();
-        $donCompleted = (int)$pdo->query("SELECT COUNT(*) FROM donations WHERE donor_id = {$uid} AND status = 'completed'")->fetchColumn();
-        $matchedAlloc = (int)$pdo->query("SELECT COUNT(*) FROM donation_allocations da INNER JOIN donations d ON da.donation_id = d.id WHERE d.donor_id = {$uid} AND da.status = 'completed'")->fetchColumn();
+        $countByUser = static function (string $sql) use ($pdo, $uid): int {
+            $st = $pdo->prepare($sql);
+            $st->execute([':uid' => $uid]);
+            return (int)$st->fetchColumn();
+        };
+        $donSubmitted = $countByUser("SELECT COUNT(*) FROM donations WHERE donor_id = :uid");
+        $donApproved  = $countByUser("SELECT COUNT(*) FROM donations WHERE donor_id = :uid AND status IN ('approved','claimed','completed')");
+        $donCompleted = $countByUser("SELECT COUNT(*) FROM donations WHERE donor_id = :uid AND status = 'completed'");
+        $matchedAlloc = $countByUser("SELECT COUNT(*) FROM donation_allocations da INNER JOIN donations d ON da.donation_id = d.id WHERE d.donor_id = :uid AND da.status = 'completed'");
 
-        $reqSubmitted = (int)$pdo->query("SELECT COUNT(*) FROM requests WHERE requester_id = {$uid}")->fetchColumn();
-        $reqApproved  = (int)$pdo->query("SELECT COUNT(*) FROM requests WHERE requester_id = {$uid} AND status = 'approved'")->fetchColumn();
-        $reqCompleted = (int)$pdo->query("SELECT COUNT(*) FROM requests WHERE requester_id = {$uid} AND status = 'completed'")->fetchColumn();
+        $reqSubmitted = $countByUser("SELECT COUNT(*) FROM requests WHERE requester_id = :uid");
+        $reqApproved  = $countByUser("SELECT COUNT(*) FROM requests WHERE requester_id = :uid AND status = 'approved'");
+        $reqCompleted = $countByUser("SELECT COUNT(*) FROM requests WHERE requester_id = :uid AND status = 'completed'");
 
         // Earned achievements
         $stmtAch = $pdo->prepare("
