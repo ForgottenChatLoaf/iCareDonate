@@ -4,7 +4,7 @@
  * Handles client-side search, filtering, archival workflow, and user moderation
  */
 
-(function() {
+(function () {
   'use strict';
 
   // Highlight active sidebar navigation and filter visible links by admin role
@@ -19,13 +19,13 @@
     try {
       const u = JSON.parse(localStorage.getItem('icd_user') || '{}');
       if (u && u.role) role = u.role;
-    } catch (e) {}
+    } catch (e) { }
 
     const roleAllowMap = {
       donation_admin: ['dashboard', 'donations', 'requests', 'matches', 'transactions', 'interviews', 'categories', 'reports', 'statistics', 'profile', 'logout'],
       campaign_admin: ['dashboard', 'campaigns', 'categories', 'reports', 'statistics', 'profile', 'logout'],
-      moderator:      ['dashboard', 'users', 'moderation', 'support', 'inquiries', 'faqs', 'statistics', 'profile', 'logout'],
-      support_admin:  ['dashboard', 'support', 'inquiries', 'faqs', 'statistics', 'profile', 'logout'],
+      moderator: ['dashboard', 'users', 'moderation', 'support', 'inquiries', 'faqs', 'statistics', 'profile', 'logout'],
+      support_admin: ['dashboard', 'support', 'inquiries', 'faqs', 'statistics', 'profile', 'logout'],
     };
     const allowedNavs = roleAllowMap[role] || null; // null = head_admin / admin / superadmin (all allowed)
 
@@ -75,7 +75,7 @@
       if (chev) chev.style.transform = 'rotate(180deg)';
     }
 
-    btn.addEventListener('click', function(e) {
+    btn.addEventListener('click', function (e) {
       e.stopPropagation();
       if (dd.classList.contains('is-open') || dd.style.display === 'flex') {
         closeDropdown();
@@ -84,13 +84,13 @@
       }
     });
 
-    document.addEventListener('click', function(e) {
+    document.addEventListener('click', function (e) {
       if (!btn.contains(e.target) && !dd.contains(e.target)) {
         closeDropdown();
       }
     });
 
-    document.addEventListener('keydown', function(e) {
+    document.addEventListener('keydown', function (e) {
       if (e.key === 'Escape') {
         closeDropdown();
       }
@@ -98,7 +98,7 @@
   }
 
   // Flash Notification Helper
-  window.showAdminFlash = function(type, message) {
+  window.showAdminFlash = function (type, message) {
     const existing = document.getElementById('admin-flash-msg');
     if (existing) existing.remove();
 
@@ -186,20 +186,20 @@
       }
 
       modal.querySelector('#logoutModalCancelBtn').addEventListener('click', closeModal);
-      modal.addEventListener('click', function(e) {
+      modal.addEventListener('click', function (e) {
         if (e.target === modal) closeModal();
       });
-      document.addEventListener('keydown', function(e) {
+      document.addEventListener('keydown', function (e) {
         if (e.key === 'Escape' && modal.style.display === 'flex') closeModal();
       });
 
-      modal.querySelector('#logoutModalConfirmBtn').addEventListener('click', function() {
+      modal.querySelector('#logoutModalConfirmBtn').addEventListener('click', function () {
         const isSubdir = window.location.pathname.includes('/user') || window.location.pathname.includes('/admin');
         window.location.href = isSubdir ? '../logout.html' : 'logout.html';
       });
 
       // Bind all logout triggers
-      document.addEventListener('click', function(e) {
+      document.addEventListener('click', function (e) {
         const trigger = e.target.closest('.sidebar-link--logout, #sidebarLogoutBtn, .btn-logout, a.dropdown-danger, a[href*="logout.php"], a[href*="logout.html"]');
         if (trigger) {
           openModal(e);
@@ -226,7 +226,7 @@
             role: window.ICD_SESSION.role || 'admin'
           }));
         }
-      } catch(e) {}
+      } catch (e) { }
     }
 
     let token = null;
@@ -234,7 +234,7 @@
     try {
       token = localStorage.getItem('icd_token');
       user = JSON.parse(localStorage.getItem('icd_user') || 'null');
-    } catch(e) {}
+    } catch (e) { }
 
     if (!token || !user) {
       const isSubdir = window.location.pathname.includes('/user') || window.location.pathname.includes('/admin');
@@ -281,13 +281,13 @@
   // Synchronous early hydration if elements already parsed
   try {
     checkAdminSession();
-  } catch(e) {}
+  } catch (e) { }
 
   // ─────────────────────────────────────────────────────────────
   // Real Admin Backend API Client (MySQL / Aiven / PHP Actions)
   // ─────────────────────────────────────────────────────────────
   window.AdminAPI = {
-    getBaseUrl: function(endpoint) {
+    getBaseUrl: function (endpoint) {
       if (typeof window.icd_actionsBase === 'function') {
         const b = window.icd_actionsBase();
         return `${b}/actions/${endpoint}`;
@@ -309,7 +309,7 @@
 
     _csrfToken: null,
 
-    ensureCsrfToken: async function() {
+    ensureCsrfToken: async function () {
       if (this._csrfToken) return this._csrfToken;
       try {
         const res = await fetch(this.getBaseUrl('csrf_token.php'), { credentials: 'include' });
@@ -317,11 +317,11 @@
         if (data && data.csrf_token) {
           this._csrfToken = data.csrf_token;
         }
-      } catch (e) {}
+      } catch (e) { }
       return this._csrfToken;
     },
 
-    request: async function(endpoint, options = {}) {
+    request: async function (endpoint, options = {}) {
       const url = this.getBaseUrl(endpoint);
       const token = localStorage.getItem('icd_token') || '';
       const method = String(options.method || 'GET').toUpperCase();
@@ -364,20 +364,20 @@
       }
     },
 
-    getDashboard: function() {
+    getDashboard: function () {
       return this.request('admin_dashboard.php');
     },
 
-    getDonations: function(params = {}) {
+    getDonations: function (params = {}) {
       const q = new URLSearchParams(params).toString();
       return this.request(`admin_donations.php${q ? '?' + q : ''}`);
     },
 
-    getDonation: function(id) {
+    getDonation: function (id) {
       return this.request(`admin_donations.php?id=${encodeURIComponent(id)}`);
     },
 
-    updateDonation: function(id, action, reason = '') {
+    updateDonation: function (id, action, reason = '') {
       return this.request('admin_donations.php', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -385,16 +385,16 @@
       });
     },
 
-    getRequests: function(params = {}) {
+    getRequests: function (params = {}) {
       const q = new URLSearchParams(params).toString();
       return this.request(`admin_requests.php${q ? '?' + q : ''}`);
     },
 
-    getRequest: function(id) {
+    getRequest: function (id) {
       return this.request(`admin_requests.php?id=${encodeURIComponent(id)}`);
     },
 
-    updateRequest: function(id, action, reason = '') {
+    updateRequest: function (id, action, reason = '') {
       return this.request('admin_requests.php', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -402,16 +402,16 @@
       });
     },
 
-    getUsers: function(params = {}) {
+    getUsers: function (params = {}) {
       const q = new URLSearchParams(params).toString();
       return this.request(`admin_users.php${q ? '?' + q : ''}`);
     },
 
-    getUser: function(id) {
+    getUser: function (id) {
       return this.request(`admin_users.php?id=${encodeURIComponent(id)}`);
     },
 
-    updateUser: function(id, action, reason = '') {
+    updateUser: function (id, action, reason = '') {
       return this.request('admin_users.php', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -419,12 +419,12 @@
       });
     },
 
-    getTransactions: function(params = {}) {
+    getTransactions: function (params = {}) {
       const q = new URLSearchParams(params).toString();
       return this.request(`admin_transactions.php${q ? '?' + q : ''}`);
     },
 
-    confirmTransaction: function(id) {
+    confirmTransaction: function (id) {
       return this.request('admin_transactions.php', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -432,21 +432,21 @@
       });
     },
 
-    getReports: function(params = {}) {
+    getReports: function (params = {}) {
       const q = new URLSearchParams(params).toString();
       return this.request(`admin_reports.php${q ? '?' + q : ''}`);
     },
 
-    getLogs: function(params = {}) {
+    getLogs: function (params = {}) {
       const q = new URLSearchParams(params).toString();
       return this.request(`admin_logs.php${q ? '?' + q : ''}`);
     },
 
-    getCategories: function() {
+    getCategories: function () {
       return this.request('admin_categories.php');
     },
 
-    updateCategory: function(payload) {
+    updateCategory: function (payload) {
       return this.request('admin_categories.php', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -454,12 +454,12 @@
       });
     },
 
-    getSupportTickets: function(params = {}) {
+    getSupportTickets: function (params = {}) {
       const q = new URLSearchParams(params).toString();
       return this.request(`support_tickets.php${q ? '?' + q : ''}`);
     },
 
-    updateSupportTicket: function(id, action, reply = '') {
+    updateSupportTicket: function (id, action, reply = '') {
       return this.request('support_tickets.php', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -467,7 +467,7 @@
       });
     },
 
-    createAdmin: function(data) {
+    createAdmin: function (data) {
       return this.request('admin_users.php', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -475,7 +475,7 @@
       });
     },
 
-    updateUserAccount: function(data) {
+    updateUserAccount: function (data) {
       return this.request('admin_users.php', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -485,7 +485,7 @@
   };
 
   // ── Reusable Accessible Admin Confirmation Modal ─────────────────────────
-  window.adminConfirmModal = function(opts) {
+  window.adminConfirmModal = function (opts) {
     const o = opts || {};
     const title = String(o.title || 'Confirm Action');
     const message = String(o.message || 'Are you sure you want to proceed?');
@@ -518,13 +518,13 @@
       backdrop.innerHTML =
         '<div role="dialog" aria-modal="true" aria-labelledby="icdAdminConfirmTitle" aria-describedby="icdAdminConfirmMsg" ' +
         'style="background:#fff;border-radius:14px;max-width:440px;width:100%;max-height:calc(100dvh - 32px);overflow-y:auto;padding:24px;box-shadow:0 20px 50px rgba(15,23,42,0.28);border:1px solid #E2E8F0;">' +
-          '<h3 id="icdAdminConfirmTitle" style="margin:0 0 8px;font-size:17px;font-weight:700;color:#0F172A;"></h3>' +
-          '<p id="icdAdminConfirmMsg" style="margin:0 0 18px;font-size:13.5px;color:#475569;line-height:1.55;white-space:pre-line;"></p>' +
-          '<div id="icdAdminConfirmErr" role="alert" style="display:none;margin-bottom:14px;padding:9px 12px;border-radius:8px;background:#FEF2F2;border:1px solid #FECACA;color:#B91C1C;font-size:12.5px;"></div>' +
-          '<div style="display:flex;justify-content:flex-end;gap:10px;">' +
-            '<button type="button" id="icdAdminConfirmCancel" class="btn btn-outline" style="padding:8px 16px;font-size:13px;"></button>' +
-            '<button type="button" id="icdAdminConfirmOk" class="btn btn-primary" style="padding:8px 18px;font-size:13px;' + confirmStyle + '"></button>' +
-          '</div>' +
+        '<h3 id="icdAdminConfirmTitle" style="margin:0 0 8px;font-size:17px;font-weight:700;color:#0F172A;"></h3>' +
+        '<p id="icdAdminConfirmMsg" style="margin:0 0 18px;font-size:13.5px;color:#475569;line-height:1.55;white-space:pre-line;"></p>' +
+        '<div id="icdAdminConfirmErr" role="alert" style="display:none;margin-bottom:14px;padding:9px 12px;border-radius:8px;background:#FEF2F2;border:1px solid #FECACA;color:#B91C1C;font-size:12.5px;"></div>' +
+        '<div style="display:flex;justify-content:flex-end;gap:10px;">' +
+        '<button type="button" id="icdAdminConfirmCancel" class="btn btn-outline" style="padding:8px 16px;font-size:13px;"></button>' +
+        '<button type="button" id="icdAdminConfirmOk" class="btn btn-primary" style="padding:8px 18px;font-size:13px;' + confirmStyle + '"></button>' +
+        '</div>' +
         '</div>';
 
       document.body.appendChild(backdrop);
@@ -549,7 +549,7 @@
         backdrop.remove();
         document.body.style.overflow = prevOverflow;
         if (triggerEl && typeof triggerEl.focus === 'function') {
-          try { triggerEl.focus(); } catch (e) {}
+          try { triggerEl.focus(); } catch (e) { }
         }
         resolve(result);
       }
@@ -578,14 +578,14 @@
       }
 
       document.addEventListener('keydown', onKeyDown, true);
-      backdrop.addEventListener('click', function(e) {
+      backdrop.addEventListener('click', function (e) {
         if (e.target === backdrop && !busy) cleanup(false);
       });
-      cancelBtn.addEventListener('click', function() {
+      cancelBtn.addEventListener('click', function () {
         if (!busy) cleanup(false);
       });
 
-      okBtn.addEventListener('click', async function() {
+      okBtn.addEventListener('click', async function () {
         if (busy) return;
         if (!onConfirm) {
           cleanup(true);
@@ -615,10 +615,10 @@
   };
 
   function initGlobalDialogUX() {
-    document.querySelectorAll('dialog').forEach(function(dlg) {
+    document.querySelectorAll('dialog').forEach(function (dlg) {
       if (dlg.dataset.icdDialogBound) return;
       dlg.dataset.icdDialogBound = '1';
-      dlg.addEventListener('click', function(e) {
+      dlg.addEventListener('click', function (e) {
         if (e.target === dlg) {
           dlg.close();
         }
@@ -651,8 +651,8 @@
       brand.appendChild(closeBtn);
     }
 
-    sidebar.querySelectorAll('.sidebar-link').forEach(function(link) {
-      link.addEventListener('click', function() {
+    sidebar.querySelectorAll('.sidebar-link').forEach(function (link) {
+      link.addEventListener('click', function () {
         if (window.innerWidth <= 900) {
           closeDrawer();
         }
@@ -660,18 +660,18 @@
     });
 
     let wasOpen = sidebar.classList.contains('sidebar-open');
-    const obs = new MutationObserver(function() {
+    const obs = new MutationObserver(function () {
       const isOpen = sidebar.classList.contains('sidebar-open');
       document.body.classList.toggle('nav-drawer-open', isOpen);
       if (wasOpen && !isOpen && toggleBtn && window.innerWidth <= 900) {
-        try { toggleBtn.focus(); } catch (e) {}
+        try { toggleBtn.focus(); } catch (e) { }
       }
       wasOpen = isOpen;
     });
     obs.observe(sidebar, { attributes: true, attributeFilter: ['class'] });
   }
 
-  document.addEventListener('DOMContentLoaded', function() {
+  document.addEventListener('DOMContentLoaded', function () {
     if (checkAdminSession()) {
       setupAdminNav();
       setupAdminTopbarUser();
