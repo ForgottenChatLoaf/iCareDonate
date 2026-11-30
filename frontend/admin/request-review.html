@@ -349,6 +349,46 @@
   </div>
 </dialog>
 
+<!-- Schedule Verification Interview Modal -->
+<dialog id="interview-modal" class="admin-modal">
+  <div class="admin-modal-card" style="max-width:480px;width:92vw;">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;">
+      <h3 style="margin:0;font-size:18px;font-weight:700;">Schedule Verification Interview</h3>
+      <button type="button" onclick="document.getElementById('interview-modal').close()" style="background:none;border:none;font-size:20px;cursor:pointer;color:#64748B;">&times;</button>
+    </div>
+    <form onsubmit="submitInterviewModal(event)">
+      <div class="admin-modal-body" style="display:flex;flex-direction:column;gap:12px;">
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
+          <div>
+            <label for="iv-date" style="display:block;font-size:12.5px;font-weight:600;margin-bottom:4px;">Date</label>
+            <input type="date" id="iv-date" class="form-input" required style="width:100%;">
+          </div>
+          <div>
+            <label for="iv-time" style="display:block;font-size:12.5px;font-weight:600;margin-bottom:4px;">Time</label>
+            <input type="time" id="iv-time" class="form-input" required value="10:00" style="width:100%;">
+          </div>
+        </div>
+        <div>
+          <label for="iv-channel" style="display:block;font-size:12.5px;font-weight:600;margin-bottom:4px;">Interview Channel</label>
+          <select id="iv-channel" class="form-input" style="width:100%;">
+            <option value="Phone Call">Phone Call</option>
+            <option value="Video Call (Zoom / Meet)">Video Call (Zoom / Meet)</option>
+            <option value="In-Person Barangay Hub">In-Person Barangay Hub</option>
+          </select>
+        </div>
+        <div>
+          <label for="iv-notes" style="display:block;font-size:12.5px;font-weight:600;margin-bottom:4px;">Notes</label>
+          <textarea id="iv-notes" class="form-input" rows="3" placeholder="Verification questions or meeting instructions..." style="width:100%;"></textarea>
+        </div>
+      </div>
+      <div style="display:flex;justify-content:flex-end;gap:10px;">
+        <button type="button" class="btn btn-outline" onclick="document.getElementById('interview-modal').close()">Cancel</button>
+        <button type="submit" class="btn btn-primary">Schedule Interview</button>
+      </div>
+    </form>
+  </div>
+</dialog>
+
 <script src="../js/admin-portal.js?v=ux3"></script>
 <script>
   let activeRequestId = 0;
@@ -443,6 +483,7 @@
           badge.textContent = 'APPROVED';
         }
         window.showAdminFlash('success', res.message || 'Request verified and approved.');
+        setTimeout(() => { window.location.href = 'dashboard.html'; }, 1200);
       }
     });
   }
@@ -461,6 +502,7 @@
           badge.textContent = 'REJECTED';
         }
         window.showAdminFlash('error', res.message || 'Request rejected.');
+        setTimeout(() => { window.location.href = 'dashboard.html'; }, 1200);
       } else {
         throw new Error(res ? res.message : 'Rejection failed');
       }
@@ -469,12 +511,37 @@
     }
   }
 
-  async function scheduleInterview() {
-    const note = prompt('Enter a scheduling note or preferred time for the verification interview:');
-    if (note === null) return;
+  function scheduleInterview() {
+    const modal = document.getElementById('interview-modal');
+    const dateEl = document.getElementById('iv-date');
+    if (dateEl && !dateEl.value) {
+      const tomorrow = new Date(Date.now() + 86400000);
+      dateEl.value = tomorrow.toISOString().split('T')[0];
+    }
+    if (modal) modal.showModal();
+  }
+
+  async function submitInterviewModal(e) {
+    e.preventDefault();
+    const modal = document.getElementById('interview-modal');
+    const schedDate = document.getElementById('iv-date').value;
+    const schedTime = document.getElementById('iv-time').value;
+    const channel   = document.getElementById('iv-channel').value;
+    const note      = (document.getElementById('iv-notes').value || '').trim();
+    if (modal) modal.close();
 
     try {
-      const res = await window.AdminAPI.updateRequest(activeRequestId, 'schedule_interview', note);
+      const res = await window.AdminAPI.request('admin_requests.php', {
+        method: 'POST',
+        body: JSON.stringify({
+          action: 'schedule_interview',
+          id: activeRequestId,
+          scheduled_date: schedDate,
+          scheduled_time: schedTime,
+          channel: channel,
+          reason: note
+        })
+      });
       if (res && res.success) {
         const badge = document.getElementById('req-status-badge');
         if (badge) {
@@ -482,6 +549,7 @@
           badge.textContent = 'UNDER REVIEW';
         }
         window.showAdminFlash('info', res.message || 'Interview scheduled.');
+        setTimeout(() => { window.location.href = 'interviews.html'; }, 1200);
       }
     } catch (err) {
       window.showAdminFlash('error', err.message);

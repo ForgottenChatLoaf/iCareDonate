@@ -325,7 +325,7 @@
       const map = {
         approved: { label: 'Approved Match', cls: 'badge-info' },
         preparing: { label: 'Preparing', cls: 'badge-warning' },
-        ready_for_handover: { label: 'Ready for Handover', cls: 'badge-info' },
+        ready_for_handover: { label: 'Item Picked Up / In Transit', cls: 'badge-info' },
         completed: { label: 'Completed & Handed Over', cls: 'badge-success' },
         cancelled: { label: 'Cancelled', cls: 'badge-danger' }
       };
@@ -434,8 +434,12 @@
               <a href="support.html?category=transaction&ref=${tx.allocation_id}" style="font-size:13px;color:#DC2626;text-decoration:none;display:inline-flex;align-items:center;gap:4px;">
                 Report Coordination Issue (Support Ticket)
               </a>
-              <div style="display:flex;gap:10px;">
-                ${canReady ? `<button type="button" class="btn btn-outline" style="font-size:13px;padding:6px 14px;" onclick="updateHandover(${tx.allocation_id}, 'mark_ready')">Mark Ready for Handover</button>` : ''}
+              <div style="display:flex;gap:10px;flex-wrap:wrap;">
+                ${canReady
+                  ? `<button type="button" class="btn btn-outline" style="font-size:13px;padding:6px 14px;" onclick="updateHandover(${tx.allocation_id}, 'mark_ready')">Mark as Picked Up</button>`
+                  : (tx.status === 'ready_for_handover'
+                      ? `<button type="button" class="btn btn-outline" disabled aria-disabled="true" style="font-size:13px;padding:6px 14px;opacity:0.65;cursor:not-allowed;background:#F1F5F9;color:#475569;border-color:#CBD5E1;">&#10003; Picked Up</button>`
+                      : '')}
                 ${canComplete ? `<button type="button" class="btn btn-primary" style="font-size:13px;padding:6px 14px;" onclick="updateHandover(${tx.allocation_id}, 'confirm_completed')">Confirm Handover Completed</button>` : ''}
               </div>
             </div>

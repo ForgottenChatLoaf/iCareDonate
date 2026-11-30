@@ -186,6 +186,60 @@ section[id],
   }
 }
 
+/* Contact Us Responsive Layout */
+.contact-grid {
+  display: grid;
+  grid-template-columns: minmax(260px, 320px) minmax(0, 1fr);
+  gap: 24px;
+  align-items: start;
+}
+
+.contact-info-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+
+.contact-form-card {
+  padding: 32px;
+  border-radius: 20px;
+  border: 1px solid var(--sky);
+  box-shadow: var(--shadow-sm);
+  min-width: 0;
+}
+
+.contact-form-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  margin-bottom: 14px;
+}
+
+@media (max-width: 820px) {
+  .contact-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 20px;
+  }
+}
+
+@media (max-width: 600px) {
+  .contact-form-card {
+    padding: 20px 16px;
+    border-radius: 16px;
+  }
+
+  .contact-form-row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+
+  #contact-inquiry-form button[type="submit"] {
+    width: 100%;
+    min-height: 44px;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .nav-active-indicator,
   .icd-back-to-top,

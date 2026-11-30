@@ -218,13 +218,18 @@
             <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(180px, 1fr));gap:14px;">
               <div class="form-group">
                 <label class="form-label" for="edit-quantity">Quantity Total</label>
-                <input type="number" id="edit-quantity" class="form-input" required min="1" max="10000" value="1">
+                <input type="number" id="edit-quantity" class="form-input" required min="1" max="10000" step="1" inputmode="numeric" value="1" onkeydown="if(['e','E','+','-','.'].includes(event.key))event.preventDefault();">
                 <div id="edit-qty-hint" style="font-size:11.5px;color:#64748B;margin-top:4px;"></div>
               </div>
 
               <div class="form-group">
                 <label class="form-label" for="edit-unit">Unit</label>
-                <input type="text" id="edit-unit" class="form-input" required maxlength="50" value="items" placeholder="e.g. items, packs, boxes">
+                <select id="edit-unit" class="form-input" required>
+                  <option value="pcs">pcs</option>
+                  <option value="packs">packs</option>
+                  <option value="sets">sets</option>
+                  <option value="kg">kg</option>
+                </select>
               </div>
 
               <div class="form-group">
@@ -285,7 +290,7 @@
             <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:14px;">
               <div class="form-group">
                 <label class="form-label" for="edit-city">City / Municipality</label>
-                <input type="text" id="edit-city" class="form-input" required maxlength="100">
+                <input type="text" id="edit-city" class="form-input" required maxlength="100" oninput="this.value=this.value.replace(/[0-9]/g,'')">
               </div>
 
               <div class="form-group">
@@ -588,7 +593,13 @@
           : 'Minimum 1';
       }
 
-      document.getElementById('edit-unit').value = d.unit || 'items';
+      const unitSel = document.getElementById('edit-unit');
+      const rawUnit = String(d.unit || 'pcs').trim().toLowerCase();
+      if (['pcs', 'packs', 'sets', 'kg'].includes(rawUnit)) {
+        unitSel.value = rawUnit;
+      } else {
+        unitSel.value = 'pcs';
+      }
       document.getElementById('edit-description').value = d.description || '';
       document.getElementById('edit-expiry-type').value = d.expiry_type || 'non_perishable';
       document.getElementById('edit-expiry-date').value = d.expiry_date || '';
@@ -633,6 +644,12 @@
         ? `Quantity cannot be less than ${committedQtyFloor} (committed to active/completed claims).`
         : 'Please enter a valid whole-number quantity of at least 1.';
       setEditAlert('error', m);
+      return;
+    }
+
+    const cityVal = document.getElementById('edit-city').value.trim();
+    if (!cityVal || !/^[\p{L}\s.'-]+$/u.test(cityVal)) {
+      setEditAlert('error', 'City / Municipality must contain letters only.');
       return;
     }
 

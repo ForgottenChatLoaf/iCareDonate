@@ -48,39 +48,6 @@
   }
 
   // ============================================================
-  // BACK TO TOP BUTTON
-  // ============================================================
-  function initBackToTop() {
-    let btn = document.querySelector('.btn-back-to-top');
-    if (!btn) {
-      btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = 'btn-back-to-top';
-      btn.setAttribute('aria-label', 'Back to top of page');
-      btn.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m18 15-6-6-6 6"/></svg>';
-      document.body.appendChild(btn);
-    }
-
-    function toggleBtn() {
-      if (window.scrollY > 300) {
-        btn.classList.add('visible');
-      } else {
-        btn.classList.remove('visible');
-      }
-    }
-
-    window.addEventListener('scroll', toggleBtn, { passive: true });
-    toggleBtn();
-
-    btn.addEventListener('click', function() {
-      window.scrollTo({
-        top: 0,
-        behavior: 'smooth'
-      });
-    });
-  }
-
-  // ============================================================
   // SCROLL REVEAL OBSERVER
   // ============================================================
   let scrollObserver = null;
@@ -349,7 +316,6 @@
     if (window.lucide && typeof window.lucide.createIcons === 'function') {
       window.lucide.createIcons();
     }
-    initBackToTop();
     initScrollReveal();
     initTabs();
     initAccordions();

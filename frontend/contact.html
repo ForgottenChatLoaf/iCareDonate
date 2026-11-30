@@ -77,9 +77,9 @@
 
       <!-- Contact Form -->
       <div id="contact-form-wrap">
-        <div style="display: grid; grid-template-columns: 320px 1fr; gap: 24px;">
+        <div class="contact-grid">
           <!-- Left Column: Contact Cards -->
-          <div style="display: flex; flex-direction: column; gap: 16px;">
+          <div class="contact-info-stack">
             <div class="card" style="padding: 22px 24px; border-radius: 20px; border: 1px solid var(--sky); box-shadow: var(--shadow-sm);">
               <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 6px; color: var(--cobalt);">
                 <i data-lucide="phone" style="width: 18px; height: 18px;"></i>
@@ -106,12 +106,12 @@
           </div>
 
           <!-- Right Column: Inquiry Form -->
-          <div class="card" style="padding: 32px; border-radius: 20px; border: 1px solid var(--sky); box-shadow: var(--shadow-sm);">
+          <div class="card contact-form-card">
             <h3 style="font-size: 22px; color: var(--cobalt); margin-bottom: 20px;">Inquiry form</h3>
 
             <form id="contact-inquiry-form" method="POST">
 
-              <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 14px;">
+              <div class="contact-form-row">
                 <div class="form-group">
                   <label class="form-label" for="name">Name</label>
                   <input type="text" id="name" name="name" class="form-input" required placeholder="Your full name">

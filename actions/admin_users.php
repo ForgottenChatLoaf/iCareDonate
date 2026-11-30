@@ -62,9 +62,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $allowedCreateRoles = ['admin', 'head_admin', 'donation_admin', 'campaign_admin', 'moderator', 'support_admin'];
         $assignedRole = in_array($reqRole, $allowedCreateRoles, true) ? $reqRole : 'donation_admin';
 
-        if ($name === '' || mb_strlen($name) < 2 || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
+        if ($name === '' || mb_strlen($name) < 2 || !preg_match("/^[\p{L}\s.'-]+$/u", $name) || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
             http_response_code(422);
-            echo json_encode(['success' => false, 'message' => 'Valid display name and email address are required.']);
+            echo json_encode(['success' => false, 'message' => 'Valid letter-only display name and email address are required.']);
+            exit;
+        }
+        if ($phone !== '' && !preg_match('/^09\d{2}-\d{3}-\d{4}$/', $phone)) {
+            http_response_code(422);
+            echo json_encode(['success' => false, 'message' => 'Mobile phone must follow the format 09XX-XXX-XXXX.']);
+            exit;
+        }
+        if ($department !== '' && !preg_match("/^[\p{L}\s.&'-]+$/u", $department)) {
+            http_response_code(422);
+            echo json_encode(['success' => false, 'message' => 'Department must contain letters only.']);
             exit;
         }
         $pwErr = icd_validate_password_policy($password);
@@ -146,9 +156,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $department = trim((string)($payload['department'] ?? ($target['department'] ?? '')));
             $newRole    = strtolower(trim((string)($payload['role'] ?? $target['role'])));
 
-            if ($name === '' || mb_strlen($name) < 2) {
+            if ($name === '' || mb_strlen($name) < 2 || !preg_match("/^[\p{L}\s.'-]+$/u", $name)) {
                 http_response_code(422);
-                echo json_encode(['success' => false, 'message' => 'Valid administrator display name is required.']);
+                echo json_encode(['success' => false, 'message' => 'Administrator name must contain letters only (at least 2 characters).']);
+                exit;
+            }
+            if ($phone !== '' && !preg_match('/^09\d{2}-\d{3}-\d{4}$/', $phone)) {
+                http_response_code(422);
+                echo json_encode(['success' => false, 'message' => 'Mobile phone must follow the format 09XX-XXX-XXXX.']);
+                exit;
+            }
+            if ($department !== '' && !preg_match("/^[\p{L}\s.&'-]+$/u", $department)) {
+                http_response_code(422);
+                echo json_encode(['success' => false, 'message' => 'Department must contain letters only.']);
                 exit;
             }
             if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
@@ -231,9 +251,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $city      = trim((string)($payload['city'] ?? ($target['city'] ?? '')));
             $barangay  = trim((string)($payload['barangay'] ?? ($target['barangay'] ?? '')));
 
-            if ($name === '' || mb_strlen($name) < 2) {
+            if ($name === '' || mb_strlen($name) < 2 || !preg_match("/^[\p{L}\s.'-]+$/u", $name)) {
                 http_response_code(422);
-                echo json_encode(['success' => false, 'message' => 'Valid user name is required.']);
+                echo json_encode(['success' => false, 'message' => 'User name must contain letters only (at least 2 characters).']);
+                exit;
+            }
+            if ($phone !== '' && !preg_match('/^09\d{2}-\d{3}-\d{4}$/', $phone)) {
+                http_response_code(422);
+                echo json_encode(['success' => false, 'message' => 'Mobile phone must follow the format 09XX-XXX-XXXX.']);
                 exit;
             }
             if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {

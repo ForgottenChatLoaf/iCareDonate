@@ -244,43 +244,6 @@ img, svg, picture {
   }
 }
 
-/* Back to Top Button */
-.btn-back-to-top {
-  position: fixed;
-  bottom: 30px;
-  right: 30px;
-  width: 46px;
-  height: 46px;
-  border-radius: var(--radius-full);
-  background: var(--surface);
-  color: var(--cobalt);
-  border: 1px solid var(--border);
-  box-shadow: var(--shadow-md);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  opacity: 0;
-  visibility: hidden;
-  transform: translateY(12px);
-  transition: all var(--transition-normal);
-  z-index: 800;
-}
-
-.btn-back-to-top.visible {
-  opacity: 1;
-  visibility: visible;
-  transform: translateY(0);
-}
-
-.btn-back-to-top:hover {
-  background: var(--cobalt);
-  color: #fff;
-  border-color: var(--cobalt);
-  transform: translateY(-3px);
-  box-shadow: var(--shadow-lg);
-}
-
 /* Scroll Reveal Animations (Progressive Enhancement) */
 .reveal-on-scroll {
   transition: opacity 0.45s ease-out, transform 0.45s ease-out;
@@ -439,11 +402,25 @@ body.nav-drawer-open {
   }
 }
 
-.main-content,
+@keyframes publicPageEnter {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
 .user-content,
-.admin-content,
-main {
+.admin-content {
   animation: pageFadeIn 0.18s ease both;
+}
+
+.main-content,
+body > main {
+  animation: publicPageEnter 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 /* ============================================================

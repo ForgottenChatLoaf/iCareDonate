@@ -73,8 +73,25 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         switch ($action) {
             case 'approve_proof':
+                $pdo->beginTransaction();
                 $stmtUpdate = $pdo->prepare("UPDATE requests SET status = 'approved', updated_at = NOW() WHERE id = :id");
                 $stmtUpdate->execute([':id' => $requestId]);
+
+                // Automatic inventory deduction when linked to a specific donation listing
+                $linkedDonationId = (int)($request['donation_id'] ?? 0);
+                $reqQty = max(0, (int)($request['quantity'] ?? 0));
+                if ($linkedDonationId > 0 && $reqQty > 0) {
+                    $dStmt = $pdo->prepare("SELECT id, quantity, status FROM donations WHERE id = :did FOR UPDATE");
+                    $dStmt->execute([':did' => $linkedDonationId]);
+                    $donRow = $dStmt->fetch(PDO::FETCH_ASSOC);
+                    if ($donRow) {
+                        $remaining = max(0, (int)$donRow['quantity'] - $reqQty);
+                        $newDonStatus = ($remaining <= 0) ? 'archived' : $donRow['status'];
+                        $pdo->prepare("UPDATE donations SET quantity = :rem, status = :st, updated_at = NOW() WHERE id = :did")
+                            ->execute([':rem' => $remaining, ':st' => $newDonStatus, ':did' => $linkedDonationId]);
+                    }
+                }
+                $pdo->commit();
 
                 // Create notification for beneficiary
                 try {
@@ -127,12 +144,34 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 exit;
 
             case 'schedule_interview':
-                // requests status enum: pending, approved, rejected, completed, cancelled
-                logAdminAction($pdo, 'INTERVIEW_SCHEDULED', $admin['id'], $admin['name'], 'request', $requestId, "Scheduled interview for request #{$requestId}", $reason ?: 'Verification interview requested');
+                $schedDate = trim((string)($payload['scheduled_date'] ?? ''));
+                $schedTime = trim((string)($payload['scheduled_time'] ?? ''));
+                $channel   = trim((string)($payload['channel'] ?? 'Phone / Video Call'));
+                $schedAt   = trim((string)($payload['scheduled_at'] ?? ''));
+                if ($schedAt === '' && $schedDate !== '') {
+                    $schedAt = $schedDate . ' ' . ($schedTime !== '' ? $schedTime : '09:00') . ':00';
+                }
+                if ($schedAt === '') {
+                    $schedAt = date('Y-m-d H:i:s', strtotime('+1 day 10:00'));
+                }
+                $notesCombined = trim(($channel !== '' ? "[{$channel}] " : '') . ($reason ?: 'Verification interview requested'));
+                try {
+                    $pdo->prepare("
+                        INSERT INTO interviews (requester_id, admin_id, scheduled_at, status, notes, created_at)
+                        VALUES (:rid, :aid, :sat, 'scheduled', :notes, NOW())
+                    ")->execute([
+                        ':rid'   => $requesterId,
+                        ':aid'   => $admin['id'],
+                        ':sat'   => $schedAt,
+                        ':notes' => $notesCombined,
+                    ]);
+                } catch (PDOException $e) {}
+
+                logAdminAction($pdo, 'INTERVIEW_SCHEDULED', $admin['id'], $admin['name'], 'request', $requestId, "Scheduled interview for request #{$requestId}", $notesCombined);
 
                 echo json_encode([
                     'success' => true,
-                    'message' => "Verification interview requested for Request #{$requestId}.",
+                    'message' => "Verification interview scheduled for Request #{$requestId}.",
                     'status'  => 'pending'
                 ]);
                 exit;

@@ -197,7 +197,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 echo json_encode(['success' => false, 'message' => 'Description is required and must be 3,000 characters or fewer.']);
                 exit;
             }
-            if (!is_numeric($qtyRaw) || (int)$qtyRaw != $qtyRaw) {
+            if (!preg_match('/^\d+$/', trim((string)$qtyRaw))) {
                 http_response_code(422);
                 echo json_encode(['success' => false, 'message' => 'Quantity must be a whole number.']);
                 exit;
@@ -212,14 +212,22 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 echo json_encode(['success' => false, 'message' => $msg]);
                 exit;
             }
-            if ($unit === '' || mb_strlen($unit) > 50) {
+            $allowedUnits = ['pcs', 'packs', 'sets', 'kg'];
+            $unitLower = strtolower($unit);
+            if (!in_array($unitLower, $allowedUnits, true)) {
                 http_response_code(422);
-                echo json_encode(['success' => false, 'message' => 'Unit must be between 1 and 50 characters.']);
+                echo json_encode(['success' => false, 'message' => 'Unit must be one of the following: pcs, packs, sets, or kg.']);
                 exit;
             }
-            if ($city === '' || mb_strlen($city) > 100 || $barangay === '' || mb_strlen($barangay) > 100) {
+            $unit = $unitLower;
+            if ($city === '' || mb_strlen($city) > 100 || !preg_match("/^[\p{L}\s.'-]+$/u", $city)) {
                 http_response_code(422);
-                echo json_encode(['success' => false, 'message' => 'City and Barangay are required (max 100 characters each).']);
+                echo json_encode(['success' => false, 'message' => 'City must contain letters only (max 100 characters).']);
+                exit;
+            }
+            if ($barangay === '' || mb_strlen($barangay) > 100) {
+                http_response_code(422);
+                echo json_encode(['success' => false, 'message' => 'Barangay is required (max 100 characters).']);
                 exit;
             }
             if (mb_strlen($location) > 255) {

@@ -216,11 +216,11 @@
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px;">
         <div>
           <label style="display:block;font-size:12px;font-weight:600;margin-bottom:4px;">First Name <span style="color:#DC2626;">*</span></label>
-          <input id="new-adm-first" type="text" class="form-input" placeholder="First" style="width:100%;height:36px;font-size:13px;" required>
+          <input id="new-adm-first" type="text" class="form-input" placeholder="First" style="width:100%;height:36px;font-size:13px;" required oninput="this.value=this.value.replace(/[0-9]/g,'')">
         </div>
         <div>
           <label style="display:block;font-size:12px;font-weight:600;margin-bottom:4px;">Last Name <span style="color:#DC2626;">*</span></label>
-          <input id="new-adm-last" type="text" class="form-input" placeholder="Last" style="width:100%;height:36px;font-size:13px;" required>
+          <input id="new-adm-last" type="text" class="form-input" placeholder="Last" style="width:100%;height:36px;font-size:13px;" required oninput="this.value=this.value.replace(/[0-9]/g,'')">
         </div>
       </div>
       <div style="margin-bottom:12px;">
@@ -258,11 +258,11 @@
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px;">
         <div>
           <label style="display:block;font-size:12px;font-weight:600;margin-bottom:4px;">First Name <span style="color:#DC2626;">*</span></label>
-          <input id="edit-adm-first" type="text" class="form-input" style="width:100%;height:36px;font-size:13px;" required>
+          <input id="edit-adm-first" type="text" class="form-input" style="width:100%;height:36px;font-size:13px;" required oninput="this.value=this.value.replace(/[0-9]/g,'')">
         </div>
         <div>
           <label style="display:block;font-size:12px;font-weight:600;margin-bottom:4px;">Last Name <span style="color:#DC2626;">*</span></label>
-          <input id="edit-adm-last" type="text" class="form-input" style="width:100%;height:36px;font-size:13px;" required>
+          <input id="edit-adm-last" type="text" class="form-input" style="width:100%;height:36px;font-size:13px;" required oninput="this.value=this.value.replace(/[0-9]/g,'')">
         </div>
       </div>
       <div style="margin-bottom:12px;">
@@ -282,12 +282,12 @@
         </div>
         <div>
           <label style="display:block;font-size:12px;font-weight:600;margin-bottom:4px;">Phone</label>
-          <input id="edit-adm-phone" type="tel" class="form-input" style="width:100%;height:36px;font-size:13px;">
+          <input id="edit-adm-phone" type="tel" class="form-input" inputmode="numeric" maxlength="13" placeholder="09XX-XXX-XXXX" style="width:100%;height:36px;font-size:13px;" oninput="let d=this.value.replace(/\D/g,'').slice(0,11); this.value=d.length>7?d.slice(0,4)+'-'+d.slice(4,7)+'-'+d.slice(7):d.length>4?d.slice(0,4)+'-'+d.slice(4):d;">
         </div>
       </div>
       <div style="margin-bottom:18px;">
         <label style="display:block;font-size:12px;font-weight:600;margin-bottom:4px;">Department / Sector</label>
-        <input id="edit-adm-dept" type="text" class="form-input" style="width:100%;height:36px;font-size:13px;">
+        <input id="edit-adm-dept" type="text" class="form-input" style="width:100%;height:36px;font-size:13px;" oninput="this.value=this.value.replace(/[0-9]/g,'')">
       </div>
       <div style="display:flex;justify-content:flex-end;gap:10px;">
         <button type="button" class="btn btn-outline" onclick="document.getElementById('edit-admin-dialog').close()" style="font-size:13px;padding:7px 16px;">Cancel</button>
@@ -465,6 +465,20 @@ async function handleEditAdmin(e) {
   const role  = document.getElementById('edit-adm-role').value;
   const phone = document.getElementById('edit-adm-phone').value.trim();
   const dept  = document.getElementById('edit-adm-dept').value.trim();
+  const namePattern = /^[\p{L}\s.'-]+$/u;
+  const deptPattern = /^[\p{L}\s.&'-]+$/u;
+  if (!namePattern.test(first) || !namePattern.test(last)) {
+    window.showAdminFlash('error', 'First and last names must contain letters only.');
+    return;
+  }
+  if (phone && !/^09\d{2}-\d{3}-\d{4}$/.test(phone)) {
+    window.showAdminFlash('error', 'Phone must follow the format 09XX-XXX-XXXX (e.g., 0960-213-2833).');
+    return;
+  }
+  if (dept && !deptPattern.test(dept)) {
+    window.showAdminFlash('error', 'Department must contain letters only.');
+    return;
+  }
   const btn   = e.target.querySelector('button[type="submit"]');
   if (btn) btn.disabled = true;
 
@@ -541,6 +555,11 @@ async function handleAddAdmin(e) {
   const email = document.getElementById('new-adm-email').value.trim();
   const role  = document.getElementById('new-adm-role').value;
   const pw    = document.getElementById('new-adm-pw').value;
+  const namePattern = /^[\p{L}\s.'-]+$/u;
+  if (!namePattern.test(first) || !namePattern.test(last)) {
+    window.showAdminFlash('error', 'First and last names must contain letters only.');
+    return;
+  }
   const submitBtn = e.target.querySelector('button[type="submit"]');
 
   if (submitBtn) submitBtn.disabled = true;
