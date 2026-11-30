@@ -11,16 +11,21 @@
   function setupActiveNav() {
     const path = window.location.pathname;
     const page = path.split('/').pop().replace('.html', '') || 'dashboard';
-    
+    const parentMap = {
+      'index': 'dashboard',
+      'dashboard': 'dashboard',
+      'settings': 'profile',
+      'request-details': 'requests',
+      'request-donation': 'requests',
+      'edit-donation': 'donations',
+      'view-item': 'browse-donations',
+      'help-center': 'help'
+    };
+    const activeNavKey = parentMap[page] || page;
+
     document.querySelectorAll('.sidebar-link[data-nav]').forEach(link => {
       const navKey = link.getAttribute('data-nav');
-      if (navKey === page || 
-          (page === 'index' && navKey === 'dashboard') ||
-          (page === 'settings' && navKey === 'profile') ||
-          (page === 'request-details' && navKey === 'requests') ||
-          (page === 'request-donation' && navKey === 'requests') ||
-          (page === 'edit-donation' && navKey === 'donations') ||
-          (page === 'help-center' && navKey === 'help')) {
+      if (navKey === activeNavKey) {
         link.classList.add('sidebar-link--active');
       } else {
         link.classList.remove('sidebar-link--active');
@@ -211,11 +216,18 @@
       return false;
     }
 
+    const adminRoles = ['admin', 'head_admin', 'superadmin', 'donation_admin', 'campaign_admin', 'moderator', 'support_admin'];
+    const curUserPage = (window.location.pathname.split('/').pop() || '').toLowerCase();
+    if (adminRoles.includes(user.role) && (curUserPage === '' || curUserPage === 'dashboard.html' || curUserPage === 'index.html')) {
+      window.location.href = '../admin/index.html';
+      return false;
+    }
+
     const fullName = `${user.first_name || ''} ${user.last_name || ''}`.trim() || 'Community Member';
     const initials = ((user.first_name ? user.first_name[0] : '') + (user.last_name ? user.last_name[0] : '')).toUpperCase() || 'CM';
 
     document.querySelectorAll('#topbarUserName, #user-topbar-name, .topbar-user-name, #user-sidebar-name, [data-user-name]').forEach(el => el.textContent = fullName);
-    document.querySelectorAll('#topbarUserRole, .topbar-user-role').forEach(el => el.textContent = (user.role === 'admin' || user.role === 'superadmin') ? 'Administrator' : 'Verified Member');
+    document.querySelectorAll('#topbarUserRole, .topbar-user-role').forEach(el => el.textContent = adminRoles.includes(user.role) ? 'Administrator' : 'Verified Member');
     document.querySelectorAll('#topbarUserAvatar, #topbarUserInitials, .topbar-avatar, .user-avatar-circle').forEach(el => {
       if (el.tagName === 'SPAN' || el.classList.contains('topbar-avatar-initials') || el.classList.contains('user-avatar-circle')) el.textContent = initials;
     });

@@ -240,21 +240,68 @@
     document.addEventListener('DOMContentLoaded', () => {
       if(window.lucide) lucide.createIcons();
 
-      // Contact form: submit via fetch to support_tickets.php
+      // Contact form: submit via fetch to support_tickets.php with field-level validation
       const form = document.getElementById('contact-inquiry-form');
       if (form) {
+        const NAME_REGEX = /^[\p{L}\s.'-]+$/u;
+        const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+        function setFieldErr(el, msg) {
+          if (!el) return;
+          el.classList.add('is-invalid');
+          el.setAttribute('aria-invalid', 'true');
+          let err = el.parentElement.querySelector('.form-error');
+          if (!err) {
+            err = document.createElement('div');
+            err.className = 'form-error';
+            el.parentElement.appendChild(err);
+          }
+          err.textContent = msg;
+        }
+        function clearFieldErr(el) {
+          if (!el) return;
+          el.classList.remove('is-invalid');
+          el.removeAttribute('aria-invalid');
+          const err = el.parentElement.querySelector('.form-error');
+          if (err) err.remove();
+        }
+        form.querySelectorAll('input, select, textarea').forEach(el => {
+          el.addEventListener('input', () => clearFieldErr(el));
+          el.addEventListener('change', () => clearFieldErr(el));
+        });
+
         form.addEventListener('submit', async function(e) {
           e.preventDefault();
+          form.querySelectorAll('.is-invalid').forEach(clearFieldErr);
           const submitBtn = form.querySelector('button[type="submit"]');
           const origText = submitBtn ? submitBtn.innerHTML : 'Send inquiry';
 
-          const submittedEmail = form.email ? form.email.value.trim() : '';
-          const submittedName = form.name ? form.name.value.trim() : '';
-          const submittedSubject = form.subject ? form.subject.value : 'General';
-          const submittedMsg = form.message ? form.message.value.trim() : '';
+          const nameEl    = form.name;
+          const emailEl   = form.email;
+          const subjEl    = form.subject;
+          const msgEl     = form.message;
 
-          if (!submittedName || !submittedEmail || !submittedMsg) {
-            if (window.ICD_MAIN) window.ICD_MAIN.showToast('Validation Error', 'Please fill out your name, email, and message.', 'error');
+          const submittedEmail   = emailEl ? emailEl.value.trim() : '';
+          const submittedName    = nameEl ? nameEl.value.trim() : '';
+          const submittedSubject = subjEl ? subjEl.value : 'General';
+          const submittedMsg     = msgEl ? msgEl.value.trim() : '';
+
+          let firstBad = null;
+          if (!submittedName || submittedName.length < 2 || !NAME_REGEX.test(submittedName)) {
+            setFieldErr(nameEl, 'Name can only contain letters, spaces, periods, hyphens, and apostrophes.');
+            firstBad = firstBad || nameEl;
+          }
+          if (!submittedEmail || !EMAIL_REGEX.test(submittedEmail)) {
+            setFieldErr(emailEl, 'Please enter a valid email address.');
+            firstBad = firstBad || emailEl;
+          }
+          if (!submittedMsg || submittedMsg.length < 5) {
+            setFieldErr(msgEl, 'Please enter a message (at least 5 characters).');
+            firstBad = firstBad || msgEl;
+          }
+          if (firstBad) {
+            firstBad.focus();
+            if (window.ICD_MAIN) window.ICD_MAIN.showToast('Validation Error', 'Please correct the highlighted fields.', 'error');
             return;
           }
 

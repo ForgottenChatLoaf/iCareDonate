@@ -418,7 +418,8 @@
         throw new Error((data && data.message) ? data.message : `Authentication failed (${res.status}).`);
       }
 
-      if (!data.user || (data.user.role !== 'admin' && data.user.role !== 'superadmin')) {
+      const adminRoles = ['admin', 'head_admin', 'superadmin', 'donation_admin', 'campaign_admin', 'moderator', 'support_admin'];
+      if (!data.user || !adminRoles.includes(data.user.role)) {
         throw new Error('Access denied. Administrator privileges required.');
       }
 

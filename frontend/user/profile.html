@@ -291,27 +291,27 @@
             <div class="form-group">
               <div style="display:flex;justify-content:space-between;">
                 <label class="form-label" for="profEmail">Email Address</label>
-                <span class="badge badge-success" style="font-size:10.5px;">Verified</span>
+                <span class="badge badge-info" id="profEmailBadge" style="font-size:10.5px;">Checking...</span>
               </div>
-              <input type="email" id="profEmail" class="form-input" required value="maria.santos@example.com">
+              <input type="email" id="profEmail" class="form-input" required value="">
             </div>
             <div class="form-group">
               <div style="display:flex;justify-content:space-between;">
                 <label class="form-label" for="profPhone">Mobile Phone</label>
-                <span class="badge badge-success" style="font-size:10.5px;">Verified</span>
+                <span class="badge badge-info" id="profPhoneBadge" style="font-size:10.5px;">Checking...</span>
               </div>
-              <input type="tel" id="profPhone" class="form-input" inputmode="numeric" maxlength="13" placeholder="0960-213-2833" required value="0917-555-0192" oninput="let d=this.value.replace(/\D/g,'').slice(0,11); this.value=d.length>7?d.slice(0,4)+'-'+d.slice(4,7)+'-'+d.slice(7):d.length>4?d.slice(0,4)+'-'+d.slice(4):d;">
+              <input type="tel" id="profPhone" class="form-input" inputmode="numeric" maxlength="13" placeholder="09XX-XXX-XXXX" value="" oninput="let d=this.value.replace(/\D/g,'').slice(0,11); this.value=d.length>7?d.slice(0,4)+'-'+d.slice(4,7)+'-'+d.slice(7):d.length>4?d.slice(0,4)+'-'+d.slice(4):d;">
             </div>
           </div>
 
           <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:24px;">
             <div class="form-group">
               <label class="form-label" for="profCity">City / Municipality</label>
-              <input type="text" id="profCity" class="form-input" maxlength="100" value="Quezon City">
+              <input type="text" id="profCity" class="form-input" maxlength="100" value="">
             </div>
             <div class="form-group">
               <label class="form-label" for="profBarangay">Barangay / Locality</label>
-              <input type="text" id="profBarangay" class="form-input" value="Barangay Central">
+              <input type="text" id="profBarangay" class="form-input" value="">
             </div>
           </div>
 
@@ -333,15 +333,14 @@
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg>
               </div>
               <div>
-                <div style="font-weight:700;font-size:15px;color:#1E293B;">Beneficiary Identity Verified</div>
-                <div style="font-size:12.5px;color:#64748B;">Approved via Barangay Certificate of Indigency</div>
+                <div id="verifTitle" style="font-weight:700;font-size:15px;color:#1E293B;">Account Status</div>
+                <div id="verifSubtitle" style="font-size:12.5px;color:#64748B;">Loaded from your live account record</div>
               </div>
             </div>
-            <span class="badge badge-success">Approved</span>
+            <span class="badge badge-info" id="verifStatusBadge">Checking...</span>
           </div>
-          <div style="font-size:13px;color:#475569;line-height:1.6;border-top:1px solid #E2E8F0;padding-top:12px;">
-            <strong>Verification Record:</strong> Submitted Oct 11, 2026 &bull; Verified by Community Coordinator Ramos.<br>
-            <strong>Interview Schedule:</strong> Completed on Oct 12, 2026 via Online Coordination.
+          <div id="verifDetails" style="font-size:13px;color:#475569;line-height:1.6;border-top:1px solid #E2E8F0;padding-top:12px;">
+            Verification details reflect your live account status in the database.
           </div>
         </div>
 
@@ -627,6 +626,41 @@
     if (document.getElementById('profileDisplayName')) document.getElementById('profileDisplayName').textContent = full;
     if (document.getElementById('profileAvatarBig')) document.getElementById('profileAvatarBig').textContent = ini;
 
+    const emailBadge = document.getElementById('profEmailBadge');
+    if (emailBadge) {
+      const hasEmail = Boolean(p.email);
+      const isAct = (p.status || 'active') === 'active';
+      emailBadge.textContent = hasEmail ? (isAct ? 'Active' : 'Pending') : 'Not Set';
+      emailBadge.className = 'badge ' + (hasEmail && isAct ? 'badge-success' : 'badge-warning');
+    }
+    const phoneBadge = document.getElementById('profPhoneBadge');
+    if (phoneBadge) {
+      const hasPhone = Boolean(p.phone);
+      phoneBadge.textContent = hasPhone ? 'On File' : 'Not Set';
+      phoneBadge.className = 'badge ' + (hasPhone ? 'badge-info' : 'badge-warning');
+    }
+    const verifBadge = document.getElementById('verifStatusBadge');
+    const verifTitle = document.getElementById('verifTitle');
+    const verifSub   = document.getElementById('verifSubtitle');
+    const verifDet   = document.getElementById('verifDetails');
+    if (verifBadge) {
+      const st = (p.status || 'active').toLowerCase();
+      if (st === 'active') {
+        verifBadge.textContent = 'Active';
+        verifBadge.className = 'badge badge-success';
+        if (verifTitle) verifTitle.textContent = 'Account Active';
+        if (verifSub)   verifSub.textContent = 'Your account is active and eligible to participate.';
+      } else {
+        verifBadge.textContent = st.replace(/_/g, ' ');
+        verifBadge.className = 'badge badge-warning';
+        if (verifTitle) verifTitle.textContent = 'Verification ' + st.replace(/_/g, ' ');
+        if (verifSub)   verifSub.textContent = 'Please complete any requested verification steps.';
+      }
+      if (verifDet && p.role) {
+        verifDet.textContent = 'Account Role: ' + String(p.role).replace(/_/g, ' ').toUpperCase() + (p.created_at ? ' • Member since ' + String(p.created_at).slice(0, 10) : '');
+      }
+    }
+
     try {
       const stored = JSON.parse(localStorage.getItem('icd_user') || '{}');
       Object.assign(stored, {
@@ -673,69 +707,127 @@
   });
 
   // Personal Info Form Submission -> persisted to MySQL via user_profile.php
-  document.getElementById('personalInfoForm').addEventListener('submit', async function(e) {
-    e.preventDefault();
-    const fn = document.getElementById('profFirstName').value.trim();
-    const ln = document.getElementById('profLastName').value.trim();
-    const email = document.getElementById('profEmail').value.trim();
-    const phone = document.getElementById('profPhone').value.trim();
-    const city = document.getElementById('profCity').value.trim();
-    const barangay = document.getElementById('profBarangay').value.trim();
-     const namePattern = /^[\p{L}\s.'-]+$/u;
-          const cityPattern = /^[\p{L}\p{N}\s.,'-]+$/u;
-          if (!fn || !namePattern.test(fn)) {
-            if (window.showPortalFlash) window.showPortalFlash('error', 'First name can only contain letters, spaces, periods, hyphens, and apostrophes.');
-            return;
-          }
-          if (!ln || !namePattern.test(ln)) {
-            if (window.showPortalFlash) window.showPortalFlash('error', 'Last name can only contain letters, spaces, periods, hyphens, and apostrophes.');
-            return;
-          }
-          if (phone && !/^09\d{2}-\d{3}-\d{4}$/.test(phone)) {
-            if (window.showPortalFlash) window.showPortalFlash('error', 'Mobile phone must follow the format 09XX-XXX-XXXX (e.g. 0960-213-2833).');
-            return;
-          }
-          if (city && !cityPattern.test(city)) {
-            if (window.showPortalFlash) window.showPortalFlash('error', 'City / Municipality contains invalid characters.');
-            return;
-          }
-    const btn = this.querySelector('button[type="submit"]');
-    if (btn) btn.disabled = true;
+  (function() {
+    const pForm = document.getElementById('personalInfoForm');
+    if (!pForm) return;
 
-    const actionsBase = resolveActionsBase();
-    const token = localStorage.getItem('icd_token');
-    const headers = { 'Content-Type': 'application/json', 'Accept': 'application/json' };
-    if (token) headers['Authorization'] = 'Bearer ' + token;
-
-    try {
-      const res = await fetch(actionsBase + '/actions/user_profile.php', {
-        method: 'POST',
-        credentials: 'include',
-        headers,
-        body: JSON.stringify({
-          action: 'update_profile',
-          first_name: fn,
-          last_name: ln,
-          email: email,
-          phone: phone,
-          city: city,
-          barangay: barangay
-        })
-      });
-      const data = await res.json();
-      if (!res.ok || !data.success) throw new Error(data.message || 'Unable to save profile.');
-
-      applyUserProfileToUI(data.profile || { first_name: fn, last_name: ln, email, phone, city, barangay });
-
-      if (window.showPortalFlash) {
-        window.showPortalFlash('success', data.message || 'Personal information saved successfully.');
+    function setProfError(el, msg) {
+      if (!el) return;
+      el.classList.add('is-invalid');
+      el.setAttribute('aria-invalid', 'true');
+      let err = el.parentElement.querySelector('.form-error');
+      if (!err) {
+        err = document.createElement('div');
+        err.className = 'form-error';
+        el.parentElement.appendChild(err);
       }
-    } catch (err) {
-      if (window.showPortalFlash) window.showPortalFlash('error', err.message);
-    } finally {
-      if (btn) btn.disabled = false;
+      err.textContent = msg;
     }
-  });
+
+    function clearProfError(el) {
+      if (!el) return;
+      el.classList.remove('is-invalid');
+      el.removeAttribute('aria-invalid');
+      const err = el.parentElement.querySelector('.form-error');
+      if (err) err.remove();
+    }
+
+    pForm.querySelectorAll('input').forEach(inp => {
+      inp.addEventListener('input', () => clearProfError(inp));
+    });
+
+    pForm.addEventListener('submit', async function(e) {
+      e.preventDefault();
+      pForm.querySelectorAll('.is-invalid').forEach(clearProfError);
+
+      const fnEl    = document.getElementById('profFirstName');
+      const lnEl    = document.getElementById('profLastName');
+      const emailEl = document.getElementById('profEmail');
+      const phoneEl = document.getElementById('profPhone');
+      const cityEl  = document.getElementById('profCity');
+      const brgyEl  = document.getElementById('profBarangay');
+
+      const fn       = fnEl.value.trim();
+      const ln       = lnEl.value.trim();
+      const email    = emailEl.value.trim();
+      const phone    = phoneEl.value.trim();
+      const city     = cityEl.value.trim();
+      const barangay = brgyEl.value.trim();
+
+      const namePattern = /^[\p{L}\s.'-]+$/u;
+      const cityPattern = /^[\p{L}\p{N}\s.,'-]+$/u;
+      let firstBad = null;
+
+      if (!fn || !namePattern.test(fn)) {
+        setProfError(fnEl, 'First name can only contain letters, spaces, periods, hyphens, and apostrophes.');
+        firstBad = firstBad || fnEl;
+      }
+      if (!ln || !namePattern.test(ln)) {
+        setProfError(lnEl, 'Last name can only contain letters, spaces, periods, hyphens, and apostrophes.');
+        firstBad = firstBad || lnEl;
+      }
+      if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+        setProfError(emailEl, 'Please enter a valid email address.');
+        firstBad = firstBad || emailEl;
+      }
+      if (phone && !/^09\d{2}-\d{3}-\d{4}$/.test(phone)) {
+        setProfError(phoneEl, 'Mobile phone must follow the format 09XX-XXX-XXXX (e.g. 0960-213-2833).');
+        firstBad = firstBad || phoneEl;
+      }
+      if (city && !cityPattern.test(city)) {
+        setProfError(cityEl, 'City / Municipality contains invalid characters.');
+        firstBad = firstBad || cityEl;
+      }
+      if (firstBad) {
+        firstBad.focus();
+        if (window.showPortalFlash) window.showPortalFlash('error', 'Please correct the highlighted fields below.');
+        return;
+      }
+
+      const btn = this.querySelector('button[type="submit"]');
+      if (btn) btn.disabled = true;
+
+      const actionsBase = resolveActionsBase();
+      const token = localStorage.getItem('icd_token');
+      const headers = { 'Content-Type': 'application/json', 'Accept': 'application/json' };
+      if (token) headers['Authorization'] = 'Bearer ' + token;
+      try {
+        const csrf = window.icd_ensureCsrfToken
+          ? await window.icd_ensureCsrfToken()
+          : await fetch(actionsBase + '/actions/csrf_token.php', { credentials: 'include' }).then(r => r.json()).then(d => d && d.csrf_token).catch(() => null);
+        if (csrf) headers['X-CSRF-Token'] = csrf;
+      } catch(err) {}
+
+      try {
+        const res = await fetch(actionsBase + '/actions/user_profile.php', {
+          method: 'POST',
+          credentials: 'include',
+          headers,
+          body: JSON.stringify({
+            action: 'update_profile',
+            first_name: fn,
+            last_name: ln,
+            email: email,
+            phone: phone,
+            city: city,
+            barangay: barangay
+          })
+        });
+        const data = await res.json();
+        if (!res.ok || !data.success) throw new Error(data.message || 'Unable to save profile.');
+
+        applyUserProfileToUI(data.profile || { first_name: fn, last_name: ln, email, phone, city, barangay });
+
+        if (window.showPortalFlash) {
+          window.showPortalFlash('success', data.message || 'Your profile has been updated.');
+        }
+      } catch (err) {
+        if (window.showPortalFlash) window.showPortalFlash('error', err.message);
+      } finally {
+        if (btn) btn.disabled = false;
+      }
+    });
+  })();
 
   // Password Change -> verified & persisted via user_profile.php
   document.getElementById('changePasswordForm').addEventListener('submit', async function(e) {

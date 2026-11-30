@@ -26,12 +26,22 @@
     };
     const allowedNavs = roleAllowMap[role] || null; // null = head_admin / admin / superadmin (all allowed)
 
+    const parentMap = {
+      'index': 'dashboard',
+      'dashboard': 'dashboard',
+      'donation-review': 'donations',
+      'request-review': 'requests',
+      'user-detail': 'users',
+      'claims': 'transactions'
+    };
+    const activeNavKey = parentMap[page] || page;
+
     document.querySelectorAll('.sidebar-link[data-nav]').forEach(link => {
       const navKey = link.getAttribute('data-nav');
       if (allowedNavs && !allowedNavs.includes(navKey)) {
         link.style.display = 'none';
       }
-      if (navKey === page || (page === 'index' && navKey === 'dashboard')) {
+      if (navKey === activeNavKey) {
         link.classList.add('sidebar-link--active');
       } else {
         link.classList.remove('sidebar-link--active');

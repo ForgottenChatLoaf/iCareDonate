@@ -1,5 +1,6 @@
 <!DOCTYPE html>
 <html lang="en" data-theme="light">
+
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -9,8 +10,8 @@
 
   <script>
     document.documentElement.setAttribute('data-theme', 'light');
-    try { localStorage.removeItem('icd-theme'); } catch(e) {}
-    (function() {
+    try { localStorage.removeItem('icd-theme'); } catch (e) { }
+    (function () {
       if (!document.querySelector('base')) {
         var p = window.location.pathname;
         var isSub = p.includes('/admin') || p.includes('/user');
@@ -32,368 +33,445 @@
   <link rel="stylesheet" href="../css/components.css">
   <link rel="stylesheet" href="../css/pages/user.css">
 </head>
+
 <body>
 
-<div class="user-layout">
+  <div class="user-layout">
 
-  <!-- USER SIDEBAR -->
+    <!-- USER SIDEBAR -->
     <aside class="user-sidebar" role="complementary" aria-label="User navigation">
-    <div class="brand-sidebar-container" role="banner">
-      <a href="dashboard.html" class="brand-sidebar-logo" aria-label="iCareDonate USER">
-        <img src="../assets/images/logo.svg" class="brand-sidebar-icon" alt="iCareDonate Logo" width="32" height="32">
-        <span class="brand-sidebar-wordmark">
-          <span class="brand-split-blue">i</span><span class="brand-split-orange">Care</span><span class="brand-split-blue">Donate</span>
+      <div class="brand-sidebar-container" role="banner">
+        <a href="dashboard.html" class="brand-sidebar-logo" aria-label="iCareDonate USER">
+          <img src="../assets/images/logo.svg" class="brand-sidebar-icon" alt="iCareDonate Logo" width="32" height="32">
+          <span class="brand-sidebar-wordmark">
+            <span class="brand-split-blue">i</span><span class="brand-split-orange">Care</span><span
+              class="brand-split-blue">Donate</span>
+          </span>
+        </a>
+        <span class="brand-sidebar-badge brand-sidebar-badge--user" aria-label="USER Portal">
+          USER
         </span>
-      </a>
-      <span class="brand-sidebar-badge brand-sidebar-badge--user" aria-label="USER Portal">
-        USER
-      </span>
-    </div>
+      </div>
 
-    <nav class="sidebar-nav" aria-label="User dashboard navigation">
-      <a href="dashboard.html" class="sidebar-link" data-nav="dashboard">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="7" height="9" x="3" y="3" rx="1"/><rect width="7" height="5" x="14" y="3" rx="1"/><rect width="7" height="9" x="14" y="12" rx="1"/><rect width="7" height="5" x="3" y="16" rx="1"/></svg>
-        <span>Dashboard</span>
-      </a>
+      <nav class="sidebar-nav" aria-label="User dashboard navigation">
+        <a href="dashboard.html" class="sidebar-link" data-nav="dashboard">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+            stroke-linecap="round" stroke-linejoin="round">
+            <rect width="7" height="9" x="3" y="3" rx="1" />
+            <rect width="7" height="5" x="14" y="3" rx="1" />
+            <rect width="7" height="9" x="14" y="12" rx="1" />
+            <rect width="7" height="5" x="3" y="16" rx="1" />
+          </svg>
+          <span>Dashboard</span>
+        </a>
 
-      <div class="sidebar-section-title" style="font-size:10.5px;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;color:var(--color-text-muted,#94A3B8);padding:10px 12px 4px;margin-top:2px;">Donations &amp; Requests</div>
+        <div class="sidebar-section-title"
+          style="font-size:10.5px;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;color:var(--color-text-muted,#94A3B8);padding:10px 12px 4px;margin-top:2px;">
+          Donations &amp; Requests</div>
 
-      <!-- Prominent Primary Action: Post Donation -->
-      <a href="offer-donation.html" class="sidebar-link sidebar-link--accent" data-nav="offer-donation" style="font-weight:700;background:#FFF0EC;border:1px solid #FFD8CE;border-radius:8px;margin-bottom:4px;">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" x2="12" y1="8" y2="16"/><line x1="8" x2="16" y1="12" y2="12"/></svg>
-        <span>Post Donation</span>
-      </a>
+        <!-- Prominent Primary Action: Post Donation -->
+        <a href="offer-donation.html" class="sidebar-link sidebar-link--accent" data-nav="offer-donation"
+          style="font-weight:700;background:#FFF0EC;border:1px solid #FFD8CE;border-radius:8px;margin-bottom:4px;">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"
+            stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="10" />
+            <line x1="12" x2="12" y1="8" y2="16" />
+            <line x1="8" x2="16" y1="12" y2="12" />
+          </svg>
+          <span>Post Donation</span>
+        </a>
 
-      <a href="browse-donations.html" class="sidebar-link" data-nav="browse-donations">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" x2="16.65" y1="21" y2="16.65"/></svg>
-        <span>Browse Donations</span>
-      </a>
+        <a href="browse-donations.html" class="sidebar-link" data-nav="browse-donations">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+            stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="11" cy="11" r="8" />
+            <line x1="21" x2="16.65" y1="21" y2="16.65" />
+          </svg>
+          <span>Browse Donations</span>
+        </a>
 
-      <a href="donations.html" class="sidebar-link" data-nav="donations">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 12 20 22 4 22 4 12"/><rect width="20" height="5" x="2" y="7"/><line x1="12" x2="12" y1="22" y2="7"/><path d="M12 7H7.5a2.5 2.5 0 0 1 0-5C11 2 12 7 12 7z"/><path d="M12 7h4.5a2.5 2.5 0 0 0 0-5C13 2 12 7 12 7z"/></svg>
-        <span>My Donations</span>
-      </a>
+        <a href="donations.html" class="sidebar-link" data-nav="donations">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+            stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="20 12 20 22 4 22 4 12" />
+            <rect width="20" height="5" x="2" y="7" />
+            <line x1="12" x2="12" y1="22" y2="7" />
+            <path d="M12 7H7.5a2.5 2.5 0 0 1 0-5C11 2 12 7 12 7z" />
+            <path d="M12 7h4.5a2.5 2.5 0 0 0 0-5C13 2 12 7 12 7z" />
+          </svg>
+          <span>My Donations</span>
+        </a>
 
-      <a href="requests.html" class="sidebar-link" data-nav="requests">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 11V6a2 2 0 0 0-2-2v0a2 2 0 0 0-2 2v0"/><path d="M14 10V4a2 2 0 0 0-2-2v0a2 2 0 0 0-2 2v2"/><path d="M10 10.5V6a2 2 0 0 0-2-2v0a2 2 0 0 0-2 2v8"/><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"/></svg>
-        <span>My Requests</span>
-      </a>
+        <a href="requests.html" class="sidebar-link" data-nav="requests">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+            stroke-linecap="round" stroke-linejoin="round">
+            <path d="M18 11V6a2 2 0 0 0-2-2v0a2 2 0 0 0-2 2v0" />
+            <path d="M14 10V4a2 2 0 0 0-2-2v0a2 2 0 0 0-2 2v2" />
+            <path d="M10 10.5V6a2 2 0 0 0-2-2v0a2 2 0 0 0-2 2v8" />
+            <path
+              d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15" />
+          </svg>
+          <span>My Requests</span>
+        </a>
 
-      <a href="transactions.html" class="sidebar-link sidebar-link--active" data-nav="transactions">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="17 1 21 5 17 9"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><polyline points="7 23 3 19 7 15"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg>
-        <span>Claims &amp; Handovers</span>
-      </a>
+        <a href="transactions.html" class="sidebar-link sidebar-link--active" data-nav="transactions">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+            stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="17 1 21 5 17 9" />
+            <path d="M3 11V9a4 4 0 0 1 4-4h14" />
+            <polyline points="7 23 3 19 7 15" />
+            <path d="M21 13v2a4 4 0 0 1-4 4H3" />
+          </svg>
+          <span>Claims &amp; Handovers</span>
+        </a>
 
-      <a href="history.html" class="sidebar-link" data-nav="history">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
-        <span>History</span>
-      </a>
+        <a href="history.html" class="sidebar-link" data-nav="history">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+            stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="10" />
+            <polyline points="12 6 12 12 16 14" />
+          </svg>
+          <span>History</span>
+        </a>
 
-      <div class="sidebar-section-title" style="font-size:10.5px;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;color:var(--color-text-muted,#94A3B8);padding:12px 12px 4px;">Communication</div>
+        <div class="sidebar-section-title"
+          style="font-size:10.5px;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;color:var(--color-text-muted,#94A3B8);padding:12px 12px 4px;">
+          Communication</div>
 
-      <a href="activity-log.html" class="sidebar-link" data-nav="activity-log">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 8v4l3 3"/><circle cx="12" cy="12" r="10"/></svg>
-        <span>Activity Log</span>
-      </a>
+        <a href="activity-log.html" class="sidebar-link" data-nav="activity-log">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+            stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 8v4l3 3" />
+            <circle cx="12" cy="12" r="10" />
+          </svg>
+          <span>Activity Log</span>
+        </a>
 
-      <a href="notifications.html" class="sidebar-link" data-nav="notifications">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>
-        <span>Notifications</span>
-        <span class="sidebar-badge" id="sidebarNotifBadge" style="display:none;">0</span>
-      </a>
+        <a href="notifications.html" class="sidebar-link" data-nav="notifications">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+            stroke-linecap="round" stroke-linejoin="round">
+            <path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9" />
+            <path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" />
+          </svg>
+          <span>Notifications</span>
+          <span class="sidebar-badge" id="sidebarNotifBadge" style="display:none;">0</span>
+        </a>
 
-      <a href="support.html" class="sidebar-link" data-nav="support">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
-        <span>Support &amp; Help</span>
-      </a>
+        <a href="support.html" class="sidebar-link" data-nav="support">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+            stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="10" />
+            <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3" />
+            <line x1="12" y1="17" x2="12.01" y2="17" />
+          </svg>
+          <span>Support &amp; Help</span>
+        </a>
 
-      <div class="sidebar-section-title" style="font-size:10.5px;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;color:var(--color-text-muted,#94A3B8);padding:12px 12px 4px;">Account</div>
+        <div class="sidebar-section-title"
+          style="font-size:10.5px;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;color:var(--color-text-muted,#94A3B8);padding:12px 12px 4px;">
+          Account</div>
 
-      <a href="profile.html" class="sidebar-link" data-nav="profile">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
-        <span>Profile &amp; Settings</span>
-      </a>
+        <a href="profile.html" class="sidebar-link" data-nav="profile">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+            stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="3" />
+            <path
+              d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z" />
+          </svg>
+          <span>Profile &amp; Settings</span>
+        </a>
 
-      <a href="help-center.html" class="sidebar-link" data-nav="help">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
-        <span>Help Center</span>
-      </a>
+        <a href="help-center.html" class="sidebar-link" data-nav="help">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+            stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="10" />
+            <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3" />
+            <line x1="12" y1="17" x2="12.01" y2="17" />
+          </svg>
+          <span>Help Center</span>
+        </a>
 
-      <a href="../logout.html" class="sidebar-link sidebar-link--logout" id="sidebarLogoutBtn" data-nav="logout">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" x2="9" y2="12"/></svg>
-        <span>Logout</span>
-      </a>
-    </nav>
-  </aside>
+        <a href="../logout.html" class="sidebar-link sidebar-link--logout" id="sidebarLogoutBtn" data-nav="logout">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+            stroke-linecap="round" stroke-linejoin="round">
+            <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+            <polyline points="16 17 21 12 16 7" />
+            <line x1="21" x2="9" y2="12" />
+          </svg>
+          <span>Logout</span>
+        </a>
+      </nav>
+    </aside>
 
-  <!-- USER MAIN -->
+    <!-- USER MAIN -->
     <!-- Sidebar backdrop (mobile) -->
-  <div class="sidebar-backdrop" id="sidebarBackdrop"></div>
+    <div class="sidebar-backdrop" id="sidebarBackdrop"></div>
 
-  <div class="user-main">
-        <header class="user-topbar">
-      <div style="display:flex;align-items:center;gap:10px;">
-        <button type="button" class="user-sidebar-toggle" id="userSidebarToggle" aria-label="Toggle navigation" aria-expanded="false">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
-        </button>
-        <h1 style="font-size:20px;font-weight:700;color:var(--text, #1E293B);margin:0;">Logistics &amp; Handover Tracking</h1>
-      </div>
-
-      <div style="display:flex;align-items:center;gap:12px;">
-        <a href="dashboard.html" class="btn btn-outline" style="font-size:13.5px;padding:6px 14px;">&larr; Dashboard</a>
-        <div class="topbar-dropdown-wrap">
-          <button type="button" class="admin-user-btn" id="topbarUserMenuBtn" aria-haspopup="true" aria-expanded="false">
-            <span class="user-avatar-circle" id="topbarUserInitials">&nbsp;</span>
-            <span id="topbarUserName">&nbsp;</span>
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="topbar-chevron"><polyline points="6 9 12 15 18 9"/></svg>
+    <div class="user-main">
+      <header class="user-topbar">
+        <div style="display:flex;align-items:center;gap:10px;">
+          <button type="button" class="user-sidebar-toggle" id="userSidebarToggle" aria-label="Toggle navigation"
+            aria-expanded="false">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+              stroke-linecap="round" stroke-linejoin="round">
+              <line x1="3" y1="12" x2="21" y2="12" />
+              <line x1="3" y1="6" x2="21" y2="6" />
+              <line x1="3" y1="18" x2="21" y2="18" />
+            </svg>
           </button>
-          <div class="topbar-dropdown" id="topbarDropdownMenu" role="menu" aria-label="User account menu">
-            <a href="profile.html" role="menuitem">
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
-              <span>Profile &amp; Settings</span>
-            </a>
-            <a href="help-center.html" role="menuitem">
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
-              <span>Help Center</span>
-            </a>
-            <div class="dropdown-divider"></div>
-            <a href="../logout.html" class="sidebar-link--logout dropdown-danger" role="menuitem">
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" x2="9" y2="12"/></svg>
-              <span>Log Out</span>
-            </a>
-          </div>
+          <h1 style="font-size:20px;font-weight:700;color:var(--text, #1E293B);margin:0;">Logistics &amp; Handover
+            Tracking</h1>
         </div>
-      </div>
-    </header>
 
-    <div class="user-content" style="padding:28px 32px;">
-
-      <!-- Demo Mode Notice -->
-      <div style="background:#FFFBEB;border:1px solid #FCD34D;border-left:4px solid #D97706;border-radius:10px;padding:14px 20px;margin-bottom:16px;display:flex;gap:12px;align-items:flex-start;">
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#D97706" stroke-width="2" style="flex-shrink:0;margin-top:2px;"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
-        <div>
-          <div style="font-weight:700;color:#92400E;font-size:14px;margin-bottom:2px;">Demo Layout — Backend Integration Pending</div>
-          <div style="font-size:13px;color:#78350F;line-height:1.5;">The transaction cards below are example layouts showing the intended coordination interface. Real approved transactions will be loaded here once the transaction matching backend is connected. Contact details shown are fictional placeholders.</div>
-        </div>
-      </div>
-
-      <!-- Privacy & Coordination Guidelines Banner -->
-      <div style="background:#F0FDF4;border:1px solid #BBF7D0;border-left:4px solid #16A34A;border-radius:10px;padding:16px 20px;margin-bottom:24px;">
-        <div style="display:flex;gap:12px;align-items:flex-start;">
-          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#16A34A" stroke-width="2" style="flex-shrink:0;margin-top:2px;"><rect width="18" height="18" x="3" y="4" rx="2" ry="2"/><line x1="16" x2="16" y1="2" y2="6"/><line x1="8" x2="8" y1="2" y2="6"/><line x1="3" x2="21" y1="10" y2="10"/></svg>
-          <div>
-            <div style="font-weight:700;color:#166534;font-size:14.5px;margin-bottom:2px;">Transaction Coordination &amp; Fulfillment</div>
-            <div style="font-size:13.5px;color:#14532D;line-height:1.5;">
-              When activated, authorized handover details and verified contact methods will be revealed below exclusively for active, approved transactions. Coordinate logistics via mutually agreed external channels (Phone, SMS, Messenger, or Discord).
-              <span style="display:block;margin-top:4px;font-size:12.5px;color:#15803D;"><strong>Privacy Safeguard:</strong> Sensitive personal addresses and phone numbers are never published on public listings. Contact details are only shared between verified, matched participants after admin approval.</span>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <div style="display:flex;flex-direction:column;gap:20px;">
-
-        <!-- Transaction Card 301 (Donor View) -->
-        <div class="card" id="tx-card-301" style="padding:24px;border-radius:12px;border:1px solid var(--border, #E2E8F0);background:#fff;box-shadow:0 1px 3px rgba(0,0,0,0.05);">
-          
-          <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:16px;margin-bottom:16px;flex-wrap:wrap;">
-            <div>
-              <div style="display:flex;gap:8px;align-items:center;margin-bottom:6px;">
-                <span class="badge badge-info" style="font-size:11px;">Your Role: Donor</span>
-                <span style="font-size:12px;color:#64748B;">Tx ID #301 &middot; Created Oct 11, 2026</span>
-              </div>
-              <h2 style="font-size:19px;font-weight:700;color:var(--text, #1E293B);margin:0 0 6px;">
-                Elementary Backpacks &amp; Notebook Bundle (2 sets)
-              </h2>
-            </div>
-            <div style="text-align:right;">
-              <span class="badge badge-warning" id="tx-status-301">Pending Handover Claim</span>
-            </div>
-          </div>
-
-          <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;background:#F8FAFC;padding:18px;border-radius:8px;margin-bottom:16px;">
-            <div>
-              <div style="font-size:12px;color:#64748B;text-transform:uppercase;font-weight:700;margin-bottom:4px;">
-                Matched Requester Contact
-              </div>
-              <div style="font-size:15px;font-weight:700;color:var(--text, #1E293B);">Carlos Mendoza</div>
-              <div style="font-size:13px;color:#475569;margin-top:2px;">Phone: <strong>0928-555-4819</strong></div>
-              <div style="font-size:12.5px;color:#64748B;margin-top:2px;">Barangay Central, Quezon City</div>
-            </div>
-
-            <div>
-              <div style="font-size:12px;color:#64748B;text-transform:uppercase;font-weight:700;margin-bottom:4px;">
-                Handover Method &amp; Schedule
-              </div>
-              <div style="font-size:14px;font-weight:600;color:var(--text, #1E293B);">Method: Requester Pickup (Community Venue)</div>
-              <div style="font-size:13px;color:#0D9488;font-weight:600;margin-top:2px;">
-                Claim Deadline: Oct 18, 2026 5:00 PM
-              </div>
-              <div style="font-size:12.5px;color:#64748B;margin-top:2px;">Venue: Barangay Central Multi-Purpose Hall</div>
-            </div>
-          </div>
-
-          <!-- External Coordination Channels -->
-          <div style="background:#FAFBFD;border:1px dashed #CBD5E1;border-radius:8px;padding:14px 18px;margin-bottom:20px;">
-            <div style="font-size:12px;font-weight:700;text-transform:uppercase;color:#475569;margin-bottom:8px;">
-              External Coordination Channels
-            </div>
-            <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;">
-              <a href="tel:09285554819" class="btn btn-sm btn-outline" style="font-size:12.5px;display:inline-flex;align-items:center;gap:6px;">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></svg>
-                Call / SMS
+        <div style="display:flex;align-items:center;gap:12px;">
+          <a href="dashboard.html" class="btn btn-outline" style="font-size:13.5px;padding:6px 14px;">&larr;
+            Dashboard</a>
+          <div class="topbar-dropdown-wrap">
+            <button type="button" class="admin-user-btn" id="topbarUserMenuBtn" aria-haspopup="true"
+              aria-expanded="false">
+              <span class="user-avatar-circle" id="topbarUserInitials">&nbsp;</span>
+              <span id="topbarUserName">&nbsp;</span>
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                class="topbar-chevron">
+                <polyline points="6 9 12 15 18 9" />
+              </svg>
+            </button>
+            <div class="topbar-dropdown" id="topbarDropdownMenu" role="menu" aria-label="User account menu">
+              <a href="profile.html" role="menuitem">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2" />
+                  <circle cx="12" cy="7" r="4" />
+                </svg>
+                <span>Profile &amp; Settings</span>
               </a>
-              <a href="sms:09285554819" class="btn btn-sm btn-outline" style="font-size:12.5px;display:inline-flex;align-items:center;gap:6px;">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
-                Send SMS
+              <a href="help-center.html" role="menuitem">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <circle cx="12" cy="12" r="10" />
+                  <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3" />
+                  <line x1="12" y1="17" x2="12.01" y2="17" />
+                </svg>
+                <span>Help Center</span>
               </a>
-              <button type="button" class="btn btn-sm btn-outline" style="font-size:12.5px;" onclick="navigator.clipboard.writeText('0928-555-4819'); window.showPortalFlash('info', 'Phone number copied to clipboard!');">
-                Copy Contact Info
-              </button>
-              <span style="font-size:12px;color:#94A3B8;">&bull; Agree on date, time, and safety guidelines.</span>
+              <div class="dropdown-divider"></div>
+              <a href="../logout.html" class="sidebar-link--logout dropdown-danger" role="menuitem">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+                  <polyline points="16 17 21 12 16 7" />
+                  <line x1="21" x2="9" y2="12" />
+                </svg>
+                <span>Log Out</span>
+              </a>
             </div>
           </div>
+        </div>
+      </header>
 
-          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;border-top:1px solid #E2E8F0;padding-top:16px;">
-            <a href="support.html?category=transaction&ref=301" style="font-size:13px;color:#DC2626;text-decoration:none;display:inline-flex;align-items:center;gap:4px;">
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" x2="12" y1="8" y2="12"/><line x1="12" x2="12.01" y2="16"/></svg>
-              Report Coordination Issue (Support Ticket)
-            </a>
+      <div class="user-content" style="padding:28px 32px;">
 
-            <div style="display:flex;gap:10px;">
-              <button type="button" class="btn btn-outline" style="font-size:13px;padding:6px 14px;" onclick="markClaimed(301)">
-                Mark as Picked Up / In Transit
-              </button>
-              <button type="button" class="btn btn-primary" style="font-size:13px;padding:6px 14px;" onclick="confirmCompleted(301)">
-                Confirm Handover Completed
-              </button>
+        <!-- Privacy & Coordination Guidelines Banner -->
+        <div
+          style="background:#F0FDF4;border:1px solid #BBF7D0;border-left:4px solid #16A34A;border-radius:10px;padding:16px 20px;margin-bottom:24px;">
+          <div style="display:flex;gap:12px;align-items:flex-start;">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#16A34A" stroke-width="2"
+              style="flex-shrink:0;margin-top:2px;">
+              <rect width="18" height="18" x="3" y="4" rx="2" ry="2" />
+              <line x1="16" x2="16" y1="2" y2="6" />
+              <line x1="8" x2="8" y1="2" y2="6" />
+              <line x1="3" x2="21" y1="10" y2="10" />
+            </svg>
+            <div>
+              <div style="font-weight:700;color:#166534;font-size:14.5px;margin-bottom:2px;">Transaction Coordination
+                &amp; Fulfillment</div>
+              <div style="font-size:13.5px;color:#14532D;line-height:1.5;">
+                Authorized handover details and verified participant contact methods appear below exclusively for your
+                active, approved matches.
+                <span style="display:block;margin-top:4px;font-size:12.5px;color:#15803D;"><strong>Privacy
+                    Safeguard:</strong> Personal addresses and phone numbers are never published on public listings and
+                  are revealed only to verified participants after admin approval.</span>
+              </div>
             </div>
           </div>
-
         </div>
 
-        <!-- Transaction Card 302 (Requester View) -->
-        <div class="card" id="tx-card-302" style="padding:24px;border-radius:12px;border:1px solid var(--border, #E2E8F0);background:#fff;box-shadow:0 1px 3px rgba(0,0,0,0.05);">
-          
-          <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:16px;margin-bottom:16px;flex-wrap:wrap;">
-            <div>
-              <div style="display:flex;gap:8px;align-items:center;margin-bottom:6px;">
-                <span class="badge badge-warning" style="font-size:11px;">Your Role: Requester</span>
-                <span style="font-size:12px;color:#64748B;">Tx ID #302 &middot; Created Oct 14, 2026</span>
-              </div>
-              <h2 style="font-size:19px;font-weight:700;color:var(--text, #1E293B);margin:0 0 6px;">
-                Family Rice &amp; Canned Goods Care Packs (2 packs)
-              </h2>
-            </div>
-            <div style="text-align:right;">
-              <span class="badge badge-info" id="tx-status-302">Ready for Handover</span>
-            </div>
+        <div id="transactionsListContainer" style="display:flex;flex-direction:column;gap:20px;">
+          <div class="card" style="padding:36px 24px;text-align:center;color:#64748B;font-size:14px;">
+            Loading your active handovers...
           </div>
-
-          <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;background:#F8FAFC;padding:18px;border-radius:8px;margin-bottom:16px;">
-            <div>
-              <div style="font-size:12px;color:#64748B;text-transform:uppercase;font-weight:700;margin-bottom:4px;">
-                Matched Donor Details
-              </div>
-              <div style="font-size:15px;font-weight:700;color:var(--text, #1E293B);">David Tan</div>
-              <div style="font-size:13px;color:#475569;margin-top:2px;">Phone: <strong>0918-555-0321</strong></div>
-              <div style="font-size:12.5px;color:#64748B;margin-top:2px;">Pasig City</div>
-            </div>
-
-            <div>
-              <div style="font-size:12px;color:#64748B;text-transform:uppercase;font-weight:700;margin-bottom:4px;">
-                Delivery Arrangement &amp; Instructions
-              </div>
-              <div style="font-size:14px;font-weight:600;color:var(--text, #1E293B);">Method: Donor Drop-off / Local Coordination</div>
-              <div style="font-size:13px;color:#0D9488;font-weight:600;margin-top:2px;">
-                Target Delivery: Oct 22, 2026 2:00 PM
-              </div>
-              <div style="font-size:12.5px;color:#64748B;margin-top:2px;">Coordination: Drop-off at Barangay Health Station</div>
-            </div>
-          </div>
-
-          <!-- External Coordination Channels -->
-          <div style="background:#FAFBFD;border:1px dashed #CBD5E1;border-radius:8px;padding:14px 18px;margin-bottom:20px;">
-            <div style="font-size:12px;font-weight:700;text-transform:uppercase;color:#475569;margin-bottom:8px;">
-              External Coordination Channels
-            </div>
-            <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;">
-              <a href="tel:09185550321" class="btn btn-sm btn-outline" style="font-size:12.5px;display:inline-flex;align-items:center;gap:6px;">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></svg>
-                Call / SMS
-              </a>
-              <button type="button" class="btn btn-sm btn-outline" style="font-size:12.5px;" onclick="navigator.clipboard.writeText('0918-555-0321'); window.showPortalFlash('info', 'Donor phone number copied.');">
-                Copy Contact Info
-              </button>
-              <span style="font-size:12px;color:#94A3B8;">&bull; Coordinate safe drop-off with donor.</span>
-            </div>
-          </div>
-
-          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;border-top:1px solid #E2E8F0;padding-top:16px;">
-            <a href="support.html?category=transaction&ref=302" style="font-size:13px;color:#DC2626;text-decoration:none;display:inline-flex;align-items:center;gap:4px;">
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" x2="12" y1="8" y2="12"/><line x1="12" x2="12.01" y2="16"/></svg>
-              Report Coordination Issue (Support Ticket)
-            </a>
-
-            <div style="display:flex;gap:10px;">
-              <button type="button" class="btn btn-primary" style="font-size:13px;padding:6px 14px;" onclick="confirmCompleted(302)">
-                Confirm Item Received &amp; Completed
-              </button>
-            </div>
-          </div>
-
         </div>
 
       </div>
 
+      <!-- Mini Footer -->
+      <footer class="user-footer">
+        <div>&copy; 2026 iCareDonate. All rights reserved.</div>
+        <div class="user-footer-links">
+          <a href="../privacy.html">Privacy Policy</a>
+          <a href="../terms.html">Terms of Service</a>
+          <a href="help-center.html">Help Center</a>
+        </div>
+      </footer>
     </div>
-
-    <!-- Mini Footer -->
-    <footer class="user-footer">
-      <div>&copy; 2026 iCareDonate. All rights reserved.</div>
-      <div class="user-footer-links">
-        <a href="../privacy.html">Privacy Policy</a>
-        <a href="../terms.html">Terms of Service</a>
-        <a href="help-center.html">Help Center</a>
-      </div>
-    </footer>
   </div>
-</div>
 
-<script src="../js/mock-data.js"></script>
-<script src="../js/user-portal.js?v=defense3"></script>
-<script>
-  function markClaimed(id) {
-    const el = document.getElementById(`tx-status-${id}`);
-    if (el) {
-      el.textContent = 'Item Picked Up / In Transit';
-      el.className = 'badge badge-info';
+  <script src="../js/user-portal.js"></script>
+  <script>
+    function escTx(str) {
+      if (str === null || str === undefined) return '';
+      return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
     }
-    if (window.showPortalFlash) window.showPortalFlash('success', `Transaction #${id} updated: Pick-up recorded.`);
-  }
 
-  function confirmCompleted(id) {
-    const el = document.getElementById(`tx-status-${id}`);
-    if (el) {
-      el.textContent = 'Completed & Handed Over';
-      el.className = 'badge badge-success';
+    function statusBadge(status) {
+      const map = {
+        approved: { label: 'Approved Match', cls: 'badge-info' },
+        preparing: { label: 'Preparing', cls: 'badge-warning' },
+        ready_for_handover: { label: 'Ready for Handover', cls: 'badge-info' },
+        completed: { label: 'Completed & Handed Over', cls: 'badge-success' },
+        cancelled: { label: 'Cancelled', cls: 'badge-danger' }
+      };
+      return map[status] || { label: escTx(status), cls: 'badge-info' };
     }
-    if (window.showPortalFlash) window.showPortalFlash('success', `Handover for Transaction #${id} marked as fully completed.`);
-  }
-</script>
+
+    async function loadUserTransactions() {
+      const container = document.getElementById('transactionsListContainer');
+      if (!container) return;
+
+      const base = window.icd_actionsBase ? window.icd_actionsBase() : '';
+      const headers = { 'Accept': 'application/json' };
+      try {
+        const tok = localStorage.getItem('icd_token');
+        if (tok) headers['Authorization'] = 'Bearer ' + tok;
+      } catch (e) { }
+
+      try {
+        const res = await fetch(base + '/actions/user_transactions.php', { credentials: 'include', headers });
+        const data = await res.json();
+        if (!res.ok || !data || !data.success) {
+          throw new Error((data && data.message) || 'Unable to load active handovers.');
+        }
+
+        const list = Array.isArray(data.transactions) ? data.transactions : [];
+        if (list.length === 0) {
+          container.innerHTML = `
+          <div class="card" style="padding:40px 24px;text-align:center;border:1px dashed #CBD5E1;background:#F8FAFC;">
+            <div style="font-size:15.5px;font-weight:700;color:#1E293B;margin-bottom:6px;">No active handovers yet</div>
+            <div style="font-size:13.5px;color:#64748B;max-width:520px;margin:0 auto;">
+              No active handovers yet. Approved matches will appear here once a donation and request have been successfully matched.
+            </div>
+          </div>
+        `;
+          return;
+        }
+
+        container.innerHTML = list.map(tx => {
+          const badge = statusBadge(tx.status);
+          const roleLabel = tx.role === 'donor' ? 'Your Role: Donor' : 'Your Role: Requester';
+          const roleCls = tx.role === 'donor' ? 'badge-info' : 'badge-warning';
+          const partnerHeading = tx.role === 'donor' ? 'Matched Requester Contact' : 'Matched Donor Contact';
+          const phoneStr = tx.counterparty_phone ? escTx(tx.counterparty_phone) : 'Not provided yet';
+          const locStr = tx.counterparty_location ? escTx(tx.counterparty_location) : 'Pending coordination';
+          const schedStr = tx.scheduled_at ? escTx(tx.scheduled_at) : 'To be coordinated';
+          const canReady = ['approved', 'preparing'].includes(tx.status);
+          const canComplete = ['approved', 'preparing', 'ready_for_handover'].includes(tx.status);
+
+          return `
+          <div class="card" id="tx-card-${tx.allocation_id}" style="padding:24px;border-radius:12px;border:1px solid var(--border, #E2E8F0);background:#fff;">
+            <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:16px;margin-bottom:16px;flex-wrap:wrap;">
+              <div>
+                <div style="display:flex;gap:8px;align-items:center;margin-bottom:6px;">
+                  <span class="badge ${roleCls}" style="font-size:11px;">${roleLabel}</span>
+                  <span style="font-size:12px;color:#64748B;">Allocation #${tx.allocation_id} &middot; ${escTx(String(tx.created_at || '').slice(0, 10))}</span>
+                </div>
+                <h2 style="font-size:19px;font-weight:700;color:var(--text, #1E293B);margin:0 0 6px;">
+                  ${escTx(tx.item_title)} (${tx.allocated_quantity} ${escTx(tx.unit)})
+                </h2>
+              </div>
+              <div style="text-align:right;">
+                <span class="badge ${badge.cls}" id="tx-status-${tx.allocation_id}">${badge.label}</span>
+              </div>
+            </div>
+
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;background:#F8FAFC;padding:18px;border-radius:8px;margin-bottom:16px;">
+              <div>
+                <div style="font-size:12px;color:#64748B;text-transform:uppercase;font-weight:700;margin-bottom:4px;">${partnerHeading}</div>
+                <div style="font-size:15px;font-weight:700;color:var(--text, #1E293B);">${escTx(tx.counterparty_name)}</div>
+                <div style="font-size:13px;color:#475569;margin-top:2px;">Phone: <strong>${phoneStr}</strong></div>
+                <div style="font-size:12.5px;color:#64748B;margin-top:2px;">${locStr}</div>
+              </div>
+              <div>
+                <div style="font-size:12px;color:#64748B;text-transform:uppercase;font-weight:700;margin-bottom:4px;">Handover Method &amp; Schedule</div>
+                <div style="font-size:14px;font-weight:600;color:var(--text, #1E293B);">Method: ${escTx(tx.handover_method)}</div>
+                <div style="font-size:13px;color:#0D9488;font-weight:600;margin-top:2px;">Schedule: ${schedStr}</div>
+                ${tx.notes ? `<div style="font-size:12.5px;color:#64748B;margin-top:2px;">Notes: ${escTx(tx.notes)}</div>` : ''}
+              </div>
+            </div>
+
+            <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;border-top:1px solid #E2E8F0;padding-top:16px;">
+              <a href="support.html?category=transaction&ref=${tx.allocation_id}" style="font-size:13px;color:#DC2626;text-decoration:none;display:inline-flex;align-items:center;gap:4px;">
+                Report Coordination Issue (Support Ticket)
+              </a>
+              <div style="display:flex;gap:10px;">
+                ${canReady ? `<button type="button" class="btn btn-outline" style="font-size:13px;padding:6px 14px;" onclick="updateHandover(${tx.allocation_id}, 'mark_ready')">Mark Ready for Handover</button>` : ''}
+                ${canComplete ? `<button type="button" class="btn btn-primary" style="font-size:13px;padding:6px 14px;" onclick="updateHandover(${tx.allocation_id}, 'confirm_completed')">Confirm Handover Completed</button>` : ''}
+              </div>
+            </div>
+          </div>
+        `;
+        }).join('');
+      } catch (err) {
+        container.innerHTML = `
+        <div class="card" style="padding:28px 24px;text-align:center;border:1px solid #FECACA;background:#FEF2F2;color:#DC2626;font-size:13.5px;">
+          ${escTx(err.message || 'Unable to load your transactions right now.')}
+        </div>
+      `;
+      }
+    }
+
+    async function updateHandover(allocationId, action) {
+      const base = window.icd_actionsBase ? window.icd_actionsBase() : '';
+      const headers = { 'Content-Type': 'application/json', 'Accept': 'application/json' };
+      try {
+        const tok = localStorage.getItem('icd_token');
+        if (tok) headers['Authorization'] = 'Bearer ' + tok;
+        const csrf = window.icd_ensureCsrfToken
+          ? await window.icd_ensureCsrfToken()
+          : await fetch(base + '/actions/csrf_token.php', { credentials: 'include' }).then(r => r.json()).then(d => d && d.csrf_token).catch(() => null);
+        if (csrf) headers['X-CSRF-Token'] = csrf;
+      } catch (e) { }
+
+      try {
+        const res = await fetch(base + '/actions/user_transactions.php', {
+          method: 'POST',
+          credentials: 'include',
+          headers,
+          body: JSON.stringify({ allocation_id: allocationId, action })
+        });
+        const data = await res.json();
+        if (!res.ok || !data || !data.success) {
+          throw new Error((data && data.message) || 'Could not update handover status.');
+        }
+        if (window.showPortalFlash) window.showPortalFlash('success', data.message);
+        await loadUserTransactions();
+      } catch (err) {
+        if (window.showPortalFlash) window.showPortalFlash('error', err.message || 'Failed to update handover.');
+      }
+    }
+
+    document.addEventListener('DOMContentLoaded', loadUserTransactions);
+  </script>
 
   <!-- Mobile sidebar toggle JS -->
   <script>
-  (function() {
-    var sidebar = document.querySelector('.admin-sidebar, .user-sidebar');
-    var backdrop = document.getElementById('sidebarBackdrop');
-    var toggleBtn = document.getElementById('adminSidebarToggle') || document.getElementById('userSidebarToggle');
-    function openSidebar() { if(sidebar) sidebar.classList.add('sidebar-open'); if(backdrop) backdrop.classList.add('is-active'); if(toggleBtn) toggleBtn.setAttribute('aria-expanded','true'); }
-    function closeSidebar() { if(sidebar) sidebar.classList.remove('sidebar-open'); if(backdrop) backdrop.classList.remove('is-active'); if(toggleBtn) toggleBtn.setAttribute('aria-expanded','false'); }
-    if(toggleBtn) toggleBtn.addEventListener('click', function() { sidebar && sidebar.classList.contains('sidebar-open') ? closeSidebar() : openSidebar(); });
-    if(backdrop) backdrop.addEventListener('click', closeSidebar);
-    document.addEventListener('keydown', function(e) { if(e.key==='Escape') closeSidebar(); });
-  })();
+    (function () {
+      var sidebar = document.querySelector('.admin-sidebar, .user-sidebar');
+      var backdrop = document.getElementById('sidebarBackdrop');
+      var toggleBtn = document.getElementById('adminSidebarToggle') || document.getElementById('userSidebarToggle');
+      function openSidebar() { if (sidebar) sidebar.classList.add('sidebar-open'); if (backdrop) backdrop.classList.add('is-active'); if (toggleBtn) toggleBtn.setAttribute('aria-expanded', 'true'); }
+      function closeSidebar() { if (sidebar) sidebar.classList.remove('sidebar-open'); if (backdrop) backdrop.classList.remove('is-active'); if (toggleBtn) toggleBtn.setAttribute('aria-expanded', 'false'); }
+      if (toggleBtn) toggleBtn.addEventListener('click', function () { sidebar && sidebar.classList.contains('sidebar-open') ? closeSidebar() : openSidebar(); });
+      if (backdrop) backdrop.addEventListener('click', closeSidebar);
+      document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeSidebar(); });
+    })();
   </script>
 </body>
+
 </html>

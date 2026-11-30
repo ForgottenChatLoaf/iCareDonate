@@ -553,26 +553,96 @@
   // Handle Form Submit — uses FormData for multipart (required for file upload)
   const form = document.getElementById('post-donation-form');
   if (form) {
-    form.addEventListener('submit', function(e) {
-      e.preventDefault();
-      const title = document.getElementById('title').value.trim();
-      const category = document.getElementById('category_id').value; // fixed id
-      const condition = document.getElementById('condition_type').value;
-      const quantity = parseInt(document.getElementById('quantity_total').value, 10) || 1;
-      const unit = document.getElementById('unit').value.trim() || 'pcs';
-      const description = document.getElementById('description').value.trim();
-      const donorName = document.getElementById('donor_name').value.trim();
-      const donorPhone = document.getElementById('donor_phone').value.trim();
-      const pickupMethod = document.getElementById('pickup_method').value;
-      const city = document.getElementById('pickup_city').value.trim();
-      const barangay = document.getElementById('pickup_barangay').value.trim();
+    const NAME_REGEX = /^[\p{L}\s.'-]+$/u;
 
-      if (!title || title.length < 3) {
-        if (window.showPortalFlash) window.showPortalFlash('error', 'Please provide a clear item title for your donation (at least 3 characters).');
-        return;
+    function setOfferFieldError(el, msg) {
+      if (!el) return;
+      el.classList.add('is-invalid');
+      el.setAttribute('aria-invalid', 'true');
+      let err = el.parentElement.querySelector('.form-error');
+      if (!err) {
+        err = document.createElement('div');
+        err.className = 'form-error';
+        el.parentElement.appendChild(err);
       }
-      if (!city || !barangay) {
-        if (window.showPortalFlash) window.showPortalFlash('error', 'Please specify the city and barangay for pickup/delivery coordination.');
+      err.textContent = msg;
+      err.style.display = 'block';
+    }
+
+    function clearOfferFieldError(el) {
+      if (!el) return;
+      el.classList.remove('is-invalid');
+      el.removeAttribute('aria-invalid');
+      const err = el.parentElement.querySelector('.form-error');
+      if (err) err.remove();
+    }
+
+    form.querySelectorAll('input, select, textarea').forEach(el => {
+      el.addEventListener('input', () => clearOfferFieldError(el));
+      el.addEventListener('change', () => clearOfferFieldError(el));
+    });
+
+    form.addEventListener('submit', async function(e) {
+      e.preventDefault();
+      form.querySelectorAll('.is-invalid').forEach(clearOfferFieldError);
+
+      const titleEl     = document.getElementById('title');
+      const catEl       = document.getElementById('category_id');
+      const condEl      = document.getElementById('condition_type');
+      const qtyEl       = document.getElementById('quantity_total');
+      const unitEl      = document.getElementById('unit');
+      const descEl      = document.getElementById('description');
+      const donorNameEl = document.getElementById('donor_name');
+      const donorPhoneEl= document.getElementById('donor_phone');
+      const methodEl    = document.getElementById('pickup_method');
+      const cityEl      = document.getElementById('pickup_city');
+      const brgyEl      = document.getElementById('pickup_barangay');
+
+      const title        = titleEl.value.trim();
+      const category     = catEl.value;
+      const condition    = condEl.value;
+      const quantity     = parseInt(qtyEl.value, 10);
+      const unit         = unitEl.value.trim() || 'pcs';
+      const description  = descEl.value.trim();
+      const donorName    = donorNameEl.value.trim();
+      const donorPhone   = donorPhoneEl.value.trim();
+      const pickupMethod = methodEl.value;
+      const city         = cityEl.value.trim();
+      const barangay     = brgyEl.value.trim();
+
+      let firstBad = null;
+      if (!title || title.length < 3) {
+        setOfferFieldError(titleEl, 'Please provide a clear item title (at least 3 characters).');
+        firstBad = firstBad || titleEl;
+      }
+      if (!category) {
+        setOfferFieldError(catEl, 'Please select a category.');
+        firstBad = firstBad || catEl;
+      }
+      if (!Number.isInteger(quantity) || quantity < 1) {
+        setOfferFieldError(qtyEl, 'Quantity must be at least 1.');
+        firstBad = firstBad || qtyEl;
+      }
+      if (!donorName || donorName.length < 2 || !NAME_REGEX.test(donorName)) {
+        setOfferFieldError(donorNameEl, 'Donor name can only contain letters, spaces, periods, hyphens, and apostrophes.');
+        firstBad = firstBad || donorNameEl;
+      }
+      if (donorPhone && !/^09\d{2}-?\d{3}-?\d{4}$/.test(donorPhone)) {
+        setOfferFieldError(donorPhoneEl, 'Please enter a valid PH mobile number (09XX-XXX-XXXX).');
+        firstBad = firstBad || donorPhoneEl;
+      }
+      if (!city) {
+        setOfferFieldError(cityEl, 'Please enter your city or municipality.');
+        firstBad = firstBad || cityEl;
+      }
+      if (!barangay) {
+        setOfferFieldError(brgyEl, 'Please enter your barangay.');
+        firstBad = firstBad || brgyEl;
+      }
+
+      if (firstBad) {
+        firstBad.focus();
+        if (window.showPortalFlash) window.showPortalFlash('error', 'Please correct the highlighted fields before submitting.');
         return;
       }
 
@@ -582,7 +652,6 @@
         submitBtn.textContent = 'Submitting Listing...';
       }
 
-      // Build multipart FormData so file upload is included
       const fd = new FormData();
       fd.append('title', title);
       fd.append('category', category);
@@ -602,11 +671,22 @@
       }
 
       const actionsBase = (window.icd_actionsBase ? window.icd_actionsBase() : '');
+      const headers = { 'Accept': 'application/json' };
+      try {
+        const tok = localStorage.getItem('icd_token');
+        if (tok) headers['Authorization'] = 'Bearer ' + tok;
+      } catch(err) {}
+      try {
+        const csrf = window.icd_ensureCsrfToken
+          ? await window.icd_ensureCsrfToken()
+          : await fetch(actionsBase + '/actions/csrf_token.php', { credentials: 'include' }).then(r => r.json()).then(d => d && d.csrf_token).catch(() => null);
+        if (csrf) headers['X-CSRF-Token'] = csrf;
+      } catch(err) {}
 
       fetch(actionsBase + '/actions/submit_donation.php', {
         method: 'POST',
-        headers: { 'Accept': 'application/json' }, // NO Content-Type — let browser set multipart boundary
-        credentials: 'same-origin',
+        headers: headers,
+        credentials: 'include',
         body: fd
       })
       .then(res => res.json().then(data => ({ status: res.status, body: data })))
@@ -624,7 +704,7 @@
         }
 
         if (res.status >= 400 || !res.body.success) {
-          if (window.showPortalFlash) window.showPortalFlash('error', res.body.message || 'Submission error.');
+          if (window.showPortalFlash) window.showPortalFlash('error', res.body.message || 'Unable to submit your donation. Please try again.');
           if (submitBtn) {
             submitBtn.disabled = false;
             submitBtn.textContent = 'Submit Listing for Verification';
@@ -632,41 +712,19 @@
           return;
         }
 
-        // Successfully submitted — update local cache
-        try {
-          const donList = JSON.parse(localStorage.getItem('icd_user_donations') || '[]');
-          donList.unshift({
-            id: res.body.donation_id || (100 + Math.floor(Math.random() * 500)),
-            title, category, quantity, unit,
-            status: 'pending',
-            created_at: new Date().toISOString().split('T')[0],
-            city, barangay
-          });
-          localStorage.setItem('icd_user_donations', JSON.stringify(donList));
-        } catch(e) {}
-
         if (window.showPortalFlash) {
-          window.showPortalFlash('success', 'Donation listing submitted successfully! Community moderators will review and publish your listing.');
+          window.showPortalFlash('success', 'Donation submitted successfully! Community moderators will review and publish your listing.');
         }
         setTimeout(() => { window.location.href = 'donations.html'; }, 1500);
       })
       .catch(() => {
-        // Network/offline fallback
-        try {
-          const donList = JSON.parse(localStorage.getItem('icd_user_donations') || '[]');
-          donList.unshift({
-            id: 100 + Math.floor(Math.random() * 500),
-            title, category, quantity, unit,
-            status: 'pending',
-            created_at: new Date().toISOString().split('T')[0],
-            city, barangay
-          });
-          localStorage.setItem('icd_user_donations', JSON.stringify(donList));
-        } catch(e) {}
         if (window.showPortalFlash) {
-          window.showPortalFlash('success', 'Donation listing submitted successfully! Community moderators will review and publish your listing.');
+          window.showPortalFlash('error', 'Unable to submit your donation. Please check your connection and try again.');
         }
-        setTimeout(() => { window.location.href = 'donations.html'; }, 1500);
+        if (submitBtn) {
+          submitBtn.disabled = false;
+          submitBtn.textContent = 'Submit Listing for Verification';
+        }
       });
     });
   }

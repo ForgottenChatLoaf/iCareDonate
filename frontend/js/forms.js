@@ -515,13 +515,16 @@
               window.location.href = redirect;
               return;
             }
-            const adminRoles = ['admin', 'head_admin', 'superadmin', 'moderator', 'donation_admin', 'campaign_admin'];
+            const adminRoles = ['admin', 'head_admin', 'superadmin', 'moderator', 'donation_admin', 'campaign_admin', 'support_admin'];
+            const inSubdir = window.location.pathname.includes('/admin/') || window.location.pathname.includes('/user/');
+            const prefix = inSubdir ? '../' : '';
             if (data.redirect && !data.redirect.endsWith('.php')) {
-              window.location.href = data.redirect;
+              const target = data.redirect.startsWith('/') ? data.redirect : (prefix + data.redirect);
+              window.location.href = target;
             } else if (data.user && adminRoles.includes(data.user.role)) {
-              window.location.href = 'admin/index.html';
+              window.location.href = prefix + 'admin/index.html';
             } else {
-              window.location.href = 'user/dashboard.html';
+              window.location.href = prefix + 'user/dashboard.html';
             }
           }, 800);
         } catch (err) {
@@ -688,7 +691,7 @@
             throw new Error(errorMsg);
           }
 
-          const adminRoles = ['admin', 'head_admin', 'superadmin', 'moderator', 'donation_admin', 'campaign_admin'];
+          const adminRoles = ['admin', 'head_admin', 'superadmin', 'moderator', 'donation_admin', 'campaign_admin', 'support_admin'];
           if (!data.user || !adminRoles.includes(data.user.role)) {
             throw new Error('Access denied. Administrator privileges required.');
           }
