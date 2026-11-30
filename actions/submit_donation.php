@@ -68,11 +68,24 @@ if ($uStatus === 'suspended' || $uStatus === 'banned') {
     exit;
 }
 
-$title          = trim((string)($_POST['title'] ?? ($_POST['item_title'] ?? ($jsonBody['title'] ?? ($jsonBody['item_title'] ?? '')))));
-$category       = trim((string)($_POST['category'] ?? ($jsonBody['category'] ?? 'other-essentials')));
-$description    = trim((string)($_POST['description'] ?? ($jsonBody['description'] ?? '')));
-$quantity       = (int)($_POST['quantity_total'] ?? ($_POST['quantity'] ?? ($jsonBody['quantity_total'] ?? ($jsonBody['quantity'] ?? 1))));
-$unit           = trim((string)($_POST['unit'] ?? ($jsonBody['unit'] ?? 'pcs')));
+$getScalar = static function (string $key, string $default = '') use ($jsonBody): string {
+    $val = $_POST[$key] ?? ($jsonBody[$key] ?? $default);
+    return is_scalar($val) ? trim((string)$val) : $default;
+};
+
+$title          = $getScalar('title') ?: $getScalar('item_title');
+$category       = $getScalar('category', 'other-essentials');
+$description    = $getScalar('description');
+$quantityRaw    = $getScalar('quantity_total') !== '' ? $getScalar('quantity_total') : ($getScalar('quantity') !== '' ? $getScalar('quantity') : '1');
+$quantity       = ctype_digit($quantityRaw) ? (int)$quantityRaw : 0;
+$unit           = strtolower($getScalar('unit'));
+$donorName      = $getScalar('donor_name');
+$donorPhoneRaw  = $getScalar('donor_phone');
+$donorPhoneDigits = preg_replace('/\D/', '', $donorPhoneRaw);
+$donorPhone     = preg_match('/^09\d{9}$/', $donorPhoneDigits)
+    ? substr($donorPhoneDigits, 0, 4) . '-' . substr($donorPhoneDigits, 4, 3) . '-' . substr($donorPhoneDigits, 7, 4)
+    : $donorPhoneRaw;
+
 $conditionType  = trim((string)($_POST['condition_type'] ?? ($_POST['condition'] ?? ($jsonBody['condition_type'] ?? ($jsonBody['condition'] ?? 'Good')))));
 $pickupMethod   = trim((string)($_POST['pickup_method'] ?? ($jsonBody['pickup_method'] ?? 'pickup')));
 $pickupCity     = trim((string)($_POST['pickup_city'] ?? ($jsonBody['pickup_city'] ?? '')));
@@ -106,9 +119,23 @@ if (mb_strlen($description) > 2000) {
     $errors[] = 'Description contains invalid repeated characters.';
 }
 
-if ($quantity < 1 || $quantity > 10000) {
-    $errors[] = 'Quantity must be between 1 and 10,000.';
+if ($quantityRaw === '' || !ctype_digit($quantityRaw) || $quantity < 1 || $quantity > 10000) {
+    $errors[] = 'Quantity must be a whole number between 1 and 10,000.';
 }
+
+$allowedUnits = ['pcs', 'packs', 'sets', 'kg'];
+if ($unit === '' || !in_array($unit, $allowedUnits, true)) {
+    $errors[] = 'Unit must be one of the following: pcs, packs, sets, or kg.';
+}
+
+if ($donorName === '' || mb_strlen($donorName) < 2 || mb_strlen($donorName) > 150 || !preg_match("/^[\p{L}\s.'-]+$/u", $donorName)) {
+    $errors[] = 'Donor contact name must be 2–150 characters and contain only letters, spaces, periods, hyphens, or apostrophes.';
+}
+
+if ($donorPhone === '' || !preg_match('/^09\d{2}-\d{3}-\d{4}$/', $donorPhone)) {
+    $errors[] = 'Contact phone number is required and must follow the format 09XX-XXX-XXXX (e.g., 0960-213-2833).';
+}
+
 
 $condNormalized = strtolower(str_replace([' ', '-'], '_', $conditionType));
 $acceptedCondMap = [

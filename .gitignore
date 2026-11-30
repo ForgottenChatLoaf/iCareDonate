@@ -1,6 +1,7 @@
 # iCareDonate — .gitignore
 
 # ── Environment & Secrets ────────────────────────────
+/local_secrets/
 .env
 .env.*
 *.env

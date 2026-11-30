@@ -77,9 +77,9 @@ try {
         $beneficiariesServed = (int)$stmtServed->fetchColumn();
     } catch (PDOException $e) {}
 
-    // Count registered users
+    // Count registered users (donors and requesters only, excluding admin hierarchy)
     try {
-        $stmtUsers = $pdo->query("SELECT COUNT(*) FROM users WHERE role != 'admin'");
+        $stmtUsers = $pdo->query("SELECT COUNT(*) FROM users WHERE role IN ('donor', 'requester')");
         $totalMembers = (int)$stmtUsers->fetchColumn();
         $totalUsers = (int)$pdo->query("SELECT COUNT(*) FROM users")->fetchColumn();
     } catch (PDOException $e) {}

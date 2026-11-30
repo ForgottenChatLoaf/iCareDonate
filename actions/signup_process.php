@@ -52,34 +52,62 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
 
 $rawInput = file_get_contents('php://input');
 $jsonBody = json_decode($rawInput, true);
+if (!is_array($jsonBody)) {
+    $jsonBody = [];
+}
 
-$firstName = trim($_POST['first_name'] ?? ($jsonBody['first_name'] ?? ''));
-$lastName  = trim($_POST['last_name']  ?? ($jsonBody['last_name']  ?? ''));
-$email     = trim($_POST['email']      ?? ($jsonBody['email']      ?? ''));
-$password  = (string)($_POST['password'] ?? ($jsonBody['password'] ?? ''));
-$confirmPw = (string)($_POST['confirm_password'] ?? ($jsonBody['confirm_password'] ?? ''));
-$roleReq   = strtolower(trim($_POST['role'] ?? ($jsonBody['role'] ?? 'donor')));
+$getStr = static function (string $key, string $default = '') use ($jsonBody): string {
+    $val = $_POST[$key] ?? ($jsonBody[$key] ?? $default);
+    return is_scalar($val) ? trim((string)$val) : $default;
+};
+$getRawStr = static function (string $key) use ($jsonBody): string {
+    $val = $_POST[$key] ?? ($jsonBody[$key] ?? '');
+    return is_scalar($val) ? (string)$val : '';
+};
+
+$firstName = $getStr('first_name');
+$lastName  = $getStr('last_name');
+$email     = $getStr('email');
+$password  = $getRawStr('password');
+$confirmPw = $getRawStr('confirm_password');
+$roleReq   = strtolower($getStr('role', 'donor'));
 
 // Combine name
 $fullName = trim($firstName . ' ' . $lastName);
 if ($fullName === '') {
-    $fullName = trim($_POST['name'] ?? ($jsonBody['name'] ?? ''));
+    $fullName = $getStr('name');
+    if ($fullName !== '') {
+        $parts = preg_split('/\s+/', $fullName);
+        $firstName = $parts[0] ?? $fullName;
+        $lastName  = implode(' ', array_slice($parts, 1));
+    }
 }
 
 // ── 1. Validation ───────────────────────────────────────────────────────────
-if ($fullName === '') {
-    sendSignupResponse(false, 'Please enter your first and last name.', '', null, $isJson);
+$namePattern = "/^[\p{L}\s.'-]+$/u";
+
+if ($firstName !== '' && (mb_strlen($firstName) > 100 || !preg_match($namePattern, $firstName))) {
+    sendSignupResponse(false, 'First name must be 100 characters or fewer and contain only letters, spaces, periods, hyphens, or apostrophes.', '', null, $isJson);
 }
 
-if ($email === '' || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
+if ($lastName !== '' && (mb_strlen($lastName) > 100 || !preg_match($namePattern, $lastName))) {
+    sendSignupResponse(false, 'Last name must be 100 characters or fewer and contain only letters, spaces, periods, hyphens, or apostrophes.', '', null, $isJson);
+}
+
+if ($fullName === '' || mb_strlen($fullName) < 2 || mb_strlen($fullName) > 150 || !preg_match($namePattern, $fullName)) {
+    sendSignupResponse(false, 'Please enter a valid first and last name (2–150 characters, letters only).', '', null, $isJson);
+}
+
+if ($email === '' || mb_strlen($email) > 255 || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
     sendSignupResponse(false, 'Please enter a valid email address.', '', null, $isJson);
 }
 
-if (strlen($password) < 8) {
-    sendSignupResponse(false, 'Password must be at least 8 characters in length.', '', null, $isJson);
+$pwErr = icd_validate_password_policy($password);
+if ($pwErr !== null) {
+    sendSignupResponse(false, $pwErr, '', null, $isJson);
 }
 
-if ($confirmPw !== '' && $password !== $confirmPw) {
+if ($confirmPw === '' || $password !== $confirmPw) {
     sendSignupResponse(false, 'Passwords do not match. Please verify and try again.', '', null, $isJson);
 }
 
@@ -104,12 +132,14 @@ try {
     // Secure password hash
     $passwordHash = password_hash($password, PASSWORD_DEFAULT);
 
-    // Insert user record
+    // Insert user record (persist first_name and last_name alongside combined name)
     $insertStmt = $pdo->prepare(
-        'INSERT INTO users (name, email, password_hash, role, created_at) VALUES (:name, :email, :hash, :role, NOW())'
+        'INSERT INTO users (name, first_name, last_name, email, password_hash, role, created_at) VALUES (:name, :fn, :ln, :email, :hash, :role, NOW())'
     );
     $insertStmt->execute([
         ':name'  => $fullName,
+        ':fn'    => $firstName !== '' ? $firstName : null,
+        ':ln'    => $lastName !== '' ? $lastName : null,
         ':email' => strtolower($email),
         ':hash'  => $passwordHash,
         ':role'  => $role,

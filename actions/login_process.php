@@ -12,6 +12,7 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/../includes/auth.php';
 require_once __DIR__ . '/../includes/database.php';
+require_once __DIR__ . '/../includes/rate_limiter.php';
 
 $isJson = (
     (!empty($_SERVER['HTTP_ACCEPT']) && str_contains($_SERVER['HTTP_ACCEPT'], 'application/json')) ||
@@ -19,10 +20,10 @@ $isJson = (
 );
 
 // Helper for responses
-function sendLoginResponse(bool $success, string $message, string $redirectUrl, ?array $user = null, bool $isJson = false, ?string $token = null): void {
+function sendLoginResponse(bool $success, string $message, string $redirectUrl, ?array $user = null, bool $isJson = false, ?string $token = null, int $statusCode = 400): void {
     if ($isJson) {
         header('Content-Type: application/json; charset=utf-8');
-        http_response_code($success ? 200 : 400);
+        http_response_code($success ? 200 : $statusCode);
         echo json_encode([
             'success'  => $success,
             'message'  => $message,
@@ -67,6 +68,16 @@ if ($email === '' || $password === '') {
 
 if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
     sendLoginResponse(false, 'Please enter a valid email address.', '', null, $isJson);
+}
+
+$loginAcctKey = 'login_acct_' . hash('sha256', strtolower($email));
+$loginIpKey   = 'login_ip';
+$acctRetry    = icd_check_rate_limit($loginAcctKey, 5, 300);
+$ipRetry      = icd_check_rate_limit($loginIpKey, 20, 900);
+$retryAfter   = $acctRetry ?? $ipRetry;
+if ($retryAfter !== null) {
+    header('Retry-After: ' . $retryAfter);
+    sendLoginResponse(false, 'Too many failed login attempts. Please wait a few minutes before trying again.', '', null, $isJson, null, 429);
 }
 
 $matched = null;
@@ -122,8 +133,13 @@ if ($pdo !== null) {
 
 // â”€â”€ 2. Reject if invalid â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 if ($matched === null) {
-    sendLoginResponse(false, 'Invalid email or password. Please try again.', '', null, $isJson);
+    icd_record_rate_limit_attempt($loginAcctKey, 300);
+    icd_record_rate_limit_attempt($loginIpKey, 900);
+    sendLoginResponse(false, 'Invalid email or password. Please try again.', '', null, $isJson, null, 401);
 }
+
+// Clear per-account+IP failed login bucket on successful authentication
+icd_clear_rate_limit($loginAcctKey);
 
 // â”€â”€ 4. Successful login: Regenerate session & store state â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 session_regenerate_id(true);

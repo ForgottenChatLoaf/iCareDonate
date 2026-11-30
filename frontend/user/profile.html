@@ -279,11 +279,11 @@
           <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:16px;">
             <div class="form-group">
               <label class="form-label" for="profFirstName">First Name</label>
-              <input type="text" id="profFirstName" class="form-input" required value="Maria">
+              <input type="text" id="profFirstName" class="form-input" required maxlength="100" value="Maria">
             </div>
             <div class="form-group">
               <label class="form-label" for="profLastName">Last Name</label>
-              <input type="text" id="profLastName" class="form-input" required value="Santos">
+              <input type="text" id="profLastName" class="form-input" required maxlength="100" value="Santos">
             </div>
           </div>
 
@@ -300,14 +300,14 @@
                 <label class="form-label" for="profPhone">Mobile Phone</label>
                 <span class="badge badge-success" style="font-size:10.5px;">Verified</span>
               </div>
-              <input type="tel" id="profPhone" class="form-input" required value="0917-555-0192">
+              <input type="tel" id="profPhone" class="form-input" inputmode="numeric" maxlength="13" placeholder="0960-213-2833" required value="0917-555-0192" oninput="let d=this.value.replace(/\D/g,'').slice(0,11); this.value=d.length>7?d.slice(0,4)+'-'+d.slice(4,7)+'-'+d.slice(7):d.length>4?d.slice(0,4)+'-'+d.slice(4):d;">
             </div>
           </div>
 
           <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:24px;">
             <div class="form-group">
               <label class="form-label" for="profCity">City / Municipality</label>
-              <input type="text" id="profCity" class="form-input" value="Quezon City">
+              <input type="text" id="profCity" class="form-input" maxlength="100" value="Quezon City">
             </div>
             <div class="form-group">
               <label class="form-label" for="profBarangay">Barangay / Locality</label>
@@ -681,6 +681,24 @@
     const phone = document.getElementById('profPhone').value.trim();
     const city = document.getElementById('profCity').value.trim();
     const barangay = document.getElementById('profBarangay').value.trim();
+     const namePattern = /^[\p{L}\s.'-]+$/u;
+          const cityPattern = /^[\p{L}\p{N}\s.,'-]+$/u;
+          if (!fn || !namePattern.test(fn)) {
+            if (window.showPortalFlash) window.showPortalFlash('error', 'First name can only contain letters, spaces, periods, hyphens, and apostrophes.');
+            return;
+          }
+          if (!ln || !namePattern.test(ln)) {
+            if (window.showPortalFlash) window.showPortalFlash('error', 'Last name can only contain letters, spaces, periods, hyphens, and apostrophes.');
+            return;
+          }
+          if (phone && !/^09\d{2}-\d{3}-\d{4}$/.test(phone)) {
+            if (window.showPortalFlash) window.showPortalFlash('error', 'Mobile phone must follow the format 09XX-XXX-XXXX (e.g. 0960-213-2833).');
+            return;
+          }
+          if (city && !cityPattern.test(city)) {
+            if (window.showPortalFlash) window.showPortalFlash('error', 'City / Municipality contains invalid characters.');
+            return;
+          }
     const btn = this.querySelector('button[type="submit"]');
     if (btn) btn.disabled = true;
 

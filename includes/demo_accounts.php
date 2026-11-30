@@ -46,9 +46,9 @@ if (getenv('APP_ENV') === 'production') {
 
 
 // Role-to-destination map — Option B gates
-define('ICD_REDIRECT_ADMIN',     'admin/index.php');
-define('ICD_REDIRECT_DONOR',     'user/index.php');
-define('ICD_REDIRECT_REQUESTER', 'user/index.php');
-define('ICD_REDIRECT_USER',      'user/index.php');
-define('ICD_LOGIN_PAGE',         'login.php');
-define('ICD_FORBIDDEN_PAGE',     'frontend/403.html');
+if (!defined('ICD_REDIRECT_ADMIN'))     define('ICD_REDIRECT_ADMIN',     'admin/index.php');
+if (!defined('ICD_REDIRECT_DONOR'))     define('ICD_REDIRECT_DONOR',     'user/index.php');
+if (!defined('ICD_REDIRECT_REQUESTER')) define('ICD_REDIRECT_REQUESTER', 'user/index.php');
+if (!defined('ICD_REDIRECT_USER'))      define('ICD_REDIRECT_USER',      'user/index.php');
+if (!defined('ICD_LOGIN_PAGE'))         define('ICD_LOGIN_PAGE',         'login.php');
+if (!defined('ICD_FORBIDDEN_PAGE'))     define('ICD_FORBIDDEN_PAGE',     'frontend/403.html');

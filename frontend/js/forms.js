@@ -208,6 +208,16 @@
       isValid = false;
       message = input.type === 'checkbox' ? 'Please confirm this agreement before submitting.' : 'This field is required.';
     }
+           // Name fields: letters, spaces, periods, hyphens, and apostrophes only (no numbers or symbols)
+    else if (val && (input.name === 'first_name' || input.name === 'last_name')) {
+      const namePattern = /^[\p{L}\s.'-]+$/u;
+      if (!namePattern.test(val)) {
+        isValid = false;
+        message = 'Only letters, spaces, periods, hyphens, and apostrophes are allowed.';
+      }
+    }
+
+
     // Email check
     else if (input.type === 'email' && val) {
       const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;

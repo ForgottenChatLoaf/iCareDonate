@@ -44,24 +44,133 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     try {
         if ($action === 'update_profile') {
-            $firstName  = trim((string)($payload['first_name'] ?? ''));
-            $lastName   = trim((string)($payload['last_name'] ?? ''));
-            $email      = strtolower(trim((string)($payload['email'] ?? '')));
-            $phone      = trim((string)($payload['phone'] ?? ''));
-            $city       = trim((string)($payload['city'] ?? ''));
-            $barangay   = trim((string)($payload['barangay'] ?? ''));
-            $department = trim((string)($payload['department'] ?? ''));
-            $recOptIn   = isset($payload['recognition_opt_in']) ? ((int)$payload['recognition_opt_in'] ? 1 : 0) : 1;
+            if (!is_array($payload)) {
+                $payload = [];
+            }
 
-            $fullName = trim($firstName . ' ' . $lastName);
-            if ($fullName === '' || mb_strlen($fullName) < 2 || mb_strlen($fullName) > 150) {
-                http_response_code(422);
-                echo json_encode(['success' => false, 'message' => 'Valid first and last name (2–150 characters) are required.']);
+            // Fetch existing record to preserve omitted fields and verify role
+            $stmtCur = $pdo->prepare("
+                SELECT id, role, first_name, last_name, email, phone, city, barangay, department, recognition_opt_in
+                FROM users WHERE id = :uid LIMIT 1
+            ");
+            $stmtCur->execute([':uid' => $userId]);
+            $currentUser = $stmtCur->fetch();
+            if (!$currentUser) {
+                http_response_code(404);
+                echo json_encode(['success' => false, 'message' => 'User account not found.']);
                 exit;
             }
 
+            $adminRoles = ['admin', 'head_admin', 'superadmin', 'moderator', 'donation_admin', 'campaign_admin', 'support_admin'];
+            $isAdminUser = in_array(strtolower((string)($currentUser['role'] ?? '')), $adminRoles, true);
+
+            $getScalar = static function (array $src, string $key): string {
+                $val = $src[$key] ?? '';
+                return is_scalar($val) ? trim((string)$val) : '';
+            };
+
+            $firstName = $getScalar($payload, 'first_name');
+            $lastName  = $getScalar($payload, 'last_name');
+            $email     = array_key_exists('email', $payload) ? strtolower($getScalar($payload, 'email')) : '';
+
+            $namePattern = "/^[\p{L}\s.'-]+$/u";
+            $cityPattern = "/^[\p{L}\p{N}\s.,'-]+$/u";
+            $deptPattern = "/^[\p{L}\s.&'-]+$/u";
+
+            if ($firstName === '' || mb_strlen($firstName) > 100 || !preg_match($namePattern, $firstName)) {
+                http_response_code(422);
+                echo json_encode(['success' => false, 'message' => 'First name must be 1–100 characters and contain only letters, spaces, periods, hyphens, or apostrophes.']);
+                exit;
+            }
+
+            if ($lastName === '' || mb_strlen($lastName) > 100 || !preg_match($namePattern, $lastName)) {
+                http_response_code(422);
+                echo json_encode(['success' => false, 'message' => 'Last name must be 1–100 characters and contain only letters, spaces, periods, hyphens, or apostrophes.']);
+                exit;
+            }
+
+            $fullName = trim($firstName . ' ' . $lastName);
+            if (mb_strlen($fullName) < 2 || mb_strlen($fullName) > 150) {
+                http_response_code(422);
+                echo json_encode(['success' => false, 'message' => 'Full name must be between 2 and 150 characters.']);
+                exit;
+            }
+
+            $setParts = [
+                'name = :name',
+                'first_name = :fn',
+                'last_name = :ln',
+                'updated_at = NOW()',
+            ];
+            $params = [
+                ':name' => $fullName,
+                ':fn'   => $firstName,
+                ':ln'   => $lastName,
+                ':uid'  => $userId,
+            ];
+
+            if (array_key_exists('phone', $payload)) {
+                $phoneRaw = $getScalar($payload, 'phone');
+                if ($phoneRaw !== '') {
+                    $digits = preg_replace('/\D/', '', $phoneRaw);
+                    if (preg_match('/^09\d{9}$/', $digits)) {
+                        $phone = substr($digits, 0, 4) . '-' . substr($digits, 4, 3) . '-' . substr($digits, 7, 4);
+                    } else {
+                        $phone = $phoneRaw;
+                    }
+                    if (!preg_match('/^09\d{2}-\d{3}-\d{4}$/', $phone)) {
+                        http_response_code(422);
+                        echo json_encode(['success' => false, 'message' => 'Mobile phone must follow the format 09XX-XXX-XXXX (e.g., 0960-213-2833).']);
+                        exit;
+                    }
+                    $setParts[] = 'phone = :phone';
+                    $params[':phone'] = $phone;
+                } else {
+                    $setParts[] = 'phone = NULL';
+                }
+            }
+
+            if (array_key_exists('city', $payload)) {
+                $city = $getScalar($payload, 'city');
+                if ($city !== '' && (mb_strlen($city) > 100 || !preg_match($cityPattern, $city))) {
+                    http_response_code(422);
+                    echo json_encode(['success' => false, 'message' => 'City or Municipality contains invalid characters or exceeds 100 characters.']);
+                    exit;
+                }
+                $setParts[] = 'city = :city';
+                $params[':city'] = $city !== '' ? $city : null;
+            }
+
+            if (array_key_exists('barangay', $payload)) {
+                $barangay = $getScalar($payload, 'barangay');
+                if (mb_strlen($barangay) > 100) {
+                    http_response_code(422);
+                    echo json_encode(['success' => false, 'message' => 'Barangay must not exceed 100 characters.']);
+                    exit;
+                }
+                $setParts[] = 'barangay = :brgy';
+                $params[':brgy'] = $barangay !== '' ? $barangay : null;
+            }
+
+            if ($isAdminUser && array_key_exists('department', $payload)) {
+                $department = $getScalar($payload, 'department');
+                if ($department !== '' && (mb_strlen($department) > 120 || !preg_match($deptPattern, $department))) {
+                    http_response_code(422);
+                    echo json_encode(['success' => false, 'message' => 'Department / Sector must be 120 characters or fewer and contain only letters, spaces, periods, hyphens, apostrophes, or &.']);
+                    exit;
+                }
+                $setParts[] = 'department = :dept';
+                $params[':dept'] = $department !== '' ? $department : null;
+            }
+
+            if (array_key_exists('recognition_opt_in', $payload)) {
+                $recOptIn = ((int)(is_scalar($payload['recognition_opt_in']) ? $payload['recognition_opt_in'] : 1)) ? 1 : 0;
+                $setParts[] = 'recognition_opt_in = :opt';
+                $params[':opt'] = $recOptIn;
+            }
+
             if ($email !== '') {
-                if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
+                if (mb_strlen($email) > 255 || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
                     http_response_code(422);
                     echo json_encode(['success' => false, 'message' => 'Please provide a valid email address.']);
                     exit;
@@ -73,26 +182,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     echo json_encode(['success' => false, 'message' => 'This email address is already associated with another account.']);
                     exit;
                 }
-            }
-
-            $fields = "name = :name, first_name = :fn, last_name = :ln, phone = :phone, city = :city, barangay = :brgy, department = :dept, recognition_opt_in = :opt, updated_at = NOW()";
-            $params = [
-                ':name'  => $fullName,
-                ':fn'    => $firstName,
-                ':ln'    => $lastName,
-                ':phone' => $phone !== '' ? $phone : null,
-                ':city'  => $city !== '' ? $city : null,
-                ':brgy'  => $barangay !== '' ? $barangay : null,
-                ':dept'  => $department !== '' ? $department : null,
-                ':opt'   => $recOptIn,
-                ':uid'   => $userId,
-            ];
-
-            if ($email !== '') {
-                $fields .= ", email = :email";
+                $setParts[] = 'email = :email';
                 $params[':email'] = $email;
             }
 
+            $fields = implode(', ', $setParts);
             $pdo->prepare("UPDATE users SET {$fields} WHERE id = :uid")->execute($params);
 
             $_SESSION['icd_name'] = $fullName;

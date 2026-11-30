@@ -1,4 +1,6 @@
 <?php
+if (!defined('ICD_REDIRECT_ADMIN')) define('ICD_REDIRECT_ADMIN', 'admin/index.php');
+if (!defined('ICD_REDIRECT_USER'))  define('ICD_REDIRECT_USER', 'user/index.php');
 /**
  * iCareDonate — Session Authentication Helpers
  * includes/auth.php
@@ -137,7 +139,7 @@ function icd_verify_csrf_request(?array $payload = null): bool {
         return true;
     }
     if (empty($_SESSION['icd_csrf_token'])) {
-        return true; // No browser CSRF token established yet (e.g. first stateless POST)
+        return false;
     }
     $clientToken = $_SERVER['HTTP_X_CSRF_TOKEN']
         ?? ($_POST['_csrf'] ?? ($payload['_csrf'] ?? ''));

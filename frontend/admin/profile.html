@@ -256,11 +256,11 @@
               <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:14px;">
                 <div>
                   <label style="display:block;font-size:12px;font-weight:600;margin-bottom:4px;color:#334155;">First Name</label>
-                  <input id="prof-first" type="text" class="form-input" value="Head" style="width:100%;height:38px;font-size:13.5px;" required>
+                  <input id="prof-first" type="text" class="form-input" value="Head" maxlength="100" style="width:100%;height:38px;font-size:13.5px;" required>
                 </div>
                 <div>
                   <label style="display:block;font-size:12px;font-weight:600;margin-bottom:4px;color:#334155;">Last Name</label>
-                  <input id="prof-last" type="text" class="form-input" value="Admin" style="width:100%;height:38px;font-size:13.5px;" required>
+                  <input id="prof-last" type="text" class="form-input" value="Admin" maxlength="100" style="width:100%;height:38px;font-size:13.5px;" required>
                 </div>
               </div>
 
@@ -272,11 +272,11 @@
               <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:20px;">
                 <div>
                   <label style="display:block;font-size:12px;font-weight:600;margin-bottom:4px;color:#334155;">Emergency Contact / Mobile</label>
-                  <input id="prof-phone" type="tel" class="form-input" value="+63 900 000 0000" style="width:100%;height:38px;font-size:13.5px;">
+                  <input id="prof-phone" type="tel" class="form-input" inputmode="numeric" maxlength="13" placeholder="0960-213-2833" style="width:100%;height:38px;font-size:13.5px;" oninput="let d=this.value.replace(/\D/g,'').slice(0,11); this.value=d.length>7?d.slice(0,4)+'-'+d.slice(4,7)+'-'+d.slice(7):d.length>4?d.slice(0,4)+'-'+d.slice(4):d;">
                 </div>
                 <div>
                   <label style="display:block;font-size:12px;font-weight:600;margin-bottom:4px;color:#334155;">Department / Sector</label>
-                  <input id="prof-dept" type="text" class="form-input" value="Community Verification &amp; Ops" style="width:100%;height:38px;font-size:13.5px;">
+                  <input id="prof-dept" type="text" class="form-input" value="Community Verification &amp; Ops" maxlength="120" style="width:100%;height:38px;font-size:13.5px;">
                 </div>
               </div>
 
@@ -421,6 +421,26 @@ async function handleProfileSave(e) {
   const email = document.getElementById('prof-email').value.trim();
   const phone = document.getElementById('prof-phone').value.trim();
   const dept  = document.getElementById('prof-dept').value.trim();
+      const namePattern = /^[\p{L}\s.'-]+$/u;
+    const deptPattern = /^[\p{L}\s.&'-]+$/u;
+
+    if (!first || !namePattern.test(first)) {
+      if (window.showAdminFlash) window.showAdminFlash('error', 'First name can only contain letters, spaces, periods, hyphens, and apostrophes.');
+      return;
+    }
+    if (!last || !namePattern.test(last)) {
+      if (window.showAdminFlash) window.showAdminFlash('error', 'Last name can only contain letters, spaces, periods, hyphens, and apostrophes.');
+      return;
+    }
+    if (phone && !/^09\d{2}-\d{3}-\d{4}$/.test(phone)) {
+      if (window.showAdminFlash) window.showAdminFlash('error', 'Emergency contact / mobile must follow the format 09XX-XXX-XXXX (e.g. 0960-213-2833).');
+      return;
+    }
+    if (dept && !deptPattern.test(dept)) {
+      if (window.showAdminFlash) window.showAdminFlash('error', 'Department / Sector contains invalid characters.');
+      return;
+    }
+
   const btn   = e.target.querySelector('button[type="submit"]');
   if (btn) btn.disabled = true;
 

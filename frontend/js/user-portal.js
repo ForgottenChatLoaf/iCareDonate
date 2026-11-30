@@ -275,6 +275,17 @@
   }
   window.icd_actionsBase = icd_actionsBase;
 
+  let _userCsrfToken = null;
+  async function ensureUserCsrfToken() {
+    if (_userCsrfToken) return _userCsrfToken;
+    try {
+      const res = await fetch(icd_actionsBase() + '/actions/csrf_token.php', { credentials: 'include' });
+      const data = await res.json().catch(() => null);
+      if (data && data.csrf_token) _userCsrfToken = data.csrf_token;
+    } catch (e) {}
+    return _userCsrfToken;
+  }
+
   // ── Authenticated API Client ──────────────────────────────────────────────
   async function fetchWithAuth(url, options = {}) {
     let token = null;
@@ -282,12 +293,19 @@
       token = localStorage.getItem('icd_token');
     } catch(e) {}
 
+    const method = String(options.method || 'GET').toUpperCase();
     const headers = Object.assign({
       'Accept': 'application/json'
     }, options.headers || {});
 
     if (token) {
       headers['Authorization'] = 'Bearer ' + token;
+    }
+    if (method !== 'GET' && method !== 'HEAD') {
+      const csrf = await ensureUserCsrfToken();
+      if (csrf) {
+        headers['X-CSRF-Token'] = csrf;
+      }
     }
 
     const fullUrl = (typeof url === 'string' && url.startsWith('http')) ? url : (icd_actionsBase() + url);

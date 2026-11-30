@@ -25,57 +25,79 @@ function requireAdminApi(?PDO $pdo = null): array {
     }
 
     $userId = getAuthenticatedUserId();
-
-    // In local development or when session exists
-    if ($userId !== null && $pdo !== null) {
-        try {
-            $stmt = $pdo->prepare('SELECT id, name, email, role, status, must_change_password FROM users WHERE id = :uid LIMIT 1');
-            $stmt->execute([':uid' => $userId]);
-            $user = $stmt->fetch();
-
-            $adminRoles = ['admin', 'head_admin', 'superadmin', 'moderator', 'donation_admin', 'campaign_admin', 'support_admin'];
-            if ($user && in_array($user['role'], $adminRoles, true)) {
-                if (in_array(strtolower((string)($user['status'] ?? 'active')), ['suspended', 'banned'], true)) {
-                    http_response_code(403);
-                    echo json_encode(['success' => false, 'code' => 'ACCOUNT_DISABLED', 'message' => 'Your administrator account is currently ' . $user['status'] . '.']);
-                    exit;
-                }
-                $script = basename($_SERVER['SCRIPT_NAME'] ?? '');
-                if (!empty($user['must_change_password']) && !in_array($script, ['user_profile.php', 'admin_dashboard.php'], true)) {
-                    http_response_code(403);
-                    echo json_encode(['success' => false, 'code' => 'MUST_CHANGE_PASSWORD', 'message' => 'You must change your initial password before accessing administrative actions.']);
-                    exit;
-                }
-                return [
-                    'id'    => (int)$user['id'],
-                    'name'  => $user['name'] ?? 'Administrator',
-                    'email' => $user['email'] ?? '',
-                    'role'  => $user['role'] ?? 'admin',
-                ];
-            }
-        } catch (PDOException $e) {
-            error_log('requireAdminApi DB check error: ' . $e->getMessage());
-        }
+    if ($userId === null) {
+        http_response_code(401);
+        echo json_encode([
+            'success' => false,
+            'message' => 'Unauthorized. Administrator authentication required to perform this action.'
+        ]);
+        exit;
     }
 
-    // Check PHP session role directly if DB query wasn't possible or fallback
+    if ($pdo === null) {
+        http_response_code(503);
+        echo json_encode([
+            'success' => false,
+            'code'    => 'DB_UNAVAILABLE',
+            'message' => 'Service unavailable. Cannot verify administrator authorization.'
+        ]);
+        exit;
+    }
+
     $adminRoles = ['admin', 'head_admin', 'superadmin', 'moderator', 'donation_admin', 'campaign_admin', 'support_admin'];
-    if (!empty($_SESSION['icd_user_id']) && in_array($_SESSION['icd_role'] ?? '', $adminRoles, true)) {
-        return [
-            'id'    => (int)$_SESSION['icd_user_id'],
-            'name'  => $_SESSION['icd_name'] ?? 'System Administrator',
-            'email' => $_SESSION['icd_email'] ?? '',
-            'role'  => $_SESSION['icd_role'] ?? 'admin',
-        ];
+
+    try {
+        $stmt = $pdo->prepare('SELECT id, name, email, role, status, must_change_password FROM users WHERE id = :uid LIMIT 1');
+        $stmt->execute([':uid' => $userId]);
+        $user = $stmt->fetch();
+    } catch (PDOException $e) {
+        error_log('requireAdminApi DB check error: ' . $e->getMessage());
+        http_response_code(503);
+        echo json_encode([
+            'success' => false,
+            'code'    => 'AUTH_CHECK_FAILED',
+            'message' => 'Unable to verify administrator authorization.'
+        ]);
+        exit;
     }
 
-    // Unauthorized
-    http_response_code(401);
-    echo json_encode([
-        'success' => false,
-        'message' => 'Unauthorized. Administrator authentication required to perform this action.'
-    ]);
-    exit;
+    if (!$user || !in_array($user['role'], $adminRoles, true)) {
+        if (isset($_SESSION['icd_user_id']) && (int)$_SESSION['icd_user_id'] === $userId) {
+            $_SESSION['icd_role'] = $user['role'] ?? '';
+        }
+        http_response_code(403);
+        echo json_encode([
+            'success' => false,
+            'code'    => 'FORBIDDEN_ROLE',
+            'message' => 'Forbidden. Your account does not have administrator privileges.'
+        ]);
+        exit;
+    }
+
+    if (in_array(strtolower((string)($user['status'] ?? 'active')), ['suspended', 'banned'], true)) {
+        http_response_code(403);
+        echo json_encode(['success' => false, 'code' => 'ACCOUNT_DISABLED', 'message' => 'Your administrator account is currently ' . $user['status'] . '.']);
+        exit;
+    }
+
+    $script = basename($_SERVER['SCRIPT_NAME'] ?? '');
+    if (!empty($user['must_change_password']) && !in_array($script, ['user_profile.php', 'admin_dashboard.php'], true)) {
+        http_response_code(403);
+        echo json_encode(['success' => false, 'code' => 'MUST_CHANGE_PASSWORD', 'message' => 'You must change your initial password before accessing administrative actions.']);
+        exit;
+    }
+
+    // Keep session role synchronized with authoritative database state
+    if (isset($_SESSION['icd_user_id']) && (int)$_SESSION['icd_user_id'] === $userId) {
+        $_SESSION['icd_role'] = $user['role'];
+    }
+
+    return [
+        'id'    => (int)$user['id'],
+        'name'  => $user['name'] ?? 'Administrator',
+        'email' => $user['email'] ?? '',
+        'role'  => $user['role'] ?? 'admin',
+    ];
 }
 
 /**

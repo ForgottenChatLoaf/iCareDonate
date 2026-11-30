@@ -71,7 +71,8 @@ if ($uStatus === 'suspended' || $uStatus === 'banned') {
 $donationId      = isset($_POST['donation_id']) ? (int)$_POST['donation_id'] : (isset($jsonBody['donation_id']) ? (int)$jsonBody['donation_id'] : null);
 $itemTitle       = trim((string)($_POST['item_title'] ?? ($jsonBody['item_title'] ?? '')));
 $category        = trim((string)($_POST['category'] ?? ($jsonBody['category'] ?? '')));
-$quantity        = (int)($_POST['quantity'] ?? ($_POST['quantity_needed'] ?? ($jsonBody['quantity'] ?? ($jsonBody['quantity_needed'] ?? 1))));
+$quantityRaw     = trim((string)($_POST['quantity'] ?? ($_POST['quantity_needed'] ?? ($jsonBody['quantity'] ?? ($jsonBody['quantity_needed'] ?? '1')))));
+$quantity        = ctype_digit($quantityRaw) ? (int)$quantityRaw : 0;
 $unit            = trim((string)($_POST['unit'] ?? ($jsonBody['unit'] ?? 'packs')));
 $reason          = trim((string)($_POST['reason'] ?? ($_POST['situation'] ?? ($jsonBody['reason'] ?? ($jsonBody['situation'] ?? '')))));
 $proofType       = trim((string)($_POST['proof_type'] ?? ($jsonBody['proof_type'] ?? 'Certificate of Indigency')));
@@ -87,11 +88,19 @@ $urgencyMap = [
 $urgency = $urgencyMap[strtolower($urgencyRaw)] ?? 'Medium';
 
 // Requester Personal & Contact Information
-$requesterName   = trim((string)($_POST['requester_name'] ?? ($jsonBody['requester_name'] ?? '')));
-$contactNumber   = trim((string)($_POST['contact_number'] ?? ($_POST['requester_phone'] ?? ($jsonBody['contact_number'] ?? ($jsonBody['requester_phone'] ?? '')))));
-$barangay        = trim((string)($_POST['barangay'] ?? ($jsonBody['barangay'] ?? '')));
-$city            = trim((string)($_POST['city'] ?? ($jsonBody['city'] ?? '')));
-$completeAddress = trim((string)($_POST['complete_address'] ?? ($_POST['requester_address'] ?? ($jsonBody['complete_address'] ?? ($jsonBody['requester_address'] ?? '')))));
+$getReqScalar = static function (string $key, string $default = '') use ($jsonBody): string {
+    $val = $_POST[$key] ?? ($jsonBody[$key] ?? $default);
+    return is_scalar($val) ? trim((string)$val) : $default;
+};
+$requesterName   = $getReqScalar('requester_name');
+$contactRaw      = $getReqScalar('contact_number') ?: $getReqScalar('requester_phone');
+$contactDigits   = preg_replace('/\D/', '', $contactRaw);
+$contactNumber   = preg_match('/^09\d{9}$/', $contactDigits)
+    ? substr($contactDigits, 0, 4) . '-' . substr($contactDigits, 4, 3) . '-' . substr($contactDigits, 7, 4)
+    : $contactRaw;
+$barangay        = $getReqScalar('barangay');
+$city            = $getReqScalar('city');
+$completeAddress = $getReqScalar('complete_address') ?: $getReqScalar('requester_address');
 
 if ($completeAddress !== '' && ($barangay === '' || $city === '')) {
     $addrParts = array_map('trim', explode(',', $completeAddress));
@@ -122,23 +131,24 @@ if ($requesterName === '') {
 
 // 4. Server-Side Validation: Personal & Contact Information
 $errors = [];
+$namePattern = "/^[\p{L}\s.'-]+$/u";
+$cityPattern = "/^[\p{L}\p{N}\s.,'-]+$/u";
 
-if ($requesterName === '' || mb_strlen($requesterName) < 2) {
-    $errors[] = 'Please provide your full legal name for request verification.';
+if ($requesterName === '' || mb_strlen($requesterName) < 2 || mb_strlen($requesterName) > 150 || !preg_match($namePattern, $requesterName)) {
+    $errors[] = 'Full legal name must be 2–150 characters and contain only letters, spaces, periods, hyphens, or apostrophes.';
 }
 
-// Philippine mobile number or standard phone validation: min 10 digits
-$cleanPhone = preg_replace('/[^0-9+]/', '', $contactNumber);
-if ($contactNumber === '' || strlen($cleanPhone) < 10) {
-    $errors[] = 'Please provide an active mobile contact number (e.g. 0917-555-0192) so community coordinators can reach you.';
+// Philippine mobile format: 09XX-XXX-XXXX (e.g., 0960-213-2833)
+if ($contactNumber === '' || !preg_match('/^09\d{2}-\d{3}-\d{4}$/', $contactNumber)) {
+    $errors[] = 'Active contact number must follow the format 09XX-XXX-XXXX (e.g., 0960-213-2833).';
 }
 
-if ($barangay === '') {
-    $errors[] = 'Please provide your Barangay or locality for coordination.';
+if ($barangay === '' || mb_strlen($barangay) > 100) {
+    $errors[] = 'Please provide your Barangay or locality (max 100 characters) for coordination.';
 }
 
-if ($city === '') {
-    $errors[] = 'Please specify your City or Municipality.';
+if ($city === '' || mb_strlen($city) > 100 || !preg_match($cityPattern, $city)) {
+    $errors[] = 'City or Municipality must be 100 characters or fewer and contain valid location characters.';
 }
 
 if ($completeAddress === '' || mb_strlen($completeAddress) < 5) {
@@ -152,9 +162,10 @@ if ($itemTitle === '') {
     $itemTitle = 'Community Assistance Resource';
 }
 
-if ($quantity < 1) {
-    $errors[] = 'Requested quantity must be at least 1.';
+if ($quantityRaw === '' || !ctype_digit($quantityRaw) || $quantity < 1) {
+    $errors[] = 'Requested quantity must be a whole number of at least 1.';
 }
+
 
 if ($reason === '' || mb_strlen($reason) < 10) {
     $errors[] = 'Please describe the specific situation or purpose of your request (at least 10 characters).';
@@ -300,7 +311,7 @@ try {
     exit;
 
 } catch (PDOException $e) {
-    if ($pdo->inTransaction()) {
+    if ($pdo->inTransaction()) {    
         $pdo->rollBack();
     }
     error_log('Error submitting request: ' . $e->getMessage());

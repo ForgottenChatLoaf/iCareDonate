@@ -10,6 +10,74 @@
 
 declare(strict_types=1);
 
+function _icd_rate_limit_file(string $actionKey, ?int $userId = null): string {
+    $ip = $_SERVER['REMOTE_ADDR'] ?? '127.0.0.1';
+    $identity = $userId !== null ? "u{$userId}_{$ip}" : "ip_{$ip}";
+    $bucketKey = hash('sha256', $actionKey . '|' . $identity);
+
+    $dir = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'icd_ratelimit';
+    if (!is_dir($dir)) {
+        @mkdir($dir, 0700, true);
+    }
+
+    return $dir . DIRECTORY_SEPARATOR . $bucketKey . '.json';
+}
+
+function _icd_read_rate_limit_attempts(string $file, int $windowSeconds): array {
+    $cutoff = time() - $windowSeconds;
+    if (!is_file($file)) {
+        return [];
+    }
+    $raw = @file_get_contents($file);
+    $decoded = $raw ? json_decode($raw, true) : null;
+    if (!is_array($decoded)) {
+        return [];
+    }
+    return array_values(array_filter($decoded, static fn($ts): bool => is_int($ts) && $ts > $cutoff));
+}
+
+/**
+ * Checks whether a rate-limit bucket is currently exceeded without recording a new attempt.
+ * Returns null if allowed, or retry-after seconds if throttled.
+ */
+function icd_check_rate_limit(string $actionKey, int $maxAttempts = 10, int $windowSeconds = 900, ?int $userId = null): ?int {
+    if (PHP_SAPI === 'cli' && getenv('ICD_TEST_RATE_LIMIT') !== '1') {
+        return null;
+    }
+
+    $file = _icd_rate_limit_file($actionKey, $userId);
+    $attempts = _icd_read_rate_limit_attempts($file, $windowSeconds);
+    if (count($attempts) >= $maxAttempts) {
+        $oldest = (int)min($attempts);
+        return max(1, ($oldest + $windowSeconds) - time());
+    }
+    return null;
+}
+
+/**
+ * Records a single attempt in a rate-limit bucket.
+ */
+function icd_record_rate_limit_attempt(string $actionKey, int $windowSeconds = 900, ?int $userId = null): void {
+    if (PHP_SAPI === 'cli' && getenv('ICD_TEST_RATE_LIMIT') !== '1') {
+        return;
+    }
+
+    $file = _icd_rate_limit_file($actionKey, $userId);
+    $attempts = _icd_read_rate_limit_attempts($file, $windowSeconds);
+    $attempts[] = time();
+    @file_put_contents($file, json_encode($attempts), LOCK_EX);
+}
+
+/**
+ * Clears a rate-limit bucket (e.g., after successful authentication).
+ */
+function icd_clear_rate_limit(string $actionKey, ?int $userId = null): void {
+    $file = _icd_rate_limit_file($actionKey, $userId);
+    if (is_file($file)) {
+        @unlink($file);
+    }
+}
+
 /**
  * Checks and records an attempt against a rate-limit bucket.
  * Sends HTTP 429 JSON response and exits if the limit is exceeded.
@@ -20,31 +88,8 @@ function icd_enforce_rate_limit(string $actionKey, int $maxAttempts = 10, int $w
         return;
     }
 
-    $ip = $_SERVER['REMOTE_ADDR'] ?? '127.0.0.1';
-    $identity = $userId !== null ? "u{$userId}_{$ip}" : "ip_{$ip}";
-    $bucketKey = hash('sha256', $actionKey . '|' . $identity);
-
-    $dir = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'icd_ratelimit';
-    if (!is_dir($dir)) {
-        @mkdir($dir, 0700, true);
-    }
-
-    $file = $dir . DIRECTORY_SEPARATOR . $bucketKey . '.json';
-    $now = time();
-    $cutoff = $now - $windowSeconds;
-    $attempts = [];
-
-    if (is_file($file)) {
-        $raw = @file_get_contents($file);
-        $decoded = $raw ? json_decode($raw, true) : null;
-        if (is_array($decoded)) {
-            $attempts = array_values(array_filter($decoded, static fn($ts): bool => is_int($ts) && $ts > $cutoff));
-        }
-    }
-
-    if (count($attempts) >= $maxAttempts) {
-        $oldest = (int)min($attempts);
-        $retryAfter = max(1, ($oldest + $windowSeconds) - $now);
+    $retryAfter = icd_check_rate_limit($actionKey, $maxAttempts, $windowSeconds, $userId);
+    if ($retryAfter !== null) {
         header('Retry-After: ' . $retryAfter);
         http_response_code(429);
         echo json_encode([
@@ -55,8 +100,7 @@ function icd_enforce_rate_limit(string $actionKey, int $maxAttempts = 10, int $w
         exit;
     }
 
-    $attempts[] = $now;
-    @file_put_contents($file, json_encode($attempts), LOCK_EX);
+    icd_record_rate_limit_attempt($actionKey, $windowSeconds, $userId);
 }
 
 /**

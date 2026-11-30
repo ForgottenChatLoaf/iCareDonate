@@ -34,6 +34,11 @@ $admin = requireAdminRoleApi($pdo, ['campaign_admin', 'donation_admin']);
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $rawInput = file_get_contents('php://input');
     $payload  = json_decode($rawInput, true) ?? $_POST;
+    if (!icd_verify_csrf_request(is_array($payload) ? $payload : null)) {
+        http_response_code(403);
+        echo json_encode(['success' => false, 'message' => 'Invalid security token. Please refresh and try again.']);
+        exit;
+    }
 
     $action = trim((string)($payload['action'] ?? 'create'));
     $catId  = (int)($payload['id'] ?? 0);

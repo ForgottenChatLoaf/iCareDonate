@@ -25,6 +25,11 @@ if ($pdo === null) {
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $admin = requireAdminRoleApi($pdo, ['campaign_admin']);
     $payload = json_decode(file_get_contents('php://input'), true) ?? $_POST;
+    if (!icd_verify_csrf_request(is_array($payload) ? $payload : null)) {
+        http_response_code(403);
+        echo json_encode(['success' => false, 'message' => 'Invalid security token. Please refresh and try again.']);
+        exit;
+    }
     $action = trim((string)($payload['action'] ?? ''));
 
     try {

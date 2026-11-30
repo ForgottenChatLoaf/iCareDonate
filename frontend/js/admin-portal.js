@@ -291,9 +291,24 @@
       return `https://icaredonate.onrender.com/actions/${endpoint}`;
     },
 
+    _csrfToken: null,
+
+    ensureCsrfToken: async function() {
+      if (this._csrfToken) return this._csrfToken;
+      try {
+        const res = await fetch(this.getBaseUrl('csrf_token.php'), { credentials: 'include' });
+        const data = await res.json().catch(() => null);
+        if (data && data.csrf_token) {
+          this._csrfToken = data.csrf_token;
+        }
+      } catch (e) {}
+      return this._csrfToken;
+    },
+
     request: async function(endpoint, options = {}) {
       const url = this.getBaseUrl(endpoint);
       const token = localStorage.getItem('icd_token') || '';
+      const method = String(options.method || 'GET').toUpperCase();
 
       const defaultHeaders = {
         'Accept': 'application/json',
@@ -301,14 +316,20 @@
       if (token) {
         defaultHeaders['Authorization'] = `Bearer ${token}`;
       }
+      if (method !== 'GET' && method !== 'HEAD') {
+        const csrf = await this.ensureCsrfToken();
+        if (csrf) {
+          defaultHeaders['X-CSRF-Token'] = csrf;
+        }
+      }
 
       const config = {
         credentials: 'include',
+        ...options,
         headers: {
           ...defaultHeaders,
           ...(options.headers || {})
-        },
-        ...options
+        }
       };
 
       try {

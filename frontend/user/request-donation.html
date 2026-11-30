@@ -214,7 +214,7 @@
 
             <div class="form-group" style="margin-bottom:18px;">
               <label class="form-label" for="req-quantity">Requested Quantity <span style="color:var(--coral, #E0553D);">*</span></label>
-              <input type="number" id="req-quantity" class="form-input" required min="1" max="4" value="1">
+             <input type="number" id="req-quantity" name="quantity" class="form-input" inputmode="numeric" required min="1" max="4" value="1" onkeydown="if(['e','E','+','-','.'].includes(event.key)) event.preventDefault();">
               <span style="font-size:12px;color:#64748B;margin-top:4px;display:block;" id="quantity-hint">Maximum allowed based on available stock: 4 packs</span>
             </div>
 
@@ -261,18 +261,18 @@
             <div style="display:grid;grid-template-columns:1.2fr 1fr;gap:16px;margin-bottom:16px;">
               <div class="form-group">
                 <label class="form-label" for="req-fullname">Full Legal Name <span style="color:var(--coral, #E0553D);">*</span></label>
-                <input type="text" id="req-fullname" name="requester_name" class="form-input" required placeholder="e.g. Maria Santos">
+                <input type="text" id="req-fullname" name="requester_name" class="form-input" required maxlength="150" placeholder="e.g. Maria Santos">
               </div>
               <div class="form-group">
                 <label class="form-label" for="req-contact">Active Contact Number <span style="color:var(--coral, #E0553D);">*</span></label>
-                <input type="tel" id="req-contact" name="contact_number" class="form-input" required placeholder="e.g. 0917-555-0192">
+                <input type="tel" id="req-contact" name="contact_number" class="form-input" inputmode="numeric" maxlength="13" required placeholder="e.g. 0960-213-2833" oninput="let d=this.value.replace(/\D/g,'').slice(0,11); this.value=d.length>7?d.slice(0,4)+'-'+d.slice(4,7)+'-'+d.slice(7):d.length>4?d.slice(0,4)+'-'+d.slice(4):d;">
               </div>
             </div>
 
             <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:16px;">
               <div class="form-group">
                 <label class="form-label" for="req-city">City / Municipality <span style="color:var(--coral, #E0553D);">*</span></label>
-                <input type="text" id="req-city" name="city" class="form-input" required placeholder="e.g. Quezon City">
+                <input type="text" id="req-city" name="city" class="form-input" required maxlength="100" placeholder="e.g. Quezon City">
               </div>
               <div class="form-group">
                 <label class="form-label" for="req-barangay">Barangay / Locality <span style="color:var(--coral, #E0553D);">*</span></label>
@@ -462,22 +462,35 @@
       const donationId = document.getElementById('req-donation-id').value;
       const itemTitle = document.getElementById('preview-item-title').textContent.trim();
 
-      // Client-side Validation
-      if (!fullName) {
-        if (window.showPortalFlash) window.showPortalFlash('error', 'Please provide your full legal name for request verification.');
-        return;
-      }
+               // Client-side Validation
+          const rawQty = document.getElementById('req-quantity').value.trim();
+          if (!/^[1-9]\d*$/.test(rawQty)) {
+            if (window.showPortalFlash) window.showPortalFlash('error', 'Requested quantity must be a valid whole number (1 or greater).');
+            return;
+          }
 
-      const cleanPhone = contact.replace(/[^0-9+]/g, '');
-      if (!contact || cleanPhone.length < 10) {
-        if (window.showPortalFlash) window.showPortalFlash('error', 'Please provide an active mobile contact number (at least 10 digits).');
-        return;
-      }
+          const namePattern = /^[\p{L}\s.'-]+$/u;
+          const cityPattern = /^[\p{L}\p{N}\s.,'-]+$/u;
+          if (!fullName || !namePattern.test(fullName)) {
+            if (window.showPortalFlash) window.showPortalFlash('error', 'Full legal name can only contain letters, spaces, periods, hyphens, and apostrophes.');
+            return;
+          }
 
-      if (!city || !barangay || !address) {
-        if (window.showPortalFlash) window.showPortalFlash('error', 'Please complete your city, barangay, and complete address for distribution coordination.');
-        return;
-      }
+          if (!contact || !/^09\d{2}-\d{3}-\d{4}$/.test(contact)) {
+            if (window.showPortalFlash) window.showPortalFlash('error', 'Please enter a valid 11-digit mobile contact number (e.g. 0960-213-2833).');
+            return;
+          }
+
+          if (!city || !cityPattern.test(city)) {
+            if (window.showPortalFlash) window.showPortalFlash('error', 'City / Municipality contains invalid characters.');
+            return;
+          }
+
+          if (!barangay || !address) {
+            if (window.showPortalFlash) window.showPortalFlash('error', 'Please complete your barangay and complete address for distribution.');
+            return;
+          }
+
 
       if (!reason || reason.length < 10) {
         if (window.showPortalFlash) window.showPortalFlash('error', 'Please describe the reason for your request (minimum 10 characters).');
@@ -505,15 +518,28 @@
       };
 
       const actionsBase = (window.icd_actionsBase ? window.icd_actionsBase() : '');
+      const reqHeaders = {
+        'Content-Type': 'application/json',
+        'Accept': 'application/json'
+      };
+      const authToken = localStorage.getItem('icd_token');
+      if (authToken) reqHeaders['Authorization'] = 'Bearer ' + authToken;
 
-      fetch(actionsBase + '/actions/submit_request.php', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Accept': 'application/json'
-        },
-        credentials: 'same-origin',
-        body: JSON.stringify(payload)
+      Promise.resolve(
+        window.icd_ensureCsrfToken
+          ? window.icd_ensureCsrfToken()
+          : fetch(actionsBase + '/actions/csrf_token.php', { credentials: 'same-origin' })
+              .then(r => r.json())
+              .then(d => (d && d.csrf_token) ? d.csrf_token : null)
+              .catch(() => null)
+      ).then(csrf => {
+        if (csrf) reqHeaders['X-CSRF-Token'] = csrf;
+        return fetch(actionsBase + '/actions/submit_request.php', {
+          method: 'POST',
+          headers: reqHeaders,
+          credentials: 'same-origin',
+          body: JSON.stringify(payload)
+        });
       })
       .then(res => res.json().then(data => ({ status: res.status, body: data })))
       .then(res => {

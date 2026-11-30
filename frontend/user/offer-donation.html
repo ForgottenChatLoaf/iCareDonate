@@ -233,15 +233,23 @@
             </div>
 
             <div style="display:grid;grid-template-columns:1fr 1fr 1.2fr;gap:16px;margin-bottom:16px;">
-              <div class="form-group">
-                <label class="form-label" for="quantity_total">Quantity <span style="color:var(--coral, #E0553D);">*</span></label>
-                <input type="number" id="quantity_total" name="quantity_total" class="form-input" required min="1" value="1">
-              </div>
+             <div class="form-group">
+  <label class="form-label" for="quantity_total">Quantity <span style="color:var(--coral, #E0553D);">*</span></label>
+  <input type="number" id="quantity_total" name="quantity_total" class="form-input" min="1" step="1" inputmode="numeric" required placeholder="e.g. 5" onkeydown="if(['e','E','+','-','.'].includes(event.key)) event.preventDefault();">
+  <div class="form-error"></div>
+</div>
 
-              <div class="form-group">
-                <label class="form-label" for="unit">Unit <span style="color:var(--coral, #E0553D);">*</span></label>
-                <input type="text" id="unit" name="unit" class="form-input" required placeholder="pcs, packs, sets, kg" value="pcs">
-              </div>
+<div class="form-group">
+  <label class="form-label" for="unit">Unit <span style="color:var(--coral, #E0553D);">*</span></label>
+  <select id="unit" name="unit" class="form-input" required>
+    <option value="">Select Unit</option>
+    <option value="pcs">pcs</option>
+    <option value="packs">packs</option>
+    <option value="sets">sets</option>
+    <option value="kg">kg</option>
+  </select>
+  <div class="form-error"></div>
+</div>
 
               <div class="form-group">
                 <label class="form-label" for="expiration_date">Expiration (If Food/Meds)</label>
@@ -263,14 +271,29 @@
 
             <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;">
               <div class="form-group">
-                <label class="form-label" for="donor_name">Donor Contact Name <span style="color:var(--coral, #E0553D);">*</span></label>
-                <input type="text" id="donor_name" name="donor_name" class="form-input" required value="Maria Santos">
-              </div>
+  <label class="form-label" for="donor_name">Donor Contact Name <span style="color:var(--coral, #E0553D);">*</span></label>
+  <input type="text" id="donor_name" name="donor_name" class="form-input" required maxlength="150" value="Maria Santos">
 
-              <div class="form-group">
-                <label class="form-label" for="donor_phone">Contact Phone Number <span style="color:var(--coral, #E0553D);">*</span></label>
-                <input type="tel" id="donor_phone" name="donor_phone" class="form-input" required value="0917-555-0192">
-              </div>
+  <div class="form-error"></div>
+</div>
+
+<div class="form-group">
+  <label class="form-label" for="donor_phone">Contact Phone Number <span style="color:var(--coral, #E0553D);">*</span></label>
+  <input 
+    type="tel" 
+    id="donor_phone" 
+    name="donor_phone" 
+    class="form-input" 
+    inputmode="numeric" 
+    maxlength="13" 
+    placeholder="0960-213-2833" 
+    required 
+    value="0917-555-0192"
+    oninput="let d=this.value.replace(/\D/g,'').slice(0,11); this.value=d.length>7?d.slice(0,4)+'-'+d.slice(4,7)+'-'+d.slice(7):d.length>4?d.slice(0,4)+'-'+d.slice(4):d;"
+  >
+  <div class="form-error"></div>
+</div>
+
             </div>
           </div>
 
