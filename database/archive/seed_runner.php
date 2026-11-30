@@ -1,12 +1,23 @@
 <?php
 /**
- * iCareDonate — Cloud Database Seed Runner
- * Executes test data seeding directly from Render to Aiven.
+ * iCareDonate — Cloud Database Seed Runner (DEVELOPMENT / LOCAL ONLY)
+ * Executes test data seeding for demo/classroom environments.
+ *
+ * IMPORTANT: This script is intentionally disabled in production.
+ * It contains demo-only credentials and must never run against
+ * a live production database.
  */
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/includes/database.php';
+// Block execution in production environment
+if (getenv('APP_ENV') === 'production' || getenv('RENDER') !== false) {
+    http_response_code(403);
+    echo json_encode(['error' => 'Seed runner is disabled in production environments.']);
+    exit;
+}
+
+require_once __DIR__ . '/../../includes/database.php';
 
 header('Content-Type: application/json; charset=utf-8');
 
