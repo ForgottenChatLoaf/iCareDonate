@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="en" data-theme="light">
 <head>
   <meta charset="UTF-8">
@@ -29,8 +29,8 @@
   <link rel="stylesheet" href="../css/variables.css">
   <link rel="stylesheet" href="../css/base.css">
   <link rel="stylesheet" href="../css/layout.css">
-  <link rel="stylesheet" href="../css/components.css">
-  <link rel="stylesheet" href="../css/pages/admin.css">
+  <link rel="stylesheet" href="../css/components.css?v=ux3">
+  <link rel="stylesheet" href="../css/pages/admin.css?v=ux3">
 </head>
 <body>
 
@@ -349,7 +349,7 @@
   </div>
 </dialog>
 
-<script src="../js/admin-portal.js"></script>
+<script src="../js/admin-portal.js?v=ux3"></script>
 <script>
   let activeRequestId = 0;
   let activeRequestData = null;
@@ -428,24 +428,23 @@
   }
 
   async function approveRequestProof() {
-    if (!confirm('Approve proof documentation for this request and update its persistent database status?')) {
-      return;
-    }
-    try {
-      const res = await window.AdminAPI.updateRequest(activeRequestId, 'approve_proof');
-      if (res && res.success) {
+    await window.adminConfirmModal({
+      title: 'Approve Assistance Request?',
+      message: 'Approve proof documentation for this request and update its persistent database status.',
+      confirmText: 'Approve Request',
+      cancelText: 'Cancel',
+      variant: 'primary',
+      onConfirm: async () => {
+        const res = await window.AdminAPI.updateRequest(activeRequestId, 'approve_proof');
+        if (!res || !res.success) throw new Error((res && res.message) || 'Approval failed');
         const badge = document.getElementById('req-status-badge');
         if (badge) {
           badge.className = 'badge badge-success';
           badge.textContent = 'APPROVED';
         }
         window.showAdminFlash('success', res.message || 'Request verified and approved.');
-      } else {
-        throw new Error(res ? res.message : 'Approval failed');
       }
-    } catch (err) {
-      window.showAdminFlash('error', err.message);
-    }
+    });
   }
 
   async function confirmRejectRequest() {

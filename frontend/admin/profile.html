@@ -29,8 +29,8 @@
   <link rel="stylesheet" href="../css/variables.css">
   <link rel="stylesheet" href="../css/base.css">
   <link rel="stylesheet" href="../css/layout.css">
-  <link rel="stylesheet" href="../css/components.css">
-  <link rel="stylesheet" href="../css/pages/admin.css">
+  <link rel="stylesheet" href="../css/components.css?v=ux3">
+  <link rel="stylesheet" href="../css/pages/admin.css?v=ux3">
 </head>
 <body>
 
@@ -280,8 +280,10 @@
                 </div>
               </div>
 
+              <div id="adminProfileAlert" role="alert" style="display:none;margin-bottom:14px;padding:10px 14px;border-radius:8px;font-size:13px;font-weight:500;"></div>
+
               <div style="display:flex;justify-content:flex-end;">
-                <button type="submit" class="btn btn-primary" style="font-size:13px;padding:9px 22px;">Save Profile Changes</button>
+                <button type="submit" id="btnAdminSaveProfile" class="btn btn-primary" style="font-size:13px;padding:9px 22px;">Save Profile Changes</button>
               </div>
             </form>
           </div>
@@ -308,8 +310,10 @@
                 </div>
               </div>
 
+              <div id="adminPasswordAlert" role="alert" style="display:none;margin-bottom:14px;padding:10px 14px;border-radius:8px;font-size:13px;font-weight:500;"></div>
+
               <div style="display:flex;justify-content:flex-end;">
-                <button type="submit" class="btn btn-outline" style="font-size:13px;padding:9px 22px;border-color:#DC2626;color:#DC2626;">Update Password</button>
+                <button type="submit" id="btnAdminUpdatePassword" class="btn btn-outline" style="font-size:13px;padding:9px 22px;border-color:#DC2626;color:#DC2626;">Update Password</button>
               </div>
             </form>
           </div>
@@ -349,7 +353,7 @@
   </div>
 </div>
 
-<script src="../js/admin-portal.js"></script>
+<script src="../js/admin-portal.js?v=ux3"></script>
 <script>
 function escapeHtml(str) {
   const d = document.createElement('div');
@@ -414,35 +418,70 @@ function applyProfileToUI(p) {
   } catch(e) {}
 }
 
+function setAdminFormAlert(elId, type, msg) {
+  const el = document.getElementById(elId);
+  if (!el) return;
+  if (!msg) { el.style.display = 'none'; el.textContent = ''; return; }
+  const isErr = type === 'error';
+  el.style.display = 'block';
+  el.style.background = isErr ? '#FEF2F2' : '#ECFDF5';
+  el.style.border = isErr ? '1px solid #FECACA' : '1px solid #A7F3D0';
+  el.style.color = isErr ? '#B91C1C' : '#065F46';
+  el.textContent = msg;
+}
+
 async function handleProfileSave(e) {
   e.preventDefault();
+  setAdminFormAlert('adminProfileAlert', '', '');
   const first = document.getElementById('prof-first').value.trim();
   const last  = document.getElementById('prof-last').value.trim();
   const email = document.getElementById('prof-email').value.trim();
   const phone = document.getElementById('prof-phone').value.trim();
   const dept  = document.getElementById('prof-dept').value.trim();
-      const namePattern = /^[\p{L}\s.'-]+$/u;
-    const deptPattern = /^[\p{L}\s.&'-]+$/u;
+  const namePattern = /^[\p{L}\s.'-]+$/u;
+  const deptPattern = /^[\p{L}\s.&'-]+$/u;
 
-    if (!first || !namePattern.test(first)) {
-      if (window.showAdminFlash) window.showAdminFlash('error', 'First name can only contain letters, spaces, periods, hyphens, and apostrophes.');
-      return;
-    }
-    if (!last || !namePattern.test(last)) {
-      if (window.showAdminFlash) window.showAdminFlash('error', 'Last name can only contain letters, spaces, periods, hyphens, and apostrophes.');
-      return;
-    }
-    if (phone && !/^09\d{2}-\d{3}-\d{4}$/.test(phone)) {
-      if (window.showAdminFlash) window.showAdminFlash('error', 'Emergency contact / mobile must follow the format 09XX-XXX-XXXX (e.g. 0960-213-2833).');
-      return;
-    }
-    if (dept && !deptPattern.test(dept)) {
-      if (window.showAdminFlash) window.showAdminFlash('error', 'Department / Sector contains invalid characters.');
-      return;
-    }
+  if (!first || !last || !email) {
+    const m = 'Please complete all required fields.';
+    setAdminFormAlert('adminProfileAlert', 'error', m);
+    if (window.showAdminFlash) window.showAdminFlash('error', m);
+    return;
+  }
+  if (!namePattern.test(first)) {
+    const m = 'First name can only contain letters, spaces, periods, hyphens, and apostrophes.';
+    setAdminFormAlert('adminProfileAlert', 'error', m);
+    if (window.showAdminFlash) window.showAdminFlash('error', m);
+    return;
+  }
+  if (!namePattern.test(last)) {
+    const m = 'Last name can only contain letters, spaces, periods, hyphens, and apostrophes.';
+    setAdminFormAlert('adminProfileAlert', 'error', m);
+    if (window.showAdminFlash) window.showAdminFlash('error', m);
+    return;
+  }
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    const m = 'Please enter a valid email address.';
+    setAdminFormAlert('adminProfileAlert', 'error', m);
+    if (window.showAdminFlash) window.showAdminFlash('error', m);
+    return;
+  }
+  if (phone && !/^09\d{2}-\d{3}-\d{4}$/.test(phone)) {
+    const m = 'Emergency contact / mobile must follow the format 09XX-XXX-XXXX (e.g. 0960-213-2833).';
+    setAdminFormAlert('adminProfileAlert', 'error', m);
+    if (window.showAdminFlash) window.showAdminFlash('error', m);
+    return;
+  }
+  if (dept && !deptPattern.test(dept)) {
+    const m = 'Department / Sector contains invalid characters.';
+    setAdminFormAlert('adminProfileAlert', 'error', m);
+    if (window.showAdminFlash) window.showAdminFlash('error', m);
+    return;
+  }
 
-  const btn   = e.target.querySelector('button[type="submit"]');
-  if (btn) btn.disabled = true;
+  const btn = e.target.querySelector('button[type="submit"]');
+  if (btn && btn.disabled) return;
+  const origText = btn ? btn.textContent : '';
+  if (btn) { btn.disabled = true; btn.textContent = 'Saving...'; }
 
   try {
     const data = await window.AdminAPI.request('user_profile.php', {
@@ -457,28 +496,51 @@ async function handleProfileSave(e) {
         department: dept
       })
     });
-    if (!data.success) throw new Error(data.message || 'Unable to update profile.');
+    if (!data || !data.success) throw new Error((data && data.message) || "We couldn't save your changes. Please try again.");
     applyProfileToUI(data.profile);
-    window.showAdminFlash('success', data.message || 'Profile information updated successfully.');
+    const okMsg = data.message || 'Your profile has been updated successfully.';
+    setAdminFormAlert('adminProfileAlert', 'success', okMsg);
+    window.showAdminFlash('success', okMsg);
   } catch (err) {
-    window.showAdminFlash('error', err.message || 'Failed to save profile changes.');
+    const isAuth = err && (err.status === 401 || /unauthorized|session/i.test(String(err.message || '')));
+    const errMsg = isAuth ? 'Your session has expired. Please log in again.' : (err.message || "We couldn't save your changes. Please try again.");
+    setAdminFormAlert('adminProfileAlert', 'error', errMsg);
+    window.showAdminFlash('error', errMsg);
   } finally {
-    if (btn) btn.disabled = false;
+    if (btn) { btn.disabled = false; btn.textContent = origText; }
   }
 }
 
 async function handlePasswordChange(e) {
   e.preventDefault();
+  setAdminFormAlert('adminPasswordAlert', '', '');
   const curr = document.getElementById('pw-current').value;
   const nw   = document.getElementById('pw-new').value;
   const cf   = document.getElementById('pw-confirm').value;
   const btn  = e.target.querySelector('button[type="submit"]');
+  if (btn && btn.disabled) return;
 
-  if (nw !== cf) {
-    window.showAdminFlash('error', 'New password and confirmation do not match.');
+  if (!curr || !nw || !cf) {
+    const m = 'Please complete all required fields.';
+    setAdminFormAlert('adminPasswordAlert', 'error', m);
+    window.showAdminFlash('error', m);
     return;
   }
-  if (btn) btn.disabled = true;
+  if (nw !== cf) {
+    const m = 'Your passwords do not match.';
+    setAdminFormAlert('adminPasswordAlert', 'error', m);
+    window.showAdminFlash('error', m);
+    return;
+  }
+  if (curr === nw) {
+    const m = 'Your new password must be different from your current password.';
+    setAdminFormAlert('adminPasswordAlert', 'error', m);
+    window.showAdminFlash('error', m);
+    return;
+  }
+
+  const origText = btn ? btn.textContent : '';
+  if (btn) { btn.disabled = true; btn.textContent = 'Updating...'; }
 
   try {
     const data = await window.AdminAPI.request('user_profile.php', {
@@ -491,7 +553,7 @@ async function handlePasswordChange(e) {
         confirm_password: cf
       })
     });
-    if (!data.success) throw new Error(data.message || 'Unable to update password.');
+    if (!data || !data.success) throw new Error((data && data.message) || "We couldn't update your password. Please try again.");
     e.target.reset();
     try {
       let u = JSON.parse(localStorage.getItem('icd_user') || '{}');
@@ -500,11 +562,16 @@ async function handlePasswordChange(e) {
     } catch(err) {}
     const banner = document.getElementById('force-pw-banner');
     if (banner) banner.style.display = 'none';
-    window.showAdminFlash('success', data.message || 'Password updated securely.');
+    const okMsg = data.message || 'Your password has been updated successfully.';
+    setAdminFormAlert('adminPasswordAlert', 'success', okMsg);
+    window.showAdminFlash('success', okMsg);
   } catch (err) {
-    window.showAdminFlash('error', err.message || 'Failed to update password.');
+    const isAuth = err && (err.status === 401 || /unauthorized|session/i.test(String(err.message || '')));
+    const errMsg = isAuth ? 'Your session has expired. Please log in again.' : (err.message || "We couldn't update your password. Please try again.");
+    setAdminFormAlert('adminPasswordAlert', 'error', errMsg);
+    window.showAdminFlash('error', errMsg);
   } finally {
-    if (btn) btn.disabled = false;
+    if (btn) { btn.disabled = false; btn.textContent = origText; }
   }
 }
 

@@ -94,8 +94,8 @@ if ($pdo !== null) {
         if ($row && !empty($row['password_hash'])) {
             if (password_verify($password, $row['password_hash'])) {
                 $status = strtolower((string)($row['status'] ?? 'active'));
-                if ($status === 'suspended' || $status === 'banned') {
-                    sendLoginResponse(false, 'Your account is currently ' . $status . '. Please contact support.', '', null, $isJson);
+                if ($status !== 'active') {
+                    sendLoginResponse(false, 'Your account is currently ' . str_replace('_', ' ', $status) . '. Please contact support.', '', null, $isJson, null, 403);
                 }
 
                 try {
@@ -153,20 +153,39 @@ $_SESSION['icd_login_at']= time();
 $_SESSION['icd_must_change_password'] = $matched['must_change_password'];
 
 // 5. Determine redirection destination
+$adminRoles = ['admin', 'head_admin', 'superadmin', 'donation_admin', 'campaign_admin', 'moderator', 'support_admin'];
+$isAdminUser = in_array($matched['role'], $adminRoles, true);
+
 $root = _icd_root();
 if ($isJson || $isProduction) {
-    // Frontend static dashboard pages
-    $adminRoles = ['admin', 'head_admin', 'superadmin', 'donation_admin', 'campaign_admin', 'moderator', 'support_admin'];
-    $target = in_array($matched['role'], $adminRoles, true) ? 'admin/index.html' : 'user/dashboard.html';
+    $defaultTarget = $isAdminUser ? 'admin/index.html' : 'user/dashboard.html';
 } else {
-    // Local PHP server pages
-    $adminRoles2 = ['admin', 'head_admin', 'superadmin', 'donation_admin', 'campaign_admin', 'moderator', 'support_admin'];
-    $target = in_array($matched['role'], $adminRoles2, true) ? ($root . ICD_REDIRECT_ADMIN) : ($root . ICD_REDIRECT_USER);
+    $defaultTarget = $isAdminUser ? ($root . ICD_REDIRECT_ADMIN) : ($root . ICD_REDIRECT_USER);
 }
 
-// Honor safe return redirect if inside application
-if ($returnUrl !== '' && !preg_match('#^(https?:)?//#i', $returnUrl)) {
-    $target = $returnUrl;
+$target = $defaultTarget;
+// Honor safe internal return redirect while strictly enforcing role boundaries
+if ($returnUrl !== '') {
+    $cleanRet = str_replace(["\r", "\n", "\0", "\\"], '', trim($returnUrl));
+    $cleanRet = ltrim($cleanRet, '/');
+    $isSafeScheme = !preg_match('#^(https?:|javascript:|data:|vbscript:)#i', $cleanRet)
+        && strpos($cleanRet, '//') === false
+        && strpos($cleanRet, '..') === false
+        && !preg_match('#\.php($|\?)#i', $cleanRet);
+
+    if ($isSafeScheme && $cleanRet !== '') {
+        if ($isAdminUser) {
+            // Administrators / Head Admin must never be redirected to regular user portal
+            if (preg_match('#^admin/[a-zA-Z0-9_.\-/?=&%]+$#', $cleanRet)) {
+                $target = $cleanRet;
+            }
+        } else {
+            // Regular users may continue to user/* or safe public *.html pages
+            if (preg_match('#^(user/[a-zA-Z0-9_.\-/?=&%]+|(?:donations|donation-details|index)\.html(?:\?[a-zA-Z0-9_.\-=&%]+)?)$#', $cleanRet)) {
+                $target = $cleanRet;
+            }
+        }
+    }
 }
 
 // â”€â”€ 6. Generate and persist API session token â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€

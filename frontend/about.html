@@ -118,7 +118,7 @@
            Native Accessible Collapsible Meet the Team Section
            ---------------------------------------------------------------- -->
       <details class="team-section" id="meet-the-team">
-        <summary class="team-summary" aria-label="Toggle Meet the Team Section">
+        <summary class="team-summary" aria-expanded="false" aria-controls="meet-the-team-panel" aria-label="Toggle Meet the Team Section">
           <div class="team-summary-text">
             <h2 class="team-summary-title">Meet the Team</h2>
             <p class="team-summary-sub">Meet the people behind iCareDonate.</p>
@@ -128,7 +128,7 @@
           </span>
         </summary>
 
-        <div class="team-panel">
+        <div class="team-panel" id="meet-the-team-panel">
 
           <!-- -- Team Leader Card (full-width featured) ---------------- -->
           <div class="team-leader-card">
@@ -302,7 +302,67 @@
   <script src="js/nav.js"></script>
   <script src="js/main.js"></script>
   <script>
-    document.addEventListener('DOMContentLoaded', () => { if(window.lucide) lucide.createIcons(); });
+    document.addEventListener('DOMContentLoaded', () => {
+      if (window.lucide) lucide.createIcons();
+
+      const details = document.getElementById('meet-the-team');
+      const summary = details ? details.querySelector('.team-summary') : null;
+      const panel = document.getElementById('meet-the-team-panel');
+      if (!details || !summary || !panel) return;
+
+      let isAnimating = false;
+      const reducedMotion = () => window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      summary.setAttribute('aria-expanded', details.open ? 'true' : 'false');
+
+      summary.addEventListener('click', (e) => {
+        if (reducedMotion()) {
+          // Let native <details> toggle immediately without animation
+          requestAnimationFrame(() => summary.setAttribute('aria-expanded', details.open ? 'true' : 'false'));
+          return;
+        }
+        e.preventDefault();
+        if (isAnimating) return;
+        isAnimating = true;
+
+        if (!details.open) {
+          // Expand smoothly
+          panel.style.height = '0px';
+          panel.style.opacity = '0';
+          details.open = true;
+          summary.setAttribute('aria-expanded', 'true');
+          const targetHeight = panel.scrollHeight;
+          requestAnimationFrame(() => {
+            panel.style.height = targetHeight + 'px';
+            panel.style.opacity = '1';
+          });
+          const onOpenEnd = (ev) => {
+            if (ev.propertyName !== 'height') return;
+            panel.removeEventListener('transitionend', onOpenEnd);
+            panel.style.height = 'auto';
+            isAnimating = false;
+          };
+          panel.addEventListener('transitionend', onOpenEnd);
+        } else {
+          // Collapse smoothly
+          panel.style.height = panel.scrollHeight + 'px';
+          panel.style.opacity = '1';
+          summary.setAttribute('aria-expanded', 'false');
+          requestAnimationFrame(() => {
+            panel.style.height = '0px';
+            panel.style.opacity = '0';
+          });
+          const onCloseEnd = (ev) => {
+            if (ev.propertyName !== 'height') return;
+            panel.removeEventListener('transitionend', onCloseEnd);
+            details.open = false;
+            panel.style.height = '';
+            panel.style.opacity = '';
+            isAnimating = false;
+          };
+          panel.addEventListener('transitionend', onCloseEnd);
+        }
+      });
+    });
   </script>
 </body>
 </html>

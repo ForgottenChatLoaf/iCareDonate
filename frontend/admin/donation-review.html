@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="en" data-theme="light">
 <head>
   <meta charset="UTF-8">
@@ -29,8 +29,8 @@
   <link rel="stylesheet" href="../css/variables.css">
   <link rel="stylesheet" href="../css/base.css">
   <link rel="stylesheet" href="../css/layout.css">
-  <link rel="stylesheet" href="../css/components.css">
-  <link rel="stylesheet" href="../css/pages/admin.css">
+  <link rel="stylesheet" href="../css/components.css?v=ux3">
+  <link rel="stylesheet" href="../css/pages/admin.css?v=ux3">
 </head>
 <body>
 
@@ -379,7 +379,7 @@
   </div>
 </dialog>
 
-<script src="../js/admin-portal.js"></script>
+<script src="../js/admin-portal.js?v=ux3"></script>
 <script>
   let currentDonation = null;
 
@@ -482,20 +482,20 @@
 
   async function approveCurrentDonation() {
     if (!currentDonation) return;
-    if (!confirm(`Are you sure you want to approve donation #${currentDonation.id} and publish it to the community catalog?`)) return;
-
-    try {
-      const res = await window.AdminAPI.updateDonation(currentDonation.id, 'approve');
-      if (res && res.success) {
+    await window.adminConfirmModal({
+      title: 'Approve and Publish Donation?',
+      message: 'This donation will become visible in the Community Donations catalog.',
+      confirmText: 'Approve & Publish',
+      cancelText: 'Cancel',
+      variant: 'primary',
+      onConfirm: async () => {
+        const res = await window.AdminAPI.updateDonation(currentDonation.id, 'approve');
+        if (!res || !res.success) throw new Error((res && res.message) || 'Failed to approve donation.');
         currentDonation.status = 'approved';
         renderStatus();
         window.showAdminFlash('success', res.message || `Donation #${currentDonation.id} approved successfully.`);
-      } else {
-        alert((res && res.message) || 'Failed to approve donation.');
       }
-    } catch (err) {
-      alert(`Error approving donation: ${err.message}`);
-    }
+    });
   }
 
   function openArchiveModal() {

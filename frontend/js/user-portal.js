@@ -7,10 +7,13 @@
 (function() {
   'use strict';
 
-  // Highlight active sidebar navigation based on data-nav attribute
+  // Highlight active sidebar navigation based on data-nav attribute or href fallback
   function setupActiveNav() {
+    const urlParams = new URLSearchParams(window.location.search);
+    const queryPage = (urlParams.get('page') || '').replace(/\.html$/i, '').toLowerCase();
     const path = window.location.pathname;
-    const page = path.split('/').pop().replace('.html', '') || 'dashboard';
+    const pathFile = path.split('/').pop().replace(/\.(html|php)$/i, '').toLowerCase() || 'dashboard';
+    const page = (pathFile === 'index' && queryPage) ? queryPage : (queryPage || pathFile);
     const parentMap = {
       'index': 'dashboard',
       'dashboard': 'dashboard',
@@ -19,16 +22,19 @@
       'request-donation': 'requests',
       'edit-donation': 'donations',
       'view-item': 'browse-donations',
-      'help-center': 'help'
+      'help-center': 'help',
+      'help': 'help',
+      'messages': 'activity-log'
     };
     const activeNavKey = parentMap[page] || page;
 
-    document.querySelectorAll('.sidebar-link[data-nav]').forEach(link => {
-      const navKey = link.getAttribute('data-nav');
+    document.querySelectorAll('.sidebar-link').forEach(link => {
+      const navKey = link.getAttribute('data-nav') || (link.getAttribute('href') || '').split('/').pop().replace(/\.(html|php)$/i, '').toLowerCase();
+      link.classList.remove('is-active', 'active', 'sidebar-link--active');
+      link.removeAttribute('aria-current');
       if (navKey === activeNavKey) {
         link.classList.add('sidebar-link--active');
-      } else {
-        link.classList.remove('sidebar-link--active');
+        link.setAttribute('aria-current', 'page');
       }
     });
   }
@@ -161,11 +167,6 @@
       });
 
       modal.querySelector('#logoutModalConfirmBtn').addEventListener('click', function() {
-        try {
-          localStorage.removeItem('icd_token');
-          localStorage.removeItem('icd_user');
-          sessionStorage.clear();
-        } catch(e) {}
         const isSubdir = window.location.pathname.includes('/user') || window.location.pathname.includes('/admin');
         window.location.href = isSubdir ? '../logout.html' : 'logout.html';
       });
@@ -593,15 +594,24 @@
     if (!notifBadge) return;
     try {
       const res = await fetchWithAuth('/actions/notifications.php');
-      if (!res.ok) return;
+      if (!res.ok) {
+        notifBadge.style.display = 'none';
+        return;
+      }
       const data = await res.json();
       if (data && data.success) {
-        const unreadCount = data.unread_count ?? (Array.isArray(data.notifications) ? data.notifications.filter(n => !n.is_read).length : 0);
-        notifBadge.textContent = unreadCount;
+        const unreadCount = Number(data.unread_count ?? (Array.isArray(data.notifications) ? data.notifications.filter(n => !n.is_read).length : 0));
+        notifBadge.textContent = String(Math.max(0, unreadCount));
         notifBadge.style.display = unreadCount > 0 ? 'inline-block' : 'none';
       }
-    } catch (e) {}
+    } catch (e) {
+      notifBadge.style.display = 'none';
+    }
   }
+
+  window.addEventListener('pageshow', function (ev) {
+    if (ev.persisted) refreshSidebarNotifBadge();
+  });
 
   function filterNotifs(items, filter) {
     if (filter === 'all') return items;
@@ -935,7 +945,10 @@
           badgeHtml = '<span class="status-badge" style="background:#F8FAFC;color:#64748B;border:1px solid #E2E8F0;font-size:11px;font-weight:600;padding:2px 8px;border-radius:12px;">' + escapeHtml(item.status) + '</span>';
         }
 
-        const imgSrc = item.image_url || '../assets/images/categories/school-supplies.jpg';
+        const rawImg = String(item.image_url || '').trim();
+        const imgSrc = rawImg
+          ? (rawImg.startsWith('http') || rawImg.startsWith('/') || rawImg.startsWith('../') ? rawImg : '../' + rawImg)
+          : '../assets/images/placeholder.svg';
 
         rows += `
           <tr style="border-bottom: 1px solid var(--border, #E2E8F0); transition: background 0.15s ease;">
@@ -1080,9 +1093,13 @@
     };
 
     window.archiveUserDonation = async function(id) {
-      if (!confirm('Are you sure you want to archive this donation listing? It will no longer appear on public community feeds.')) {
-        return;
-      }
+      const ok = await window.userConfirmModal({
+        title: 'Archive Donation Listing',
+        message: 'Are you sure you want to archive this donation listing? It will no longer appear on public community feeds.',
+        confirmText: 'Archive Listing',
+        variant: 'warning'
+      });
+      if (!ok) return;
       try {
         const res = await fetchWithAuth('/actions/user_donations.php', {
           method: 'POST',
@@ -1107,6 +1124,105 @@
       }
     };
   }
+
+  // ── Reusable Accessible User Confirmation Modal ──────────────────────────
+  window.userConfirmModal = function(opts) {
+    const o = opts || {};
+    const title = String(o.title || 'Confirm Action');
+    const message = String(o.message || 'Are you sure you want to proceed?');
+    const confirmText = String(o.confirmText || 'Confirm');
+    const cancelText = String(o.cancelText || 'Cancel');
+    const variant = o.variant || 'primary';
+    const triggerEl = document.activeElement;
+
+    return new Promise((resolve) => {
+      const existing = document.getElementById('icdUserConfirmBackdrop');
+      if (existing) existing.remove();
+
+      const reducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const backdrop = document.createElement('div');
+      backdrop.id = 'icdUserConfirmBackdrop';
+      backdrop.style.cssText = [
+        'position:fixed;inset:0;z-index:9999;',
+        'background:rgba(15,23,42,0.58);backdrop-filter:blur(3px);',
+        'display:flex;align-items:center;justify-content:center;padding:16px;',
+        reducedMotion ? '' : 'transition:opacity 0.18s ease;'
+      ].join('');
+
+      const confirmStyle = variant === 'danger'
+        ? 'background:#DC2626;border-color:#DC2626;color:#fff;'
+        : variant === 'warning'
+          ? 'background:#D97706;border-color:#D97706;color:#fff;'
+          : '';
+
+      backdrop.innerHTML =
+        '<div role="dialog" aria-modal="true" aria-labelledby="icdUserConfirmTitle" aria-describedby="icdUserConfirmMsg" ' +
+        'style="background:#fff;border-radius:14px;max-width:440px;width:100%;max-height:calc(100dvh - 32px);overflow-y:auto;padding:24px;box-shadow:0 20px 50px rgba(15,23,42,0.28);border:1px solid #E2E8F0;">' +
+          '<h3 id="icdUserConfirmTitle" style="margin:0 0 8px;font-size:17px;font-weight:700;color:#0F172A;"></h3>' +
+          '<p id="icdUserConfirmMsg" style="margin:0 0 18px;font-size:13.5px;color:#475569;line-height:1.55;white-space:pre-line;"></p>' +
+          '<div style="display:flex;justify-content:flex-end;gap:10px;">' +
+            '<button type="button" id="icdUserConfirmCancel" class="btn btn-outline" style="padding:8px 16px;font-size:13px;"></button>' +
+            '<button type="button" id="icdUserConfirmOk" class="btn btn-primary" style="padding:8px 18px;font-size:13px;' + confirmStyle + '"></button>' +
+          '</div>' +
+        '</div>';
+
+      document.body.appendChild(backdrop);
+      const prevOverflow = document.body.style.overflow;
+      document.body.style.overflow = 'hidden';
+
+      backdrop.querySelector('#icdUserConfirmTitle').textContent = title;
+      backdrop.querySelector('#icdUserConfirmMsg').textContent = message;
+      const cancelBtn = backdrop.querySelector('#icdUserConfirmCancel');
+      const okBtn = backdrop.querySelector('#icdUserConfirmOk');
+      cancelBtn.textContent = cancelText;
+      okBtn.textContent = confirmText;
+
+      function cleanup(result) {
+        document.removeEventListener('keydown', onKeyDown, true);
+        backdrop.remove();
+        document.body.style.overflow = prevOverflow;
+        if (triggerEl && typeof triggerEl.focus === 'function') {
+          try { triggerEl.focus(); } catch (e) {}
+        }
+        resolve(result);
+      }
+
+      function onKeyDown(e) {
+        if (e.key === 'Escape') {
+          e.preventDefault();
+          cleanup(false);
+          return;
+        }
+        if (e.key === 'Tab') {
+          const focusables = [cancelBtn, okBtn];
+          const first = focusables[0];
+          const last = focusables[1];
+          if (e.shiftKey && document.activeElement === first) {
+            e.preventDefault();
+            last.focus();
+          } else if (!e.shiftKey && document.activeElement === last) {
+            e.preventDefault();
+            first.focus();
+          }
+        }
+      }
+
+      document.addEventListener('keydown', onKeyDown, true);
+      backdrop.addEventListener('click', function(e) {
+        if (e.target === backdrop) cleanup(false);
+      });
+      cancelBtn.addEventListener('click', function() { cleanup(false); });
+      okBtn.addEventListener('click', function() { cleanup(true); });
+      okBtn.focus();
+    });
+  };
+
+  // Global <dialog> backdrop-click-to-close UX
+  document.addEventListener('click', function(e) {
+    if (e.target && e.target.tagName === 'DIALOG' && e.target.open) {
+      e.target.close();
+    }
+  });
 
   // Expose on window
   window.fetchWithAuth = fetchWithAuth;

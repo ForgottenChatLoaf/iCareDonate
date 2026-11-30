@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="en" data-theme="light">
 <head>
   <meta charset="UTF-8">
@@ -24,8 +24,8 @@
   <link rel="stylesheet" href="../css/variables.css">
   <link rel="stylesheet" href="../css/base.css">
   <link rel="stylesheet" href="../css/layout.css">
-  <link rel="stylesheet" href="../css/components.css">
-  <link rel="stylesheet" href="../css/pages/admin.css">
+  <link rel="stylesheet" href="../css/components.css?v=ux3">
+  <link rel="stylesheet" href="../css/pages/admin.css?v=ux3">
 </head>
 <body>
 <div class="admin-layout">
@@ -287,7 +287,7 @@
   </div>
 </dialog>
 
-<script src="../js/admin-portal.js"></script>
+<script src="../js/admin-portal.js?v=ux3"></script>
 <script>
   // 16 Canonical FAQs synchronized with frontend/faqs.html
   const DEFAULT_FAQS = [
@@ -451,18 +451,25 @@
     }
   }
 
-  function deleteFaq(id) {
+  async function deleteFaq(id) {
     const item = FAQS.find(f => f.id === id);
     if (!item) return;
 
-    if (confirm(`Are you sure you want to delete FAQ #${id}: "${item.question}"?`)) {
-      FAQS = FAQS.filter(f => f.id !== id);
-      saveFaqs();
-      filterFaqs();
-      if (typeof window.showAdminFlash === 'function') {
-        window.showAdminFlash('info', `FAQ #${id} has been removed.`);
+    await window.adminConfirmModal({
+      title: 'Delete FAQ?',
+      message: `Are you sure you want to delete FAQ #${id}: "${item.question}"?`,
+      confirmText: 'Delete FAQ',
+      cancelText: 'Cancel',
+      variant: 'danger',
+      onConfirm: async () => {
+        FAQS = FAQS.filter(f => f.id !== id);
+        saveFaqs();
+        filterFaqs();
+        if (typeof window.showAdminFlash === 'function') {
+          window.showAdminFlash('info', `FAQ #${id} has been removed.`);
+        }
       }
-    }
+    });
   }
 
   document.addEventListener('DOMContentLoaded', loadFaqs);

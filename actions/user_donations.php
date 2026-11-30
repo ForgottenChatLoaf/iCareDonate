@@ -3,8 +3,10 @@
  * iCareDonate — User Donation Listings & Self-Management Endpoint
  * actions/user_donations.php
  *
- * GET: Retrieves authenticated user's donation listings from MySQL.
- * POST: Allows authenticated donors to cancel or archive their own listings.
+ * GET:  Retrieves authenticated user's donation listings (or single item ?id=).
+ * POST: Allows authenticated donors to update listings, manage donation images
+ *       (upload, delete, set primary, reorder), or archive/cancel listings.
+ *       Enforces strict ownership, CSRF, active-claim & allocation protection.
  */
 
 declare(strict_types=1);
@@ -15,7 +17,6 @@ require_once __DIR__ . '/../includes/database.php';
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store, no-cache, must-revalidate');
 
-// 1. Enforce Authentication
 $userId = getAuthenticatedUserId();
 if ($userId === null) {
     http_response_code(401);
@@ -26,7 +27,6 @@ if ($userId === null) {
     exit;
 }
 
-// 2. Database Connection
 $pdo = getDB();
 if ($pdo === null) {
     http_response_code(503);
@@ -37,12 +37,84 @@ if ($pdo === null) {
     exit;
 }
 
+/**
+ * Fetch ordered gallery images for a donation (falls back to donations.image_url).
+ */
+function icd_get_donation_images(PDO $pdo, int $donationId, ?string $fallbackUrl = null): array
+{
+    $stmt = $pdo->prepare("
+        SELECT id, file_path, is_primary, sort_order
+        FROM donation_images
+        WHERE donation_id = :did
+        ORDER BY is_primary DESC, sort_order ASC, id ASC
+    ");
+    $stmt->execute([':did' => $donationId]);
+    $imgs = $stmt->fetchAll(PDO::FETCH_ASSOC);
+
+    if (empty($imgs) && $fallbackUrl !== null && trim($fallbackUrl) !== '') {
+        $imgs = [[
+            'id'         => 0,
+            'file_path'  => trim($fallbackUrl),
+            'is_primary' => 1,
+            'sort_order' => 0,
+        ]];
+    }
+    return array_map(static function (array $im): array {
+        return [
+            'id'         => (int)$im['id'],
+            'file_path'  => (string)$im['file_path'],
+            'is_primary' => ((int)$im['is_primary'] === 1),
+            'sort_order' => (int)$im['sort_order'],
+        ];
+    }, $imgs);
+}
+
+/**
+ * Compute committed quantity and active claim count for a donation.
+ */
+function icd_get_donation_allocation_stats(PDO $pdo, int $donationId, int $storedAllocated): array
+{
+    $stmt = $pdo->prepare("
+        SELECT
+            COALESCE(SUM(CASE WHEN status IN ('approved','preparing','ready_for_handover','completed') THEN allocated_quantity ELSE 0 END), 0) AS committed_qty,
+            COALESCE(SUM(CASE WHEN status IN ('approved','preparing','ready_for_handover') THEN 1 ELSE 0 END), 0) AS active_claims
+        FROM donation_allocations
+        WHERE donation_id = :did
+    ");
+    $stmt->execute([':did' => $donationId]);
+    $row = $stmt->fetch(PDO::FETCH_ASSOC) ?: [];
+    $committed = max($storedAllocated, (int)($row['committed_qty'] ?? 0));
+    $activeClaims = (int)($row['active_claims'] ?? 0);
+    return ['committed_quantity' => $committed, 'active_claim_count' => $activeClaims];
+}
+
+/**
+ * Sync donations.image_url to the primary image in donation_images.
+ */
+function icd_sync_primary_donation_image(PDO $pdo, int $donationId): ?string
+{
+    $stmt = $pdo->prepare("
+        SELECT file_path FROM donation_images
+        WHERE donation_id = :did
+        ORDER BY is_primary DESC, sort_order ASC, id ASC
+        LIMIT 1
+    ");
+    $stmt->execute([':did' => $donationId]);
+    $path = $stmt->fetchColumn();
+    $newUrl = ($path !== false && trim((string)$path) !== '') ? (string)$path : null;
+    $pdo->prepare("UPDATE donations SET image_url = :img, updated_at = NOW() WHERE id = :did")
+        ->execute([':img' => $newUrl, ':did' => $donationId]);
+    return $newUrl;
+}
+
 // ─────────────────────────────────────────────────────────────
-// POST: Donor Actions (Archive, Cancel Listing)
+// POST: Donor Actions (Update, Image Management, Archive, Cancel)
 // ─────────────────────────────────────────────────────────────
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $rawInput = file_get_contents('php://input');
-    $payload  = json_decode($rawInput, true) ?? $_POST;
+    $jsonPayload = json_decode($rawInput, true);
+    $payload  = is_array($jsonPayload) ? $jsonPayload : $_POST;
+
     if (!icd_verify_csrf_request(is_array($payload) ? $payload : null)) {
         http_response_code(403);
         echo json_encode(['success' => false, 'message' => 'Invalid security token. Please refresh and try again.']);
@@ -50,7 +122,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 
     $action     = trim((string)($payload['action'] ?? ''));
-    $donationId = (int)($payload['id'] ?? 0);
+    $donationId = (int)($payload['id'] ?? ($payload['donation_id'] ?? 0));
 
     if ($donationId <= 0) {
         http_response_code(422);
@@ -59,16 +131,28 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 
     try {
-        // Verify ownership
+        // Strict ownership check (prevents IDOR)
         $stmtCheck = $pdo->prepare('SELECT * FROM donations WHERE id = :id AND donor_id = :uid LIMIT 1');
         $stmtCheck->execute([':id' => $donationId, ':uid' => $userId]);
-        $donation = $stmtCheck->fetch();
+        $donation = $stmtCheck->fetch(PDO::FETCH_ASSOC);
 
         if (!$donation) {
-            http_response_code(404);
-            echo json_encode(['success' => false, 'message' => 'Donation listing not found or unauthorized.']);
+            // Check if record exists at all to return accurate 403 vs 404
+            $existsStmt = $pdo->prepare('SELECT id FROM donations WHERE id = :id LIMIT 1');
+            $existsStmt->execute([':id' => $donationId]);
+            if ($existsStmt->fetchColumn()) {
+                http_response_code(403);
+                echo json_encode(['success' => false, 'message' => 'You are not authorized to modify this donation listing.']);
+            } else {
+                http_response_code(404);
+                echo json_encode(['success' => false, 'message' => 'Donation listing not found.']);
+            }
             exit;
         }
+
+        $allocStats = icd_get_donation_allocation_stats($pdo, $donationId, (int)($donation['allocated_quantity'] ?? 0));
+        $committedQty = $allocStats['committed_quantity'];
+        $activeClaims = $allocStats['active_claim_count'];
 
         if ($action === 'update') {
             if (!in_array($donation['status'], ['pending', 'approved'], true)) {
@@ -76,30 +160,130 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 echo json_encode(['success' => false, 'message' => 'Only pending or approved donations can be edited.']);
                 exit;
             }
-            $title    = trim((string)($payload['title'] ?? $donation['title']));
-            $desc     = trim((string)($payload['description'] ?? ($donation['description'] ?? '')));
-            $category = trim((string)($payload['category'] ?? ($donation['category'] ?? 'other-essentials')));
-            $qty      = (int)($payload['quantity'] ?? $donation['quantity']);
-            $unit     = trim((string)($payload['unit'] ?? ($donation['unit'] ?? 'items')));
-            $city     = trim((string)($payload['city'] ?? ($donation['city'] ?? '')));
-            $barangay = trim((string)($payload['barangay'] ?? ($donation['barangay'] ?? '')));
+
+            $title       = trim((string)($payload['title'] ?? $donation['title']));
+            $desc        = trim((string)($payload['description'] ?? ($donation['description'] ?? '')));
+            $category    = trim((string)($payload['category'] ?? ($donation['category'] ?? 'other-essentials')));
+            $qtyRaw      = $payload['quantity'] ?? $donation['quantity'];
+            $unit        = trim((string)($payload['unit'] ?? ($donation['unit'] ?? 'items')));
+            $city        = trim((string)($payload['city'] ?? ($donation['city'] ?? '')));
+            $barangay    = trim((string)($payload['barangay'] ?? ($donation['barangay'] ?? '')));
+            $location    = trim((string)($payload['location'] ?? ($payload['designated_location'] ?? ($donation['location'] ?? ''))));
+            $handoverRaw = strtolower(trim((string)($payload['handover_method'] ?? ($donation['handover_method'] ?? 'pickup'))));
+            $expiryType  = strtolower(trim((string)($payload['expiry_type'] ?? ($donation['expiry_type'] ?? 'non_perishable'))));
+            $expiryDate  = trim((string)($payload['expiry_date'] ?? ($donation['expiry_date'] ?? '')));
+            $shelfNote   = trim((string)($payload['shelf_life_note'] ?? ($donation['shelf_life_note'] ?? '')));
+
             $rawCond  = strtolower(trim((string)($payload['condition'] ?? ($donation['condition'] ?? 'good'))));
-            $condMap  = ['brand new' => 'new', 'new' => 'new', 'like new' => 'like_new', 'like_new' => 'like_new', 'good' => 'good', 'fair' => 'fair', 'poor' => 'poor'];
-            $cond     = $condMap[$rawCond] ?? ($donation['condition'] ?? 'good');
-            $allocated = (int)($donation['allocated_quantity'] ?? 0);
+            $condMap  = [
+                'brand new' => 'new', 'new' => 'new',
+                'like new' => 'like_new', 'like_new' => 'like_new',
+                'good' => 'good', 'fair' => 'fair', 'poor' => 'poor',
+            ];
+            $cond = $condMap[$rawCond] ?? '';
+            if ($cond === '') {
+                http_response_code(422);
+                echo json_encode(['success' => false, 'message' => 'Please select a valid item condition.']);
+                exit;
+            }
 
             if (mb_strlen($title) < 3 || mb_strlen($title) > 150) {
                 http_response_code(422);
                 echo json_encode(['success' => false, 'message' => 'Donation title must be between 3 and 150 characters.']);
                 exit;
             }
-            if ($qty < max(1, $allocated) || $qty > 10000) {
+            if ($desc === '' || mb_strlen($desc) > 3000) {
                 http_response_code(422);
-                echo json_encode(['success' => false, 'message' => "Quantity must be between " . max(1, $allocated) . " and 10,000."]);
+                echo json_encode(['success' => false, 'message' => 'Description is required and must be 3,000 characters or fewer.']);
+                exit;
+            }
+            if (!is_numeric($qtyRaw) || (int)$qtyRaw != $qtyRaw) {
+                http_response_code(422);
+                echo json_encode(['success' => false, 'message' => 'Quantity must be a whole number.']);
+                exit;
+            }
+            $qty = (int)$qtyRaw;
+            $minQty = max(1, $committedQty);
+            if ($qty < $minQty || $qty > 10000) {
+                $msg = $committedQty > 0
+                    ? "Quantity cannot be reduced below {$committedQty} because {$committedQty} unit(s) are already committed to active or completed claims."
+                    : 'Quantity must be between 1 and 10,000.';
+                http_response_code(422);
+                echo json_encode(['success' => false, 'message' => $msg]);
+                exit;
+            }
+            if ($unit === '' || mb_strlen($unit) > 50) {
+                http_response_code(422);
+                echo json_encode(['success' => false, 'message' => 'Unit must be between 1 and 50 characters.']);
+                exit;
+            }
+            if ($city === '' || mb_strlen($city) > 100 || $barangay === '' || mb_strlen($barangay) > 100) {
+                http_response_code(422);
+                echo json_encode(['success' => false, 'message' => 'City and Barangay are required (max 100 characters each).']);
+                exit;
+            }
+            if (mb_strlen($location) > 255) {
+                http_response_code(422);
+                echo json_encode(['success' => false, 'message' => 'Designated location must not exceed 255 characters.']);
                 exit;
             }
 
-            // Re-trigger pending review if an approved donation changes core matching attributes
+            $validHandover = ['pickup', 'meetup', 'delivery'];
+            if (!in_array($handoverRaw, $validHandover, true)) {
+                http_response_code(422);
+                echo json_encode(['success' => false, 'message' => 'Please select a valid handover preference.']);
+                exit;
+            }
+
+            $validExpiryTypes = ['non_perishable', 'has_expiry', 'limited_shelf_life'];
+            if (!in_array($expiryType, $validExpiryTypes, true)) {
+                http_response_code(422);
+                echo json_encode(['success' => false, 'message' => 'Please select a valid expiry / shelf-life option.']);
+                exit;
+            }
+            $dbExpiryDate = null;
+            $dbShelfNote  = null;
+            if ($expiryType === 'has_expiry') {
+                if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $expiryDate) || !strtotime($expiryDate)) {
+                    http_response_code(422);
+                    echo json_encode(['success' => false, 'message' => 'Please enter a valid expiry date (YYYY-MM-DD).']);
+                    exit;
+                }
+                $dbExpiryDate = $expiryDate;
+            } elseif ($expiryType === 'limited_shelf_life') {
+                if ($shelfNote === '' || mb_strlen($shelfNote) > 160) {
+                    http_response_code(422);
+                    echo json_encode(['success' => false, 'message' => 'Please provide a brief shelf-life note (1–160 characters).']);
+                    exit;
+                }
+                $dbShelfNote = $shelfNote;
+            }
+
+            $finalLocation = $location !== '' ? $location : trim($barangay . ', ' . $city);
+
+            // Active Claim & Handover Consistency Protection
+            if ($activeClaims > 0) {
+                $handoverChanged = ($handoverRaw !== (string)$donation['handover_method']);
+                $locationChanged = (
+                    $city !== (string)($donation['city'] ?? '') ||
+                    $barangay !== (string)($donation['barangay'] ?? '') ||
+                    $finalLocation !== (string)($donation['location'] ?? '')
+                );
+                if ($handoverChanged || $locationChanged) {
+                    $confirmedImpact = filter_var($payload['confirm_active_claim_update'] ?? false, FILTER_VALIDATE_BOOLEAN);
+                    if (!$confirmedImpact) {
+                        http_response_code(409);
+                        echo json_encode([
+                            'success' => false,
+                            'requires_claim_confirmation' => true,
+                            'message' => 'This donation has active claims or ongoing handovers. Changing handover preference or location affects active claimants—please confirm to notify them.',
+                        ]);
+                        exit;
+                    }
+                }
+            }
+
+            // Preserve verification workflow: approved listings changing core item attributes return to pending review
             $newStatus = $donation['status'];
             if ($donation['status'] === 'approved' && (
                 $title !== $donation['title'] ||
@@ -112,33 +296,302 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
             $pdo->prepare("
                 UPDATE donations
-                SET title = :t, description = :d, category = :cat, quantity = :q, unit = :u,
-                    `condition` = :cond, city = :city, barangay = :brgy, status = :st, updated_at = NOW()
+                SET title = :t,
+                    description = :d,
+                    category = :cat,
+                    quantity = :q,
+                    unit = :u,
+                    `condition` = :cond,
+                    city = :city,
+                    barangay = :brgy,
+                    location = :loc,
+                    handover_method = :hm,
+                    expiry_type = :et,
+                    expiry_date = :ed,
+                    shelf_life_note = :sn,
+                    status = :st,
+                    updated_at = NOW()
                 WHERE id = :id AND donor_id = :uid
             ")->execute([
                 ':t'    => $title,
                 ':d'    => $desc,
                 ':cat'  => $category !== '' ? $category : $donation['category'],
                 ':q'    => $qty,
-                ':u'    => $unit !== '' ? $unit : 'items',
+                ':u'    => $unit,
                 ':cond' => $cond,
-                ':city' => $city !== '' ? $city : $donation['city'],
-                ':brgy' => $barangay !== '' ? $barangay : $donation['barangay'],
+                ':city' => $city,
+                ':brgy' => $barangay,
+                ':loc'  => $finalLocation,
+                ':hm'   => $handoverRaw,
+                ':et'   => $expiryType,
+                ':ed'   => $dbExpiryDate,
+                ':sn'   => $dbShelfNote,
                 ':st'   => $newStatus,
                 ':id'   => $donationId,
                 ':uid'  => $userId,
             ]);
 
+            // Notify active claimants if handover/location changed on an active-claim donation
+            if ($activeClaims > 0 && (
+                $handoverRaw !== (string)$donation['handover_method'] ||
+                $finalLocation !== (string)($donation['location'] ?? '')
+            )) {
+                try {
+                    $cStmt = $pdo->prepare("
+                        SELECT DISTINCT r.requester_id
+                        FROM donation_allocations da
+                        INNER JOIN requests r ON r.id = da.request_id
+                        WHERE da.donation_id = :did
+                          AND da.status IN ('approved','preparing','ready_for_handover')
+                    ");
+                    $cStmt->execute([':did' => $donationId]);
+                    $insNotif = $pdo->prepare("
+                        INSERT INTO notifications (user_id, title, message, type, is_read, created_at)
+                        VALUES (:uid, :title, :msg, 'match', 0, NOW())
+                    ");
+                    foreach ($cStmt->fetchAll(PDO::FETCH_COLUMN) as $reqUid) {
+                        $insNotif->execute([
+                            ':uid'   => (int)$reqUid,
+                            ':title' => 'Donation Handover Details Updated',
+                            ':msg'   => 'The donor updated handover or location details for "' . $title . '". Please check Claims & Handovers.',
+                        ]);
+                    }
+                } catch (Throwable $ne) {}
+            }
+
             $msg = ($newStatus === 'pending' && $donation['status'] === 'approved')
                 ? 'Donation updated and returned to coordinator review because core item details changed.'
                 : 'Donation listing updated successfully.';
-            echo json_encode(['success' => true, 'message' => $msg, 'status' => $newStatus]);
+
+            echo json_encode([
+                'success' => true,
+                'message' => $msg,
+                'status'  => $newStatus,
+            ]);
+            exit;
+        }
+
+        if ($action === 'upload_images') {
+            if (!in_array($donation['status'], ['pending', 'approved'], true)) {
+                http_response_code(409);
+                echo json_encode(['success' => false, 'message' => 'Images can only be modified on pending or approved donations.']);
+                exit;
+            }
+
+            if (empty($_FILES['images'])) {
+                http_response_code(422);
+                echo json_encode(['success' => false, 'message' => 'Please select at least one image to upload.']);
+                exit;
+            }
+
+            $existingCountStmt = $pdo->prepare('SELECT COUNT(*) FROM donation_images WHERE donation_id = :did');
+            $existingCountStmt->execute([':did' => $donationId]);
+            $existingCount = (int)$existingCountStmt->fetchColumn();
+
+            $files = $_FILES['images'];
+            $names = is_array($files['name']) ? $files['name'] : [$files['name']];
+            $tmps  = is_array($files['tmp_name']) ? $files['tmp_name'] : [$files['tmp_name']];
+            $errs  = is_array($files['error']) ? $files['error'] : [$files['error']];
+            $sizes = is_array($files['size']) ? $files['size'] : [$files['size']];
+
+            if ($existingCount + count($names) > 6) {
+                http_response_code(422);
+                echo json_encode(['success' => false, 'message' => 'Maximum of 6 images allowed per donation listing.']);
+                exit;
+            }
+
+            $allowedMime = [
+                'image/jpeg' => 'jpg',
+                'image/png'  => 'png',
+                'image/webp' => 'webp',
+            ];
+            $maxBytes = 5 * 1024 * 1024;
+            $uploadDir = realpath(__DIR__ . '/..') . DIRECTORY_SEPARATOR . 'uploads' . DIRECTORY_SEPARATOR . 'donations';
+            if (!is_dir($uploadDir) && !mkdir($uploadDir, 0755, true)) {
+                http_response_code(500);
+                echo json_encode(['success' => false, 'message' => 'Unable to prepare image storage directory.']);
+                exit;
+            }
+
+            $validated = [];
+            $finfo = new finfo(FILEINFO_MIME_TYPE);
+            for ($i = 0; $i < count($names); $i++) {
+                if ((int)$errs[$i] !== UPLOAD_ERR_OK) {
+                    http_response_code(422);
+                    echo json_encode(['success' => false, 'message' => 'One of the selected files failed to upload. Existing images were preserved.']);
+                    exit;
+                }
+                if ((int)$sizes[$i] <= 0 || (int)$sizes[$i] > $maxBytes) {
+                    http_response_code(422);
+                    echo json_encode(['success' => false, 'message' => 'Each image must be under 5 MB. Existing images were preserved.']);
+                    exit;
+                }
+                $tmpPath = (string)$tmps[$i];
+                if (!is_uploaded_file($tmpPath)) {
+                    http_response_code(422);
+                    echo json_encode(['success' => false, 'message' => 'Invalid upload source.']);
+                    exit;
+                }
+                $mime = (string)$finfo->file($tmpPath);
+                if (!isset($allowedMime[$mime]) || @getimagesize($tmpPath) === false) {
+                    http_response_code(422);
+                    echo json_encode(['success' => false, 'message' => 'Only valid JPG, PNG, or WEBP images are allowed. Existing images were preserved.']);
+                    exit;
+                }
+                $validated[] = ['tmp' => $tmpPath, 'ext' => $allowedMime[$mime]];
+            }
+
+            $maxSortStmt = $pdo->prepare('SELECT COALESCE(MAX(sort_order), -1) FROM donation_images WHERE donation_id = :did');
+            $maxSortStmt->execute([':did' => $donationId]);
+            $nextSort = ((int)$maxSortStmt->fetchColumn()) + 1;
+
+            $insImg = $pdo->prepare("
+                INSERT INTO donation_images (donation_id, file_path, is_primary, sort_order)
+                VALUES (:did, :fp, :prim, :so)
+            ");
+            foreach ($validated as $idx => $item) {
+                $safeName = bin2hex(random_bytes(16)) . '.' . $item['ext'];
+                $destPath = $uploadDir . DIRECTORY_SEPARATOR . $safeName;
+                if (!move_uploaded_file($item['tmp'], $destPath)) {
+                    http_response_code(500);
+                    echo json_encode(['success' => false, 'message' => 'Failed to save uploaded image.']);
+                    exit;
+                }
+                $relPath = 'uploads/donations/' . $safeName;
+                $isPrimary = ($existingCount === 0 && $idx === 0) ? 1 : 0;
+                $insImg->execute([
+                    ':did'  => $donationId,
+                    ':fp'   => $relPath,
+                    ':prim' => $isPrimary,
+                    ':so'   => $nextSort++,
+                ]);
+            }
+
+            icd_sync_primary_donation_image($pdo, $donationId);
+            $images = icd_get_donation_images($pdo, $donationId);
+
+            echo json_encode([
+                'success' => true,
+                'message' => 'Image(s) uploaded successfully.',
+                'images'  => $images,
+            ]);
+            exit;
+        }
+
+        if ($action === 'delete_image') {
+            if (!in_array($donation['status'], ['pending', 'approved'], true)) {
+                http_response_code(409);
+                echo json_encode(['success' => false, 'message' => 'Images can only be removed on pending or approved donations.']);
+                exit;
+            }
+            $imageId = (int)($payload['image_id'] ?? 0);
+            if ($imageId <= 0) {
+                http_response_code(422);
+                echo json_encode(['success' => false, 'message' => 'Valid image ID is required.']);
+                exit;
+            }
+
+            $imgStmt = $pdo->prepare('SELECT id, file_path, is_primary FROM donation_images WHERE id = :iid AND donation_id = :did LIMIT 1');
+            $imgStmt->execute([':iid' => $imageId, ':did' => $donationId]);
+            $imgRow = $imgStmt->fetch(PDO::FETCH_ASSOC);
+            if (!$imgRow) {
+                http_response_code(404);
+                echo json_encode(['success' => false, 'message' => 'Image not found for this donation.']);
+                exit;
+            }
+
+            if ($activeClaims > 0 && (int)$imgRow['is_primary'] === 1) {
+                $cntStmt = $pdo->prepare('SELECT COUNT(*) FROM donation_images WHERE donation_id = :did');
+                $cntStmt->execute([':did' => $donationId]);
+                if ((int)$cntStmt->fetchColumn() <= 1) {
+                    http_response_code(409);
+                    echo json_encode(['success' => false, 'message' => 'Cannot remove the only primary image while active claims exist. Upload another image first.']);
+                    exit;
+                }
+            }
+
+            $pdo->prepare('DELETE FROM donation_images WHERE id = :iid AND donation_id = :did')
+                ->execute([':iid' => $imageId, ':did' => $donationId]);
+
+            // Promote next image if primary was deleted
+            if ((int)$imgRow['is_primary'] === 1) {
+                $nextId = $pdo->prepare('SELECT id FROM donation_images WHERE donation_id = :did ORDER BY sort_order ASC, id ASC LIMIT 1');
+                $nextId->execute([':did' => $donationId]);
+                $promoteId = $nextId->fetchColumn();
+                if ($promoteId) {
+                    $pdo->prepare('UPDATE donation_images SET is_primary = 1 WHERE id = :id')->execute([':id' => (int)$promoteId]);
+                }
+            }
+
+            // Safely unlink file only if inside uploads/donations/
+            $baseUploadDir = realpath(__DIR__ . '/../uploads/donations');
+            $candidate = realpath(__DIR__ . '/../' . ltrim((string)$imgRow['file_path'], '/\\'));
+            if ($baseUploadDir && $candidate && str_starts_with($candidate, $baseUploadDir . DIRECTORY_SEPARATOR) && is_file($candidate)) {
+                @unlink($candidate);
+            }
+
+            icd_sync_primary_donation_image($pdo, $donationId);
+            echo json_encode([
+                'success' => true,
+                'message' => 'Image removed successfully.',
+                'images'  => icd_get_donation_images($pdo, $donationId),
+            ]);
+            exit;
+        }
+
+        if ($action === 'set_primary_image') {
+            if (!in_array($donation['status'], ['pending', 'approved'], true)) {
+                http_response_code(409);
+                echo json_encode(['success' => false, 'message' => 'Images can only be updated on pending or approved donations.']);
+                exit;
+            }
+            $imageId = (int)($payload['image_id'] ?? 0);
+            $chk = $pdo->prepare('SELECT id FROM donation_images WHERE id = :iid AND donation_id = :did LIMIT 1');
+            $chk->execute([':iid' => $imageId, ':did' => $donationId]);
+            if (!$chk->fetchColumn()) {
+                http_response_code(404);
+                echo json_encode(['success' => false, 'message' => 'Image not found for this donation.']);
+                exit;
+            }
+            $pdo->prepare('UPDATE donation_images SET is_primary = 0 WHERE donation_id = :did')->execute([':did' => $donationId]);
+            $pdo->prepare('UPDATE donation_images SET is_primary = 1 WHERE id = :iid AND donation_id = :did')
+                ->execute([':iid' => $imageId, ':did' => $donationId]);
+
+            icd_sync_primary_donation_image($pdo, $donationId);
+            echo json_encode([
+                'success' => true,
+                'message' => 'Primary image updated.',
+                'images'  => icd_get_donation_images($pdo, $donationId),
+            ]);
+            exit;
+        }
+
+        if ($action === 'reorder_images') {
+            if (!in_array($donation['status'], ['pending', 'approved'], true)) {
+                http_response_code(409);
+                echo json_encode(['success' => false, 'message' => 'Images can only be reordered on pending or approved donations.']);
+                exit;
+            }
+            $order = $payload['order'] ?? [];
+            if (!is_array($order) || empty($order)) {
+                http_response_code(422);
+                echo json_encode(['success' => false, 'message' => 'Valid image order array is required.']);
+                exit;
+            }
+            $upd = $pdo->prepare('UPDATE donation_images SET sort_order = :so WHERE id = :iid AND donation_id = :did');
+            foreach (array_values($order) as $idx => $imgId) {
+                $upd->execute([':so' => (int)$idx, ':iid' => (int)$imgId, ':did' => $donationId]);
+            }
+            echo json_encode([
+                'success' => true,
+                'message' => 'Image order updated.',
+                'images'  => icd_get_donation_images($pdo, $donationId),
+            ]);
             exit;
         }
 
         if ($action === 'archive' || $action === 'cancel') {
-            $activeAlloc = (int)$pdo->query("SELECT COUNT(*) FROM donation_allocations WHERE donation_id = {$donationId} AND status IN ('approved','preparing','ready_for_handover')")->fetchColumn();
-            if ($activeAlloc > 0) {
+            if ($activeClaims > 0) {
                 http_response_code(409);
                 echo json_encode(['success' => false, 'message' => 'Cannot withdraw or archive a donation with active allocations.']);
                 exit;
@@ -172,29 +625,29 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 // GET: Retrieve User's Donation Listings
 // ─────────────────────────────────────────────────────────────
 try {
-    // ─────────────────────────────────────────────────────────
     // Single Item Lookup: GET ?id={donationId}
-    // ─────────────────────────────────────────────────────────
     $singleId = (int)($_GET['id'] ?? 0);
     if ($singleId > 0) {
         $stmtSingle = $pdo->prepare("
-            SELECT d.*, 
-                   d.donor_id AS user_id, 
+            SELECT d.*,
+                   d.donor_id AS user_id,
                    COALESCE(d.condition, 'good') AS condition_type,
                    COALESCE(d.condition, 'good') AS item_condition,
                    COALESCE(d.city, d.location, 'Metro Manila') AS pickup_city,
                    COALESCE(d.barangay, '') AS pickup_barangay,
+                   COALESCE(d.location, '') AS designated_location,
                    COALESCE(d.handover_method, 'pickup') AS pickup_method,
-                   'units' AS unit,
-                   u.name AS donor_name, 
-                   u.email AS donor_email
+                   COALESCE(NULLIF(d.unit, ''), 'items') AS unit,
+                   u.name AS donor_name,
+                   u.email AS donor_email,
+                   COALESCE(u.verification_status, 'unverified') AS donor_verification_status
             FROM donations d
             LEFT JOIN users u ON d.donor_id = u.id
             WHERE d.id = :id
             LIMIT 1
         ");
         $stmtSingle->execute([':id' => $singleId]);
-        $row = $stmtSingle->fetch();
+        $row = $stmtSingle->fetch(PDO::FETCH_ASSOC);
 
         if (!$row) {
             http_response_code(404);
@@ -202,10 +655,10 @@ try {
             exit;
         }
 
-        // Authorization: Current user must be donor, or listing must be approved/public, or user is admin
         $isOwner = ((int)$row['donor_id'] === (int)$userId);
-        $isApproved = in_array(strtolower($row['status']), ['approved', 'active', 'matched', 'completed']);
-        $isAdmin = (strtolower($_SESSION['icd_role'] ?? '') === 'admin');
+        $isApproved = in_array(strtolower((string)$row['status']), ['approved', 'active', 'matched', 'completed'], true);
+        $adminRoles = ['admin', 'head_admin', 'superadmin', 'moderator', 'donation_admin', 'campaign_admin', 'support_admin'];
+        $isAdmin = in_array(strtolower((string)($_SESSION['icd_role'] ?? '')), $adminRoles, true);
 
         if (!$isOwner && !$isApproved && !$isAdmin) {
             http_response_code(403);
@@ -213,20 +666,30 @@ try {
             exit;
         }
 
-        $row['available_quantity'] = (int)($row['quantity'] ?? 1);
-        $row['quantity_total'] = (int)($row['quantity'] ?? 1);
-        $row['formatted_date'] = date('M j, Y', strtotime((string)$row['created_at']));
-        $row['ref_code'] = 'REF-' . str_pad((string)$row['id'], 5, '0', STR_PAD_LEFT);
-        $row['category_name'] = $row['category'] ?? 'General Resource';
-        $row['image_url'] = $row['image_url'] ?: '../assets/images/placeholder.svg';
+        if (!$isOwner && !$isAdmin) {
+            unset($row['donor_email']);
+        }
+
+        $allocStats = icd_get_donation_allocation_stats($pdo, $singleId, (int)($row['allocated_quantity'] ?? 0));
+        $images = icd_get_donation_images($pdo, $singleId, $row['image_url'] ?? null);
+
+        $row['committed_quantity'] = $allocStats['committed_quantity'];
+        $row['active_claim_count'] = $allocStats['active_claim_count'];
+        $row['available_quantity'] = max(0, (int)($row['quantity'] ?? 1) - $allocStats['committed_quantity']);
+        $row['quantity_total']     = (int)($row['quantity'] ?? 1);
+        $row['formatted_date']     = date('M j, Y', strtotime((string)$row['created_at']));
+        $row['ref_code']           = 'REF-' . str_pad((string)$row['id'], 5, '0', STR_PAD_LEFT);
+        $row['category_name']      = $row['category'] ?? 'General Resource';
+        $row['donor_verified']     = (($row['donor_verification_status'] ?? 'unverified') === 'verified');
+        unset($row['donor_verification_status']);
+        $row['images']             = $images;
+        $row['image_url']          = !empty($images) ? $images[0]['file_path'] : ($row['image_url'] ?: '../assets/images/placeholder.svg');
 
         echo json_encode(['success' => true, 'donation' => $row, 'data' => $row]);
         exit;
     }
 
-    // ─────────────────────────────────────────────────────────
     // List Query: User Listings or Public Browse
-    // ─────────────────────────────────────────────────────────
     $statusFilter = trim((string)($_GET['status'] ?? 'all'));
     $search       = trim((string)($_GET['q'] ?? ''));
     $category     = trim((string)($_GET['category'] ?? ''));
@@ -234,15 +697,16 @@ try {
     $isBrowse     = isset($_GET['browse']) || (isset($_GET['scope']) && $_GET['scope'] === 'browse');
 
     if ($isBrowse) {
-        $sql = "SELECT d.*, 
+        $sql = "SELECT d.*,
                        COALESCE(d.condition, 'good') AS item_condition,
                        COALESCE(d.condition, 'good') AS condition_type,
                        COALESCE(d.city, d.location, 'Metro Manila') AS pickup_city,
                        COALESCE(d.barangay, '') AS pickup_barangay,
+                       COALESCE(d.location, '') AS designated_location,
                        COALESCE(d.handover_method, 'pickup') AS pickup_method,
-                       'units' AS unit,
+                       COALESCE(NULLIF(d.unit, ''), 'items') AS unit,
                        u.name AS donor_name,
-                       u.email AS donor_email
+                       COALESCE(u.verification_status, 'unverified') AS donor_verification_status
                 FROM donations d
                 LEFT JOIN users u ON d.donor_id = u.id
                 WHERE d.status = 'approved'";
@@ -250,7 +714,12 @@ try {
     } else {
         $sql = "SELECT d.*,
                        COALESCE(d.condition, 'good') AS item_condition,
-                       'units' AS unit
+                       COALESCE(d.condition, 'good') AS condition_type,
+                       COALESCE(d.city, d.location, 'Metro Manila') AS pickup_city,
+                       COALESCE(d.barangay, '') AS pickup_barangay,
+                       COALESCE(d.location, '') AS designated_location,
+                       COALESCE(d.handover_method, 'pickup') AS pickup_method,
+                       COALESCE(NULLIF(d.unit, ''), 'items') AS unit
                 FROM donations d
                 WHERE d.donor_id = :uid";
         $params = [':uid' => $userId];
@@ -275,8 +744,11 @@ try {
     }
 
     if ($search !== '') {
-        $sql .= " AND (d.title LIKE :search OR d.category LIKE :search OR d.description LIKE :search)";
-        $params[':search'] = '%' . $search . '%';
+        $sql .= " AND (d.title LIKE :s1 OR d.category LIKE :s2 OR d.description LIKE :s3)";
+        $like = '%' . $search . '%';
+        $params[':s1'] = $like;
+        $params[':s2'] = $like;
+        $params[':s3'] = $like;
     }
 
     if ($sort === 'oldest') {
@@ -291,34 +763,37 @@ try {
     $stmt->execute($params);
     $items = [];
 
-    while ($row = $stmt->fetch()) {
+    while ($row = $stmt->fetch(PDO::FETCH_ASSOC)) {
         $items[] = [
-            'id'             => (int)$row['id'],
-            'ref_code'       => 'REF-' . str_pad((string)$row['id'], 5, '0', STR_PAD_LEFT),
-            'title'          => $row['title'],
-            'description'    => $row['description'] ?? '',
-            'category'       => $row['category'] ?? 'General',
-            'category_name'  => $row['category'] ?? 'General',
-            'quantity'       => (int)($row['quantity'] ?? 1),
-            'quantity_total' => (int)($row['quantity'] ?? 1),
-            'quantity_reserved' => 0,
-            'unit'           => $row['unit'] ?: 'units',
-            'item_condition' => $row['item_condition'] ?: 'Good',
-            'condition_type' => $row['item_condition'] ?: 'good',
-            'status'         => $row['status'],
-            'image_url'      => $row['image_url'] ?: '../assets/images/placeholder.svg',
-            'primary_image'  => $row['image_url'] ?: '../assets/images/placeholder.svg',
-            'donor_name'     => $row['donor_name'] ?? 'Community Donor',
-            'donor_email'    => $row['donor_email'] ?? '',
-            'pickup_city'    => $row['pickup_city'] ?? 'Metro Manila',
-            'pickup_barangay'=> $row['pickup_barangay'] ?? '',
-            'pickup_method'  => $row['pickup_method'] ?? 'pickup',
-            'created_at'     => $row['created_at'],
-            'formatted_date' => date('M j, Y', strtotime((string)$row['created_at'])),
+            'id'                  => (int)$row['id'],
+            'ref_code'            => 'REF-' . str_pad((string)$row['id'], 5, '0', STR_PAD_LEFT),
+            'title'               => $row['title'],
+            'description'         => $row['description'] ?? '',
+            'category'            => $row['category'] ?? 'General',
+            'category_name'       => $row['category'] ?? 'General',
+            'quantity'            => (int)($row['quantity'] ?? 1),
+            'quantity_total'      => (int)($row['quantity'] ?? 1),
+            'quantity_reserved'   => (int)($row['allocated_quantity'] ?? 0),
+            'unit'                => $row['unit'] ?: 'items',
+            'item_condition'      => $row['item_condition'] ?: 'Good',
+            'condition_type'      => $row['item_condition'] ?: 'good',
+            'status'              => $row['status'],
+            'image_url'           => $row['image_url'] ?: '../assets/images/placeholder.svg',
+            'primary_image'       => $row['image_url'] ?: '../assets/images/placeholder.svg',
+            'donor_name'          => $row['donor_name'] ?? 'Community Donor',
+            'donor_verified'      => (($row['donor_verification_status'] ?? 'unverified') === 'verified'),
+            'pickup_city'         => $row['pickup_city'] ?? 'Metro Manila',
+            'pickup_barangay'     => $row['pickup_barangay'] ?? '',
+            'designated_location' => $row['designated_location'] ?? '',
+            'pickup_method'       => $row['pickup_method'] ?? 'pickup',
+            'expiry_type'         => $row['expiry_type'] ?? 'non_perishable',
+            'expiry_date'         => $row['expiry_date'] ?? null,
+            'shelf_life_note'     => $row['shelf_life_note'] ?? null,
+            'created_at'          => $row['created_at'],
+            'formatted_date'      => date('M j, Y', strtotime((string)$row['created_at'])),
         ];
     }
 
-    // Counts for tabs
     $countsStmt = $pdo->prepare("
         SELECT
             COUNT(*) AS total,
@@ -330,12 +805,12 @@ try {
         WHERE donor_id = :uid
     ");
     $countsStmt->execute([':uid' => $userId]);
-    $counts = $countsStmt->fetch() ?: [];
+    $counts = $countsStmt->fetch(PDO::FETCH_ASSOC) ?: [];
 
     echo json_encode([
-        'success' => true,
+        'success'   => true,
         'donations' => $items,
-        'counts'  => [
+        'counts'    => [
             'all'       => (int)($counts['total'] ?? 0),
             'pending'   => (int)($counts['pending'] ?? 0),
             'approved'  => (int)($counts['approved'] ?? 0),

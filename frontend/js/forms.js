@@ -481,7 +481,8 @@
               },
               body: JSON.stringify({
                 email: emailInput.value.trim(),
-                password: passInput.value
+                password: passInput.value,
+                redirect: (new URLSearchParams(window.location.search).get('redirect') || new URLSearchParams(window.location.search).get('returnUrl') || '')
               })
             });
           } catch (netErr) {
@@ -509,22 +510,25 @@
           }
 
           setTimeout(() => {
-            const params = new URLSearchParams(window.location.search);
-            const redirect = params.get('redirect') || params.get('returnUrl');
-            if (redirect && !redirect.startsWith('http://') && !redirect.startsWith('https://') && !redirect.startsWith('//')) {
-              window.location.href = redirect;
-              return;
-            }
             const adminRoles = ['admin', 'head_admin', 'superadmin', 'moderator', 'donation_admin', 'campaign_admin', 'support_admin'];
+            const role = (data && data.user && data.user.role) ? String(data.user.role).toLowerCase() : 'donor';
+            const isAdmin = adminRoles.includes(role);
             const inSubdir = window.location.pathname.includes('/admin/') || window.location.pathname.includes('/user/');
             const prefix = inSubdir ? '../' : '';
-            if (data.redirect && !data.redirect.endsWith('.php')) {
-              const target = data.redirect.startsWith('/') ? data.redirect : (prefix + data.redirect);
-              window.location.href = target;
-            } else if (data.user && adminRoles.includes(data.user.role)) {
-              window.location.href = prefix + 'admin/index.html';
+
+            const safeTarget = (raw) => {
+              const s = String(raw || '').replace(/[\r\n\0\\]/g, '').replace(/^\/+/, '').trim();
+              if (!s || /^(https?:|javascript:|data:|vbscript:)/i.test(s) || s.includes('//') || s.includes('..') || /\.php($|\?)/i.test(s)) return '';
+              if (isAdmin) return /^admin\/[a-zA-Z0-9_.\-/?=&%]+$/.test(s) ? s : '';
+              return /^(user\/[a-zA-Z0-9_.\-/?=&%]+|(?:donations|donation-details|index)\.html(?:\?[a-zA-Z0-9_.\-=&%]+)?)$/.test(s) ? s : '';
+            };
+
+            const params = new URLSearchParams(window.location.search);
+            const chosen = safeTarget(data.redirect) || safeTarget(params.get('redirect') || params.get('returnUrl'));
+            if (chosen) {
+              window.location.href = prefix + chosen;
             } else {
-              window.location.href = prefix + 'user/dashboard.html';
+              window.location.href = prefix + (isAdmin ? 'admin/index.html' : 'user/dashboard.html');
             }
           }, 800);
         } catch (err) {
@@ -617,12 +621,11 @@
 
           setTimeout(() => {
             const params = new URLSearchParams(window.location.search);
-            const redirect = params.get('redirect') || params.get('returnUrl');
-            if (redirect && !redirect.startsWith('http://') && !redirect.startsWith('https://') && !redirect.startsWith('//')) {
-              window.location.href = redirect;
-              return;
-            }
-            if (data.redirect && !data.redirect.endsWith('.php')) {
+            const raw = String(params.get('redirect') || params.get('returnUrl') || '').replace(/[\r\n\0\\]/g, '').replace(/^\/+/, '').trim();
+            const isSafeUser = raw && !/^(https?:|javascript:|data:|vbscript:)/i.test(raw) && !raw.includes('//') && !raw.includes('..') && !/\.php($|\?)/i.test(raw) && /^(user\/[a-zA-Z0-9_.\-/?=&%]+|(?:donations|donation-details|index)\.html(?:\?[a-zA-Z0-9_.\-=&%]+)?)$/.test(raw);
+            if (isSafeUser) {
+              window.location.href = raw;
+            } else if (data.redirect && !data.redirect.endsWith('.php') && !data.redirect.startsWith('admin/')) {
               window.location.href = data.redirect;
             } else {
               window.location.href = 'user/dashboard.html';
@@ -705,15 +708,16 @@
 
           setTimeout(() => {
             const params = new URLSearchParams(window.location.search);
-            const redirect = params.get('redirect') || params.get('returnUrl');
-            if (redirect && !redirect.startsWith('http://') && !redirect.startsWith('https://') && !redirect.startsWith('//')) {
-              window.location.href = redirect;
-              return;
-            }
-            if (data.redirect && !data.redirect.endsWith('.php')) {
-              window.location.href = data.redirect;
+            const raw = String(params.get('redirect') || params.get('returnUrl') || '').replace(/[\r\n\0\\]/g, '').replace(/^\/+/, '').trim();
+            const isSafeAdmin = /^admin\/[a-zA-Z0-9_.\-/?=&%]+$/.test(raw) && !raw.includes('..') && !/\.php($|\?)/i.test(raw);
+            const inAdminSubdir = window.location.pathname.includes('/admin/');
+            const prefix = inAdminSubdir ? '../' : '';
+            if (isSafeAdmin) {
+              window.location.href = prefix + raw;
+            } else if (data.redirect && !data.redirect.endsWith('.php') && data.redirect.includes('admin/')) {
+              window.location.href = data.redirect.startsWith('/') ? data.redirect : (prefix + data.redirect);
             } else {
-              window.location.href = 'admin/index.html';
+              window.location.href = prefix + 'admin/index.html';
             }
           }, 800);
         } catch (err) {

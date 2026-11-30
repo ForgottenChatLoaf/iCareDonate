@@ -26,8 +26,8 @@
   <link rel="stylesheet" href="../css/variables.css">
   <link rel="stylesheet" href="../css/base.css">
   <link rel="stylesheet" href="../css/layout.css">
-  <link rel="stylesheet" href="../css/components.css">
-  <link rel="stylesheet" href="../css/pages/admin.css">
+  <link rel="stylesheet" href="../css/components.css?v=ux3">
+  <link rel="stylesheet" href="../css/pages/admin.css?v=ux3">
 </head>
 <body>
 <div class="admin-layout">
@@ -310,7 +310,7 @@
   </div>
 </dialog>
 
-<script src="../js/admin-portal.js"></script>
+<script src="../js/admin-portal.js?v=ux3"></script>
 <script>
 let ADMINS = [];
 let isLoadingAdmins = false;
@@ -492,30 +492,39 @@ async function handleEditAdmin(e) {
 }
 
 async function toggleAdminStatus(id, action, name) {
-  const verb = action === 'suspend' ? 'deactivate' : 'activate';
-  if (!confirm(`Are you sure you want to ${verb} ${name}?`)) return;
-  try {
-    const data = await window.AdminAPI.updateUser(id, action, `Administrator status changed via Admin Management`);
-    if (!data.success) throw new Error(data.message || 'Action failed.');
-    window.showAdminFlash('success', data.message);
-    fetchAdmins();
-  } catch (err) {
-    window.showAdminFlash('error', err.message);
-  }
+  const isSuspend = action === 'suspend';
+  const verb = isSuspend ? 'Deactivate' : 'Activate';
+  await window.adminConfirmModal({
+    title: `${verb} Administrator Account?`,
+    message: `Are you sure you want to ${verb.toLowerCase()} ${name}?`,
+    confirmText: verb,
+    cancelText: 'Cancel',
+    variant: isSuspend ? 'danger' : 'primary',
+    onConfirm: async () => {
+      const data = await window.AdminAPI.updateUser(id, action, 'Administrator status changed via Admin Management');
+      if (!data || !data.success) throw new Error((data && data.message) || 'Action failed.');
+      window.showAdminFlash('success', data.message);
+      fetchAdmins();
+    }
+  });
 }
 
 async function initiateAdminReset(id, name) {
-  if (!confirm(`Initiate a secure single-use password reset for ${name}? Their current sessions will be signed out.`)) return;
-  try {
-    const data = await window.AdminAPI.updateUserAccount({ action: 'initiate_password_reset', id });
-    if (!data.success) throw new Error(data.message || 'Failed to initiate reset.');
-    const fullUrl = window.location.origin + data.reset_url;
-    document.getElementById('generated-reset-url').value = fullUrl;
-    document.getElementById('reset-link-dialog').showModal();
-    window.showAdminFlash('success', data.message);
-  } catch (err) {
-    window.showAdminFlash('error', err.message);
-  }
+  await window.adminConfirmModal({
+    title: 'Initiate Password Reset?',
+    message: `Generate a secure single-use password reset link for ${name}? Their current sessions will be signed out.`,
+    confirmText: 'Generate Reset Link',
+    cancelText: 'Cancel',
+    variant: 'warning',
+    onConfirm: async () => {
+      const data = await window.AdminAPI.updateUserAccount({ action: 'initiate_password_reset', id });
+      if (!data || !data.success) throw new Error((data && data.message) || 'Failed to initiate reset.');
+      const fullUrl = window.location.origin + data.reset_url;
+      document.getElementById('generated-reset-url').value = fullUrl;
+      document.getElementById('reset-link-dialog').showModal();
+      window.showAdminFlash('success', data.message);
+    }
+  });
 }
 
 function copyResetLink() {

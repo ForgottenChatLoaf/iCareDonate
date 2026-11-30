@@ -83,6 +83,8 @@ details[open] > .team-summary .team-chevron {
 .team-panel {
   padding: 0 28px 32px;
   border-top: 1px solid var(--sky);
+  overflow: hidden;
+  transition: height 0.32s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.26s ease;
 }
 
 /* Featured Leader Card */
@@ -236,6 +238,7 @@ details[open] > .team-summary .team-chevron {
 
 @media (prefers-reduced-motion: reduce) {
   .team-chevron,
+  .team-panel,
   .team-card,
   .mission-pillar-card,
   .mission-step-card {

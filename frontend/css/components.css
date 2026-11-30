@@ -749,16 +749,17 @@ a.card:hover,
 .modal-backdrop {
   position: fixed;
   inset: 0;
-  background: rgba(10, 20, 40, 0.65);
-  backdrop-filter: blur(4px);
+  background: rgba(15, 23, 42, 0.58);
+  backdrop-filter: blur(3px);
+  -webkit-backdrop-filter: blur(3px);
   display: flex;
   align-items: center;
   justify-content: center;
   z-index: 2000;
-  padding: 20px;
+  padding: 16px;
   opacity: 0;
   visibility: hidden;
-  transition: all var(--transition-normal);
+  transition: opacity var(--transition-normal), visibility var(--transition-normal);
 }
 
 .modal-backdrop.open {
@@ -767,21 +768,64 @@ a.card:hover,
 }
 
 .modal {
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-xl);
+  background: var(--surface, #fff);
+  border: 1px solid var(--border, #E2E8F0);
+  border-radius: var(--radius-lg, 14px);
+  box-shadow: var(--shadow-xl, 0 25px 50px -12px rgba(15, 23, 42, 0.25));
   width: 100%;
   max-width: 540px;
-  max-height: 90vh;
+  max-height: calc(100vh - 32px);
+  max-height: calc(100dvh - 32px);
   overflow-y: auto;
-  transform: translateY(20px) scale(0.98);
+  transform: translateY(16px) scale(0.98);
   transition: transform var(--transition-normal);
-  padding: 32px;
+  padding: 28px;
 }
 
 .modal-backdrop.open .modal {
   transform: translateY(0) scale(1);
+}
+
+/* Global native <dialog> centering & consistency (overrides base.css * { margin: 0 }) */
+dialog {
+  margin: auto;
+  max-width: calc(100vw - 24px);
+  max-height: calc(100vh - 32px);
+  max-height: calc(100dvh - 32px);
+  overflow-y: auto;
+  border: none;
+  padding: 0;
+  background: transparent;
+  z-index: 2500;
+}
+
+dialog::backdrop {
+  background: rgba(15, 23, 42, 0.58);
+  backdrop-filter: blur(3px);
+  -webkit-backdrop-filter: blur(3px);
+}
+
+@media (max-width: 640px) {
+  .modal-backdrop {
+    padding: 12px;
+  }
+  .modal {
+    padding: 20px 18px;
+    max-height: calc(100vh - 24px);
+    max-height: calc(100dvh - 24px);
+  }
+  dialog {
+    max-width: calc(100vw - 20px);
+    max-height: calc(100vh - 24px);
+    max-height: calc(100dvh - 24px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .modal-backdrop,
+  .modal {
+    transition: none;
+  }
 }
 
 .modal-header {
@@ -1406,4 +1450,191 @@ select.form-control option,
     font-size: 14px; /* prevents iOS zoom on focus */
   }
 }
+
+/* ==========================================================================
+   GLOBAL UI/UX INTERACTION, ENTRANCE, SKELETON & EMPTY-STATE SYSTEM
+   ========================================================================== */
+
+@keyframes icdPageEnter {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.user-content,
+.admin-content,
+.page-content {
+  animation: icdPageEnter 280ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* Consistent interactive button feedback */
+.btn,
+button.btn,
+a.btn {
+  transition: background-color 0.18s ease, border-color 0.18s ease, color 0.18s ease,
+              box-shadow 0.18s ease, transform 0.14s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.btn:hover:not(:disabled):not(.is-disabled),
+button.btn:hover:not(:disabled):not(.is-disabled),
+a.btn:hover:not(.is-disabled) {
+  transform: translateY(-1px);
+}
+
+.btn:active:not(:disabled):not(.is-disabled),
+button.btn:active:not(:disabled):not(.is-disabled),
+a.btn:active:not(.is-disabled) {
+  transform: translateY(1px) scale(0.985);
+}
+
+.btn:focus-visible,
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: 2px solid var(--cobalt, #1F4FA3);
+  outline-offset: 2px;
+}
+
+.btn:disabled,
+.btn.is-disabled,
+button:disabled {
+  opacity: 0.58;
+  cursor: not-allowed;
+  transform: none;
+}
+
+.btn.is-loading {
+  pointer-events: none;
+  opacity: 0.78;
+}
+
+/* Interactive cards & stat cards */
+a.admin-stat-card,
+.admin-stat-card,
+.stat-card,
+.summary-card,
+.donation-card,
+.quick-action-card,
+.clickable-card {
+  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1),
+              box-shadow 0.2s ease,
+              border-color 0.2s ease;
+}
+
+a.admin-stat-card:hover,
+.admin-stat-card:hover,
+.stat-card:hover,
+.summary-card:hover,
+.donation-card:hover,
+.quick-action-card:hover,
+.clickable-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 10px 24px rgba(15, 23, 42, 0.08);
+  border-color: var(--cobalt-light, #93C5FD);
+}
+
+.tab-btn {
+  transition: color 0.16s ease, border-color 0.16s ease, background-color 0.16s ease;
+}
+
+.user-content tbody tr,
+.admin-content tbody tr {
+  transition: background-color 0.14s ease;
+}
+
+/* Lightweight Skeleton Loaders */
+@keyframes icdSkeletonShimmer {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+
+.icd-skeleton {
+  background: linear-gradient(90deg, #F1F5F9 25%, #E2E8F0 50%, #F1F5F9 75%);
+  background-size: 200% 100%;
+  animation: icdSkeletonShimmer 1.4s ease-in-out infinite;
+  border-radius: 6px;
+}
+
+.icd-skeleton-line {
+  height: 14px;
+  margin-bottom: 10px;
+}
+
+.icd-skeleton-line--short { width: 42%; }
+.icd-skeleton-line--med   { width: 68%; }
+.icd-skeleton-line--full  { width: 100%; }
+
+.icd-skeleton-card {
+  padding: 18px 20px;
+  border-radius: 10px;
+  border: 1px solid var(--border, #E2E8F0);
+  background: #FFFFFF;
+  margin-bottom: 12px;
+}
+
+/* Thoughtful Empty States */
+.icd-empty-state {
+  padding: 52px 24px;
+  text-align: center;
+  background: linear-gradient(180deg, #FAFCFF 0%, #F8FAFC 100%);
+  border: 1px dashed #CBD5E1;
+  border-radius: 12px;
+  margin: 8px 0;
+}
+
+.icd-empty-state__icon {
+  width: 56px;
+  height: 56px;
+  margin: 0 auto 16px;
+  border-radius: 14px;
+  background: var(--sky, #DCE8F7);
+  color: var(--cobalt, #1F4FA3);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.icd-empty-state__title {
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--text, #1E293B);
+  margin: 0 0 6px;
+}
+
+.icd-empty-state__desc {
+  font-size: 13.5px;
+  color: var(--text-muted, #64748B);
+  max-width: 420px;
+  margin: 0 auto 18px;
+  line-height: 1.55;
+}
+
+.icd-empty-state__actions {
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .user-content,
+  .admin-content,
+  .page-content,
+  .icd-skeleton {
+    animation: none !important;
+  }
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+  }
+}
+
 

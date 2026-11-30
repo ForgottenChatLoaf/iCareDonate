@@ -118,6 +118,8 @@ if ($method === 'GET') {
                 exit;
             }
 
+            $afterId = isset($_GET['after_id']) ? max(0, (int)$_GET['after_id']) : 0;
+
             $msgSql = "
                 SELECT m.id, m.conversation_id, m.sender_id, m.sender_type, m.message,
                        m.is_internal_note, m.is_read, m.read_at, m.created_at,
@@ -126,28 +128,36 @@ if ($method === 'GET') {
                 INNER JOIN users u ON u.id = m.sender_id
                 WHERE m.conversation_id = :cid
             ";
+            $msgParams = [':cid' => $convId];
             if (!$isSupportAdmin) {
                 $msgSql .= " AND m.is_internal_note = 0";
+            }
+            if ($afterId > 0) {
+                $msgSql .= " AND m.id > :after_id";
+                $msgParams[':after_id'] = $afterId;
             }
             $msgSql .= " ORDER BY m.created_at ASC, m.id ASC";
 
             $stmtM = $pdo->prepare($msgSql);
-            $stmtM->execute([':cid' => $convId]);
+            $stmtM->execute($msgParams);
             $messages = $stmtM->fetchAll();
 
             // Mark opposite party's unread messages as read
-            if ($isSupportAdmin) {
-                $pdo->prepare("UPDATE support_messages SET is_read = 1, read_at = NOW() WHERE conversation_id = :cid AND sender_type = 'user' AND is_read = 0")
-                    ->execute([':cid' => $convId]);
-            } else {
-                $pdo->prepare("UPDATE support_messages SET is_read = 1, read_at = NOW() WHERE conversation_id = :cid AND sender_type IN ('support_admin','admin') AND is_internal_note = 0 AND is_read = 0")
-                    ->execute([':cid' => $convId]);
+            if ($afterId === 0 || count($messages) > 0) {
+                if ($isSupportAdmin) {
+                    $pdo->prepare("UPDATE support_messages SET is_read = 1, read_at = NOW() WHERE conversation_id = :cid AND sender_type = 'user' AND is_read = 0")
+                        ->execute([':cid' => $convId]);
+                } else {
+                    $pdo->prepare("UPDATE support_messages SET is_read = 1, read_at = NOW() WHERE conversation_id = :cid AND sender_type IN ('support_admin','admin') AND is_internal_note = 0 AND is_read = 0")
+                        ->execute([':cid' => $convId]);
+                }
             }
 
             echo json_encode([
                 'success'      => true,
                 'conversation' => $conv,
                 'messages'     => $messages,
+                'incremental'  => $afterId > 0,
             ]);
             exit;
         }
@@ -388,6 +398,7 @@ if ($method === 'POST') {
                 ':stype' => $senderType,
                 ':msg'   => $message,
             ]);
+            $newMsgId = (int)$pdo->lastInsertId();
 
             $pdo->prepare("UPDATE support_conversations SET status = :st, updated_at = NOW() WHERE id = :cid")
                 ->execute([':st' => $nextStatus, ':cid' => $convId]);
@@ -415,7 +426,24 @@ if ($method === 'POST') {
             }
 
             $pdo->commit();
-            echo json_encode(['success' => true, 'message' => 'Reply sent.', 'status' => $nextStatus]);
+
+            $stmtNew = $pdo->prepare("
+                SELECT m.id, m.conversation_id, m.sender_id, m.sender_type, m.message,
+                       m.is_internal_note, m.is_read, m.read_at, m.created_at,
+                       u.name AS sender_name
+                FROM support_messages m
+                INNER JOIN users u ON u.id = m.sender_id
+                WHERE m.id = :mid LIMIT 1
+            ");
+            $stmtNew->execute([':mid' => $newMsgId]);
+            $newMsgItem = $stmtNew->fetch();
+
+            echo json_encode([
+                'success'      => true,
+                'message'      => 'Reply sent.',
+                'status'       => $nextStatus,
+                'message_item' => $newMsgItem ?: null,
+            ]);
             exit;
         }
 
@@ -436,9 +464,25 @@ if ($method === 'POST') {
                 INSERT INTO support_messages (conversation_id, sender_id, sender_type, message, is_internal_note, is_read, created_at)
                 VALUES (:cid, :sid, 'support_admin', :msg, 1, 1, NOW())
             ")->execute([':cid' => $convId, ':sid' => $userId, ':msg' => $message]);
+            $newNoteId = (int)$pdo->lastInsertId();
+
+            $stmtNote = $pdo->prepare("
+                SELECT m.id, m.conversation_id, m.sender_id, m.sender_type, m.message,
+                       m.is_internal_note, m.is_read, m.read_at, m.created_at,
+                       u.name AS sender_name
+                FROM support_messages m
+                INNER JOIN users u ON u.id = m.sender_id
+                WHERE m.id = :mid LIMIT 1
+            ");
+            $stmtNote->execute([':mid' => $newNoteId]);
+            $newNoteItem = $stmtNote->fetch();
 
             logAdminAction($pdo, 'SUPPORT_INTERNAL_NOTE', $userId, $me['name'], 'support_conversation', $convId, "Added private internal note on #{$convId}");
-            echo json_encode(['success' => true, 'message' => 'Private internal note saved.']);
+            echo json_encode([
+                'success'      => true,
+                'message'      => 'Private internal note saved.',
+                'message_item' => $newNoteItem ?: null,
+            ]);
             exit;
         }
 
@@ -503,7 +547,7 @@ if ($method === 'POST') {
         }
 
         if ($action === 'escalate') {
-            $deptRole = trim((string)($payload['escalated_to_role'] ?? ''));
+            $deptRole = trim((string)($payload['escalated_to_role'] ?? ($payload['escalate_to_role'] ?? '')));
             if (!in_array($deptRole, ['donation_admin', 'campaign_admin', 'moderator', 'head_admin', ''], true)) {
                 http_response_code(422);
                 echo json_encode(['success' => false, 'message' => 'Invalid escalation role.']);

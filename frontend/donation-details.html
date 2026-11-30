@@ -110,10 +110,10 @@
           <div>
             <div class="card" style="padding: 32px; border-radius: var(--radius-lg); border: 1px solid var(--color-border); box-shadow: var(--shadow-md); position: sticky; top: 90px;">
 
-              <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; margin-bottom: 12px;">
+              <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; flex-wrap: wrap; margin-bottom: 12px;">
                 <span id="cat-badge" class="badge badge-info" style="font-size: 12px;"></span>
-                <span class="badge badge-approved" style="font-size: 12px;"><i data-lucide="check" style="width:11px;height:11px;"></i> Verified by Admin</span>
-                <span class="badge" style="background:var(--sky, #DCE8F7);color:var(--cobalt, #1F4FA3);font-size:12px;font-weight:600;display:inline-flex;align-items:center;gap:4px;" title="Identity and proof reviewed by the iCareDonate admin team.">
+                <span id="admin-approved-badge" class="badge badge-approved" style="font-size: 12px;" title="Listing passed moderation and is approved for the public catalog."><i data-lucide="check" style="width:11px;height:11px;"></i> Verified by Admin</span>
+                <span id="donor-verified-badge" class="badge" style="display:none;background:var(--sky, #DCE8F7);color:var(--cobalt, #1F4FA3);font-size:12px;font-weight:600;align-items:center;gap:4px;" title="Donor account reviewed and verified by an administrator.">
                   <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>
                   Verified Donor
                 </span>
@@ -247,21 +247,15 @@
   <script src="js/mock-data.js"></script>
   <script src="js/main.js"></script>
   <script>
-    // Resolve API base dynamically (mirrors data.js pattern)
-    var ICD_API_BASE = (function() {
-      var origin = window.location.origin;
-      if (window.location.pathname.includes('/CommunityDono/')) {
-        return origin + '/CommunityDono/api/v1';
-      }
-      return '/api/v1';
+    var ICD_ACTIONS_BASE = (function() {
+      var p = window.location.pathname || '';
+      var idx = p.indexOf('/frontend/');
+      if (idx !== -1) return window.location.origin + p.substring(0, idx);
+      idx = p.indexOf('/frontend');
+      if (idx !== -1) return window.location.origin + p.substring(0, idx);
+      return '';
     })();
-    // Image base: resolved for XAMPP sub-folder or root deployment
-    var ICD_IMG_BASE = (function() {
-      if (window.location.pathname.includes('/CommunityDono/')) {
-        return window.location.origin + '/CommunityDono';
-      }
-      return window.location.origin;
-    })();
+    var ICD_IMG_BASE = ICD_ACTIONS_BASE || window.location.origin;
 
     function condLabel(c) {
       const m = { new:'Brand New', like_new:'Like New', good:'Good Condition', fair:'Fair', poor:'Poor' };
@@ -285,6 +279,10 @@
       titleEl.textContent = d.title;
 
       document.getElementById('cat-badge').textContent = d.category_name || '';
+      const donorVerifBadge = document.getElementById('donor-verified-badge');
+      if (donorVerifBadge) {
+        donorVerifBadge.style.display = d.donor_verified === true ? 'inline-flex' : 'none';
+      }
       document.getElementById('qty-display').innerHTML = `${available} <span style="font-size:15px;font-weight:500;">${d.unit || 'units'}</span>`;
       document.getElementById('condition-display').textContent = condLabel(d.condition_type);
       document.getElementById('item-description').textContent = d.description || 'No detailed description provided.';
@@ -296,7 +294,8 @@
       const mainImg = document.getElementById('main-image-view');
       const rawImg = d.image_url || d.primary_image || (d.images && d.images[0] ? d.images[0].file_path : '');
       if (rawImg) {
-        const fullImg = rawImg.startsWith('http') || rawImg.startsWith('/') ? rawImg : rawImg.replace(/^\.\.\//, '');
+        const cleanImg = rawImg.replace(/^\.\.\//, '');
+        const fullImg = cleanImg.startsWith('http') || cleanImg.startsWith('/') ? cleanImg : (cleanImg.startsWith('uploads/') ? '../' + cleanImg : cleanImg);
         mainImg.src = fullImg;
       } else {
         mainImg.src = 'assets/images/placeholder.svg';
@@ -346,7 +345,7 @@
       const id = params.get('id');
       if (!id) { showNotFound(); return; }
 
-      fetch(`${ICD_API_BASE}/public/donations.php?id=${id}`)
+      fetch(`${ICD_ACTIONS_BASE}/actions/public_donations.php?id=${encodeURIComponent(id)}`)
         .then(r => {
           if (!r.ok) throw new Error(`HTTP ${r.status}`);
           return r.json();

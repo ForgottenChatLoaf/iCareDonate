@@ -29,8 +29,8 @@
   <link rel="stylesheet" href="../css/variables.css">
   <link rel="stylesheet" href="../css/base.css">
   <link rel="stylesheet" href="../css/layout.css">
-  <link rel="stylesheet" href="../css/components.css">
-  <link rel="stylesheet" href="../css/pages/user.css">
+  <link rel="stylesheet" href="../css/components.css?v=ux3">
+  <link rel="stylesheet" href="../css/pages/user.css?v=ux3">
 </head>
 <body>
 
@@ -59,7 +59,7 @@
       <div class="sidebar-section-title" style="font-size:10.5px;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;color:var(--color-text-muted,#94A3B8);padding:10px 12px 4px;margin-top:2px;">Donations &amp; Requests</div>
 
       <!-- Prominent Primary Action: Post Donation -->
-      <a href="offer-donation.html" class="sidebar-link sidebar-link--accent" data-nav="offer-donation" style="font-weight:700;background:#FFF0EC;border:1px solid #FFD8CE;border-radius:8px;margin-bottom:4px;">
+      <a href="offer-donation.html" class="sidebar-link sidebar-link--accent" data-nav="offer-donation">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" x2="12" y1="8" y2="16"/><line x1="8" x2="16" y1="12" y2="12"/></svg>
         <span>Post Donation</span>
       </a>
@@ -170,15 +170,32 @@
 
       <div class="card" style="padding:32px;border-radius:var(--radius-lg, 12px);border:1px solid var(--border, #E2E8F0);box-shadow:0 1px 3px rgba(0,0,0,0.05);background:#fff;">
 
-        <form id="edit-donation-form">
-          <input type="hidden" id="edit-donation-id" value="101">
-
-          <div class="form-group" style="margin-bottom:16px;">
-            <label class="form-label" for="edit-title">Donation Title / Item Name</label>
-            <input type="text" id="edit-title" class="form-input" required value="Elementary Backpacks &amp; Notebook Bundle">
+        <div id="editDonationReadonlyMeta" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;padding-bottom:18px;margin-bottom:22px;border-bottom:1px solid #E2E8F0;">
+          <div>
+            <span style="font-size:12px;color:#64748B;font-weight:600;">Reference ID:</span>
+            <strong id="edit-ref-code" style="font-size:13.5px;color:#1E293B;margin-left:4px;">Loading...</strong>
           </div>
+          <div style="display:flex;align-items:center;gap:8px;">
+            <span style="font-size:12px;color:#64748B;font-weight:600;">Listing Status:</span>
+            <span id="edit-status-badge" class="badge badge-info">Checking...</span>
+          </div>
+        </div>
 
-          <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:16px;">
+        <div id="activeClaimBanner" style="display:none;margin-bottom:20px;padding:12px 16px;border-radius:8px;background:#FFFBEB;border:1px solid #FDE68A;color:#92400E;font-size:13px;line-height:1.5;">
+          <strong>Active Claims Present:</strong> <span id="activeClaimBannerText"></span>
+        </div>
+
+        <form id="edit-donation-form" novalidate>
+          <input type="hidden" id="edit-donation-id" value="">
+
+          <!-- Section 1: Basic Item Information -->
+          <div style="margin-bottom:24px;padding-bottom:20px;border-bottom:1px solid #F1F5F9;">
+            <h2 style="font-size:15.5px;font-weight:700;color:#1E293B;margin:0 0 14px;">1. Basic Item Information</h2>
+            <div class="form-group" style="margin-bottom:14px;">
+              <label class="form-label" for="edit-title">Donation Title / Item Name</label>
+              <input type="text" id="edit-title" class="form-input" required minlength="3" maxlength="150" placeholder="e.g. Elementary Backpacks &amp; Notebook Bundle">
+            </div>
+
             <div class="form-group">
               <label class="form-label" for="edit-category">Category</label>
               <select id="edit-category" class="form-input" required>
@@ -188,54 +205,125 @@
                 <option value="medical-first-aid">Medical &amp; First Aid</option>
                 <option value="household-essentials">Household Essentials</option>
                 <option value="books-educational">Books &amp; Educational</option>
+                <option value="toys-games">Toys &amp; Games</option>
                 <option value="electronics-devices">Electronics &amp; Devices</option>
                 <option value="other-essentials">Other Essentials</option>
               </select>
             </div>
+          </div>
 
-            <div class="form-group">
-              <label class="form-label" for="edit-condition">Condition</label>
-              <select id="edit-condition" class="form-input" required>
-                <option value="new">New (Unopened / Unused)</option>
-                <option value="like_new">Like New</option>
-                <option value="good">Good</option>
-                <option value="fair">Fair</option>
+          <!-- Section 2: Quantity and Condition -->
+          <div style="margin-bottom:24px;padding-bottom:20px;border-bottom:1px solid #F1F5F9;">
+            <h2 style="font-size:15.5px;font-weight:700;color:#1E293B;margin:0 0 14px;">2. Quantity and Condition</h2>
+            <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(180px, 1fr));gap:14px;">
+              <div class="form-group">
+                <label class="form-label" for="edit-quantity">Quantity Total</label>
+                <input type="number" id="edit-quantity" class="form-input" required min="1" max="10000" value="1">
+                <div id="edit-qty-hint" style="font-size:11.5px;color:#64748B;margin-top:4px;"></div>
+              </div>
+
+              <div class="form-group">
+                <label class="form-label" for="edit-unit">Unit</label>
+                <input type="text" id="edit-unit" class="form-input" required maxlength="50" value="items" placeholder="e.g. items, packs, boxes">
+              </div>
+
+              <div class="form-group">
+                <label class="form-label" for="edit-condition">Condition</label>
+                <select id="edit-condition" class="form-input" required>
+                  <option value="new">New (Unopened / Unused)</option>
+                  <option value="like_new">Like New</option>
+                  <option value="good">Good</option>
+                  <option value="fair">Fair</option>
+                  <option value="poor">Poor</option>
+                </select>
+              </div>
+            </div>
+          </div>
+
+          <!-- Section 3: Description and Expiry -->
+          <div style="margin-bottom:24px;padding-bottom:20px;border-bottom:1px solid #F1F5F9;">
+            <h2 style="font-size:15.5px;font-weight:700;color:#1E293B;margin:0 0 14px;">3. Description and Expiry / Shelf Life</h2>
+            <div class="form-group" style="margin-bottom:14px;">
+              <label class="form-label" for="edit-description">Description</label>
+              <textarea id="edit-description" class="form-input" rows="4" required maxlength="3000" placeholder="Describe item contents, sizes, or important notes..."></textarea>
+            </div>
+
+            <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(220px, 1fr));gap:14px;">
+              <div class="form-group">
+                <label class="form-label" for="edit-expiry-type">Expiry / Shelf Life</label>
+                <select id="edit-expiry-type" class="form-input">
+                  <option value="non_perishable">Non-perishable</option>
+                  <option value="has_expiry">Has an expiry date</option>
+                  <option value="limited_shelf_life">Limited shelf life</option>
+                </select>
+              </div>
+
+              <div class="form-group" id="edit-expiry-date-group" style="display:none;">
+                <label class="form-label" for="edit-expiry-date">Expiry Date</label>
+                <input type="date" id="edit-expiry-date" class="form-input">
+              </div>
+
+              <div class="form-group" id="edit-shelf-note-group" style="display:none;">
+                <label class="form-label" for="edit-shelf-note">Shelf Life Note</label>
+                <input type="text" id="edit-shelf-note" class="form-input" maxlength="160" placeholder="e.g. Best used within 2 weeks">
+              </div>
+            </div>
+          </div>
+
+          <!-- Section 4: Handover and Location -->
+          <div style="margin-bottom:24px;padding-bottom:20px;border-bottom:1px solid #F1F5F9;">
+            <h2 style="font-size:15.5px;font-weight:700;color:#1E293B;margin:0 0 14px;">4. Handover Preference and Location</h2>
+            <div class="form-group" style="margin-bottom:14px;">
+              <label class="form-label" for="edit-handover">Handover Preference</label>
+              <select id="edit-handover" class="form-input" required>
+                <option value="pickup">Donor / Community Hub Pickup</option>
+                <option value="meetup">Agreed Community Meetup</option>
+                <option value="delivery">Donor-Arranged Delivery</option>
               </select>
             </div>
-          </div>
 
-          <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:16px;">
-            <div class="form-group">
-              <label class="form-label" for="edit-quantity">Quantity Total</label>
-              <input type="number" id="edit-quantity" class="form-input" required min="1" value="1">
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:14px;">
+              <div class="form-group">
+                <label class="form-label" for="edit-city">City / Municipality</label>
+                <input type="text" id="edit-city" class="form-input" required maxlength="100">
+              </div>
+
+              <div class="form-group">
+                <label class="form-label" for="edit-barangay">Barangay</label>
+                <input type="text" id="edit-barangay" class="form-input" required maxlength="100">
+              </div>
             </div>
 
             <div class="form-group">
-              <label class="form-label" for="edit-unit">Unit</label>
-              <input type="text" id="edit-unit" class="form-input" required value="items">
+              <label class="form-label" for="edit-location">Designated Handover Location</label>
+              <input type="text" id="edit-location" class="form-input" maxlength="255" placeholder="e.g. Barangay Multi-Purpose Hall / Landmark">
             </div>
           </div>
 
-          <div class="form-group" style="margin-bottom:16px;">
-            <label class="form-label" for="edit-description">Description</label>
-            <textarea id="edit-description" class="form-input" rows="4" required></textarea>
+          <!-- Section 5: Donation Images -->
+          <div style="margin-bottom:24px;">
+            <h2 style="font-size:15.5px;font-weight:700;color:#1E293B;margin:0 0 6px;">5. Donation Images</h2>
+            <p style="font-size:12.5px;color:#64748B;margin:0 0 14px;">Upload up to 6 photos (JPG, PNG, or WEBP, max 5 MB each). Select a primary photo or reorder as needed.</p>
+
+            <div id="edit-images-gallery" style="display:grid;grid-template-columns:repeat(auto-fill, minmax(150px, 1fr));gap:12px;margin-bottom:14px;"></div>
+
+            <div style="border:2px dashed #CBD5E1;border-radius:10px;padding:18px;text-align:center;background:#F8FAFC;">
+              <input type="file" id="edit-image-input" accept="image/jpeg,image/png,image/webp" multiple style="display:none;">
+              <button type="button" id="btnChooseDonationImages" class="btn btn-outline" style="font-size:13px;padding:7px 16px;">Select Additional Images</button>
+              <div style="font-size:12px;color:#64748B;margin-top:6px;">Existing images are preserved if an upload fails.</div>
+              <div id="edit-image-preview-list" style="display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin-top:10px;"></div>
+              <div id="edit-image-upload-actions" style="display:none;margin-top:10px;">
+                <button type="button" id="btnUploadDonationImages" class="btn btn-primary" style="font-size:12.5px;padding:7px 16px;">Upload Selected Images</button>
+              </div>
+              <div id="edit-image-error" role="alert" style="display:none;color:#DC2626;font-size:12.5px;margin-top:8px;font-weight:500;"></div>
+            </div>
           </div>
 
-          <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:24px;">
-            <div class="form-group">
-              <label class="form-label" for="edit-city">City</label>
-              <input type="text" id="edit-city" class="form-input" required>
-            </div>
-
-            <div class="form-group">
-              <label class="form-label" for="edit-barangay">Barangay</label>
-              <input type="text" id="edit-barangay" class="form-input" required>
-            </div>
-          </div>
+          <div id="editDonationAlert" role="alert" style="display:none;margin-bottom:16px;padding:10px 14px;border-radius:8px;font-size:13px;font-weight:500;"></div>
 
           <div style="display:flex;justify-content:flex-end;gap:12px;">
             <a href="donations.html" class="btn btn-outline" style="padding:10px 20px;">Cancel</a>
-            <button type="submit" class="btn btn-primary" style="padding:10px 24px;">
+            <button type="submit" id="btnSaveDonation" class="btn btn-primary" style="padding:10px 24px;">
               Save Changes
             </button>
           </div>
@@ -258,13 +346,217 @@
   </div>
 </div>
 
-<script src="../js/user-portal.js?v=defense4"></script>
+<script src="../js/user-portal.js?v=ux3"></script>
 <script>
   const donationId = Number(new URLSearchParams(window.location.search).get('id') || 0);
+  let committedQtyFloor = 0;
+  let activeClaimCount = 0;
+  let currentImages = [];
+  let pendingFiles = [];
+
+  function escEdit(str) {
+    return String(str == null ? '' : str)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+
+  function setEditAlert(type, msg) {
+    const el = document.getElementById('editDonationAlert');
+    if (!el) return;
+    if (!msg) { el.style.display = 'none'; el.textContent = ''; return; }
+    const isErr = type === 'error';
+    el.style.display = 'block';
+    el.style.background = isErr ? '#FEF2F2' : '#ECFDF5';
+    el.style.border = isErr ? '1px solid #FECACA' : '1px solid #A7F3D0';
+    el.style.color = isErr ? '#B91C1C' : '#065F46';
+    el.textContent = msg;
+  }
+
+  function syncExpiryInputs() {
+    const t = document.getElementById('edit-expiry-type').value;
+    document.getElementById('edit-expiry-date-group').style.display = (t === 'has_expiry') ? 'block' : 'none';
+    document.getElementById('edit-shelf-note-group').style.display = (t === 'limited_shelf_life') ? 'block' : 'none';
+  }
+  document.getElementById('edit-expiry-type').addEventListener('change', syncExpiryInputs);
+
+  function resolveImgSrc(fp) {
+    const raw = String(fp || '').trim();
+    if (!raw) return '../assets/images/placeholder.svg';
+    if (raw.startsWith('http') || raw.startsWith('/') || raw.startsWith('../')) return raw;
+    return '../' + raw;
+  }
+
+  function renderGallery() {
+    const wrap = document.getElementById('edit-images-gallery');
+    if (!wrap) return;
+    if (!Array.isArray(currentImages) || currentImages.length === 0) {
+      wrap.innerHTML = '<div style="grid-column:1/-1;font-size:13px;color:#64748B;padding:10px;background:#F8FAFC;border-radius:8px;">No images uploaded for this listing yet.</div>';
+      return;
+    }
+    wrap.innerHTML = currentImages.map((im, idx) => `
+      <div style="border:1px solid ${im.is_primary ? 'var(--cobalt, #1F4FA3)' : '#E2E8F0'};border-radius:10px;padding:8px;background:#fff;display:flex;flex-direction:column;gap:6px;">
+        <div style="position:relative;height:105px;border-radius:6px;overflow:hidden;background:#F1F5F9;">
+          <img src="${escEdit(resolveImgSrc(im.file_path))}" alt="Donation photo ${idx + 1}" style="width:100%;height:100%;object-fit:cover;" onerror="this.src='../assets/images/placeholder.svg'">
+          ${im.is_primary ? '<span style="position:absolute;top:6px;left:6px;background:var(--cobalt,#1F4FA3);color:#fff;font-size:10px;font-weight:700;padding:2px 7px;border-radius:999px;">Primary</span>' : ''}
+        </div>
+        ${im.id > 0 ? `
+          <div style="display:flex;flex-wrap:wrap;gap:4px;justify-content:space-between;">
+            ${!im.is_primary ? `<button type="button" class="btn btn-outline" style="font-size:11px;padding:3px 7px;" onclick="setPrimaryImage(${im.id})">Set Primary</button>` : '<span style="font-size:11px;color:#1F4FA3;font-weight:600;">Cover Photo</span>'}
+            <div style="display:flex;gap:3px;">
+              ${idx > 0 ? `<button type="button" class="btn btn-outline" style="font-size:11px;padding:3px 6px;" title="Move left" onclick="moveImage(${idx}, -1)">&larr;</button>` : ''}
+              ${idx < currentImages.length - 1 ? `<button type="button" class="btn btn-outline" style="font-size:11px;padding:3px 6px;" title="Move right" onclick="moveImage(${idx}, 1)">&rarr;</button>` : ''}
+              <button type="button" class="btn btn-outline" style="font-size:11px;padding:3px 7px;color:#DC2626;border-color:#FECACA;" onclick="deleteExistingImage(${im.id})">Remove</button>
+            </div>
+          </div>
+        ` : '<div style="font-size:11px;color:#64748B;">Legacy cover image</div>'}
+      </div>
+    `).join('');
+  }
+
+  async function setPrimaryImage(imageId) {
+    try {
+      const res = await window.fetchWithAuth('/actions/user_donations.php', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'set_primary_image', id: donationId, image_id: imageId })
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) throw new Error((data && data.message) || 'Could not update primary image.');
+      currentImages = data.images || currentImages;
+      renderGallery();
+      if (window.showPortalFlash) window.showPortalFlash('success', data.message);
+    } catch (err) {
+      setEditAlert('error', err.message);
+    }
+  }
+
+  async function moveImage(idx, delta) {
+    const target = idx + delta;
+    if (target < 0 || target >= currentImages.length) return;
+    const copy = currentImages.slice();
+    const [moved] = copy.splice(idx, 1);
+    copy.splice(target, 0, moved);
+    const order = copy.filter(x => x.id > 0).map(x => x.id);
+    if (order.length === 0) return;
+    try {
+      const res = await window.fetchWithAuth('/actions/user_donations.php', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'reorder_images', id: donationId, order })
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) throw new Error((data && data.message) || 'Could not reorder images.');
+      currentImages = data.images || copy;
+      renderGallery();
+    } catch (err) {
+      setEditAlert('error', err.message);
+    }
+  }
+
+  async function deleteExistingImage(imageId) {
+    const ok = window.userConfirmModal
+      ? await window.userConfirmModal({
+          title: 'Remove Image',
+          message: 'Remove this image from the donation listing?',
+          confirmText: 'Remove',
+          variant: 'danger'
+        })
+      : false;
+    if (!ok) return;
+    try {
+      const res = await window.fetchWithAuth('/actions/user_donations.php', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'delete_image', id: donationId, image_id: imageId })
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) throw new Error((data && data.message) || 'Could not remove image.');
+      currentImages = data.images || [];
+      renderGallery();
+      if (window.showPortalFlash) window.showPortalFlash('success', data.message);
+    } catch (err) {
+      setEditAlert('error', err.message);
+    }
+  }
+
+  // Image selection & preview
+  const imgInput = document.getElementById('edit-image-input');
+  const imgErrEl = document.getElementById('edit-image-error');
+  document.getElementById('btnChooseDonationImages').addEventListener('click', () => imgInput.click());
+
+  imgInput.addEventListener('change', function() {
+    imgErrEl.style.display = 'none';
+    imgErrEl.textContent = '';
+    const previewList = document.getElementById('edit-image-preview-list');
+    const uploadActions = document.getElementById('edit-image-upload-actions');
+    previewList.innerHTML = '';
+    pendingFiles = [];
+
+    const allowed = ['image/jpeg', 'image/png', 'image/webp'];
+    const maxBytes = 5 * 1024 * 1024;
+    const files = Array.from(this.files || []);
+    for (const f of files) {
+      if (!allowed.includes(f.type)) {
+        imgErrEl.textContent = `"${f.name}" is not a valid JPG, PNG, or WEBP image.`;
+        imgErrEl.style.display = 'block';
+        this.value = '';
+        uploadActions.style.display = 'none';
+        return;
+      }
+      if (f.size > maxBytes) {
+        imgErrEl.textContent = `"${f.name}" exceeds the 5 MB file size limit.`;
+        imgErrEl.style.display = 'block';
+        this.value = '';
+        uploadActions.style.display = 'none';
+        return;
+      }
+      pendingFiles.push(f);
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        const img = document.createElement('img');
+        img.src = ev.target.result;
+        img.alt = f.name;
+        img.style.cssText = 'width:68px;height:68px;object-fit:cover;border-radius:8px;border:1px solid #CBD5E1;';
+        previewList.appendChild(img);
+      };
+      reader.readAsDataURL(f);
+    }
+    uploadActions.style.display = pendingFiles.length > 0 ? 'block' : 'none';
+  });
+
+  document.getElementById('btnUploadDonationImages').addEventListener('click', async function() {
+    if (!donationId || pendingFiles.length === 0) return;
+    imgErrEl.style.display = 'none';
+    const btn = this;
+    const orig = btn.textContent;
+    btn.disabled = true;
+    btn.textContent = 'Uploading...';
+    try {
+      const fd = new FormData();
+      fd.append('action', 'upload_images');
+      fd.append('id', String(donationId));
+      pendingFiles.forEach(f => fd.append('images[]', f));
+      const res = await window.fetchWithAuth('/actions/user_donations.php', { method: 'POST', body: fd });
+      const data = await res.json();
+      if (!res.ok || !data.success) throw new Error((data && data.message) || 'Image upload failed.');
+      currentImages = data.images || currentImages;
+      renderGallery();
+      pendingFiles = [];
+      imgInput.value = '';
+      document.getElementById('edit-image-preview-list').innerHTML = '';
+      document.getElementById('edit-image-upload-actions').style.display = 'none';
+      if (window.showPortalFlash) window.showPortalFlash('success', data.message || 'Images uploaded.');
+    } catch (err) {
+      imgErrEl.textContent = err.message || 'Upload failed. Existing images were preserved.';
+      imgErrEl.style.display = 'block';
+    } finally {
+      btn.disabled = false;
+      btn.textContent = orig;
+    }
+  });
 
   document.addEventListener('DOMContentLoaded', async function() {
     if (!donationId) {
-      if (window.showPortalFlash) window.showPortalFlash('error', 'No donation ID specified.');
+      setEditAlert('error', 'No donation ID specified.');
       return;
     }
     try {
@@ -274,16 +566,58 @@
         throw new Error((data && data.message) || 'Could not load donation.');
       }
       const d = data.donation;
-      const titleInput = document.getElementById('edit-title');
-      if (titleInput) titleInput.value = d.title || '';
+      document.getElementById('edit-donation-id').value = d.id;
+      document.getElementById('edit-ref-code').textContent = d.ref_code || ('REF-' + String(d.id).padStart(5, '0'));
+      const stBadge = document.getElementById('edit-status-badge');
+      if (stBadge) stBadge.textContent = String(d.status || 'pending').toUpperCase();
+
+      committedQtyFloor = Number(d.committed_quantity || d.allocated_quantity || 0);
+      activeClaimCount = Number(d.active_claim_count || 0);
+
+      document.getElementById('edit-title').value = d.title || '';
       if (d.category) document.getElementById('edit-category').value = d.category;
       if (d.condition || d.condition_type) document.getElementById('edit-condition').value = (d.condition || d.condition_type).toLowerCase();
-      document.getElementById('edit-quantity').value = d.quantity || 1;
+
+      const qtyEl = document.getElementById('edit-quantity');
+      qtyEl.value = d.quantity || 1;
+      qtyEl.min = Math.max(1, committedQtyFloor);
+      const qtyHint = document.getElementById('edit-qty-hint');
+      if (qtyHint) {
+        qtyHint.textContent = committedQtyFloor > 0
+          ? `Minimum ${committedQtyFloor} (${committedQtyFloor} committed to claims/allocations)`
+          : 'Minimum 1';
+      }
+
       document.getElementById('edit-unit').value = d.unit || 'items';
       document.getElementById('edit-description').value = d.description || '';
+      document.getElementById('edit-expiry-type').value = d.expiry_type || 'non_perishable';
+      document.getElementById('edit-expiry-date').value = d.expiry_date || '';
+      document.getElementById('edit-shelf-note').value = d.shelf_life_note || '';
+      syncExpiryInputs();
+
+      document.getElementById('edit-handover').value = d.pickup_method || d.handover_method || 'pickup';
       document.getElementById('edit-city').value = d.city || d.pickup_city || '';
       document.getElementById('edit-barangay').value = d.barangay || d.pickup_barangay || '';
+      document.getElementById('edit-location').value = d.designated_location || d.location || '';
+
+      currentImages = Array.isArray(d.images) ? d.images : [];
+      renderGallery();
+
+      if (activeClaimCount > 0) {
+        const banner = document.getElementById('activeClaimBanner');
+        const txt = document.getElementById('activeClaimBannerText');
+        if (banner && txt) {
+          txt.textContent = `This listing has ${activeClaimCount} active claim(s). Committed quantity (${committedQtyFloor}) is protected, and changing handover preference or location will require confirmation to notify active claimants.`;
+          banner.style.display = 'block';
+        }
+      }
+
+      if (!['pending', 'approved'].includes(String(d.status || '').toLowerCase())) {
+        setEditAlert('error', `This listing is currently "${d.status}" and cannot be edited.`);
+        document.getElementById('btnSaveDonation').disabled = true;
+      }
     } catch (err) {
+      setEditAlert('error', err.message);
       if (window.showPortalFlash) window.showPortalFlash('error', err.message);
     }
   });
@@ -291,33 +625,78 @@
   document.getElementById('edit-donation-form').addEventListener('submit', async function(e) {
     e.preventDefault();
     if (!donationId) return;
-    const btn = this.querySelector('button[type="submit"]');
-    if (btn) btn.disabled = true;
+    setEditAlert('', '');
+
+    const qty = Number(document.getElementById('edit-quantity').value);
+    if (!Number.isInteger(qty) || qty < Math.max(1, committedQtyFloor)) {
+      const m = committedQtyFloor > 0
+        ? `Quantity cannot be less than ${committedQtyFloor} (committed to active/completed claims).`
+        : 'Please enter a valid whole-number quantity of at least 1.';
+      setEditAlert('error', m);
+      return;
+    }
+
+    const btn = document.getElementById('btnSaveDonation');
+    if (btn && btn.disabled) return;
+    const origText = btn ? btn.textContent : '';
+    if (btn) { btn.disabled = true; btn.textContent = 'Saving...'; }
+
+    const buildBody = (confirmActiveClaim) => JSON.stringify({
+      action: 'update',
+      id: donationId,
+      title: document.getElementById('edit-title').value.trim(),
+      category: document.getElementById('edit-category').value,
+      condition: document.getElementById('edit-condition').value,
+      quantity: qty,
+      unit: document.getElementById('edit-unit').value.trim(),
+      description: document.getElementById('edit-description').value.trim(),
+      expiry_type: document.getElementById('edit-expiry-type').value,
+      expiry_date: document.getElementById('edit-expiry-date').value,
+      shelf_life_note: document.getElementById('edit-shelf-note').value.trim(),
+      handover_method: document.getElementById('edit-handover').value,
+      city: document.getElementById('edit-city').value.trim(),
+      barangay: document.getElementById('edit-barangay').value.trim(),
+      location: document.getElementById('edit-location').value.trim(),
+      confirm_active_claim_update: Boolean(confirmActiveClaim)
+    });
 
     try {
-      const res = await window.fetchWithAuth('/actions/user_donations.php', {
+      let res = await window.fetchWithAuth('/actions/user_donations.php', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          action: 'update',
-          id: donationId,
-          title: (document.getElementById('edit-title') ? document.getElementById('edit-title').value.trim() : ''),
-          category: document.getElementById('edit-category').value,
-          condition: document.getElementById('edit-condition').value,
-          quantity: Number(document.getElementById('edit-quantity').value),
-          unit: document.getElementById('edit-unit').value.trim(),
-          description: document.getElementById('edit-description').value.trim(),
-          city: document.getElementById('edit-city').value.trim(),
-          barangay: document.getElementById('edit-barangay').value.trim()
-        })
+        body: buildBody(false)
       });
-      const data = await res.json();
-      if (!res.ok || !data.success) throw new Error(data.message || 'Update failed.');
-      window.showPortalFlash('success', data.message || 'Donation details updated successfully.');
-      setTimeout(() => { window.location.href = 'donations.html'; }, 1000);
+      let data = await res.json();
+
+      if (res.status === 409 && data && data.requires_claim_confirmation) {
+        const ok = window.userConfirmModal
+          ? await window.userConfirmModal({
+              title: 'Active Claims Confirmation',
+              message: data.message,
+              confirmText: 'Proceed with Update',
+              variant: 'warning'
+            })
+          : false;
+        if (!ok) {
+          return;
+        }
+        res = await window.fetchWithAuth('/actions/user_donations.php', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: buildBody(true)
+        });
+        data = await res.json();
+      }
+
+      if (!res.ok || !data.success) throw new Error((data && data.message) || 'Update failed.');
+      setEditAlert('success', data.message || 'Donation details updated successfully.');
+      if (window.showPortalFlash) window.showPortalFlash('success', data.message || 'Donation details updated successfully.');
+      setTimeout(() => { window.location.href = 'view-item.html?id=' + encodeURIComponent(donationId); }, 900);
     } catch (err) {
+      setEditAlert('error', err.message || 'Update failed.');
       if (window.showPortalFlash) window.showPortalFlash('error', err.message);
-      if (btn) btn.disabled = false;
+    } finally {
+      if (btn) { btn.disabled = false; btn.textContent = origText; }
     }
   });
 </script>

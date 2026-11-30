@@ -29,8 +29,8 @@
   <link rel="stylesheet" href="../css/variables.css">
   <link rel="stylesheet" href="../css/base.css">
   <link rel="stylesheet" href="../css/layout.css">
-  <link rel="stylesheet" href="../css/components.css">
-  <link rel="stylesheet" href="../css/pages/admin.css">
+  <link rel="stylesheet" href="../css/components.css?v=ux3">
+  <link rel="stylesheet" href="../css/pages/admin.css?v=ux3">
   <style>
     @media (max-width: 960px) {
       #convInboxGrid { grid-template-columns: 1fr !important; }
@@ -241,7 +241,7 @@
   </div>
 </div>
 
-<script src="../js/admin-portal.js"></script>
+<script src="../js/admin-portal.js?v=ux3"></script>
 <script>
 let adminTickets = [];
 let currentFilter = 'all';
@@ -251,6 +251,122 @@ let supportStaff = [];
 let convFilter = 'all';
 let activeConvId = null;
 let convSearchTimer = null;
+
+// ── Real-time polling state ───────────────────────────────────────
+let adminLastMsgId = 0;
+let adminRenderedIds = new Set();
+let adminPollTimer = null;
+let adminIsPolling = false;
+let adminIsSending = false;
+const ADMIN_POLL_MS = 2500;
+
+function adminStopPolling() {
+  if (adminPollTimer) { clearInterval(adminPollTimer); adminPollTimer = null; }
+  adminIsPolling = false;
+}
+
+function adminStartPolling() {
+  adminStopPolling();
+  if (!activeConvId) return;
+  adminPollTimer = setInterval(() => {
+    if (document.visibilityState === 'visible' && activeConvId) adminPollThread();
+  }, ADMIN_POLL_MS);
+}
+
+function adminIsNearBottom(el, t = 48) {
+  if (!el) return true;
+  return (el.scrollHeight - el.scrollTop - el.clientHeight) <= t;
+}
+
+function adminScrollToBottom(smooth = false) {
+  const box = document.getElementById('adminThreadMsgsBox');
+  if (!box) return;
+  box.scrollTo({ top: box.scrollHeight, behavior: smooth ? 'smooth' : 'auto' });
+  const pill = document.getElementById('adminNewMsgPill');
+  if (pill) pill.style.display = 'none';
+}
+
+function buildAdminMsgNode(m, animate = false) {
+  const isNote = Number(m.is_internal_note) === 1;
+  const isUser = m.sender_type === 'user';
+  const bg = isNote ? '#FEF9C3' : (isUser ? '#F8FAFC' : '#EFF6FF');
+  const border = isNote ? '#FDE047' : (isUser ? '#E2E8F0' : '#BFDBFE');
+  const when = m.created_at ? new Date(m.created_at).toLocaleString() : '';
+  const div = document.createElement('div');
+  div.dataset.msgId = String(m.id);
+  if (animate) div.style.animation = 'icdPageEnter 220ms ease both';
+  div.style.cssText = `background:${bg};border:1px solid ${border};border-radius:10px;padding:10px 14px;font-size:13px;`;
+  div.innerHTML = `
+    <div style="display:flex;justify-content:space-between;margin-bottom:4px;font-size:12px;">
+      <strong>${escapeHtml(m.sender_name || m.sender_type)}${isNote ? ' <em style="font-weight:400;">(Internal Note)</em>' : ''}</strong>
+      <span style="color:#64748B;">${escapeHtml(when)}</span>
+    </div>
+    <div style="white-space:pre-wrap;line-height:1.5;color:#1E293B;">${escapeHtml(m.message)}</div>
+  `;
+  return div;
+}
+
+function adminAppendMessages(msgs, forceScroll = false) {
+  if (!Array.isArray(msgs) || msgs.length === 0) return 0;
+  const box = document.getElementById('adminThreadMsgsBox');
+  if (!box) return 0;
+  const wasNear = forceScroll || adminIsNearBottom(box);
+  const emptyEl = document.getElementById('adminThreadEmptyNote');
+  if (emptyEl) emptyEl.remove();
+  let added = 0;
+  msgs.forEach(m => {
+    const idNum = Number(m.id);
+    if (!idNum || adminRenderedIds.has(idNum)) return;
+    adminRenderedIds.add(idNum);
+    if (idNum > adminLastMsgId) adminLastMsgId = idNum;
+    box.appendChild(buildAdminMsgNode(m, true));
+    added++;
+  });
+  if (added > 0) {
+    if (wasNear) {
+      adminScrollToBottom(true);
+    } else {
+      const pill = document.getElementById('adminNewMsgPill');
+      if (pill) pill.style.display = 'inline-flex';
+    }
+    // refresh sidebar list (silent)
+    loadConversations(true);
+  }
+  return added;
+}
+
+async function adminPollThread() {
+  if (!activeConvId || adminIsPolling) return;
+  adminIsPolling = true;
+  const targetId = activeConvId;
+  const errBar = document.getElementById('adminThreadSyncErr');
+  try {
+    const url = `../actions/support_conversations.php?id=${encodeURIComponent(targetId)}&after_id=${encodeURIComponent(adminLastMsgId)}`;
+    const data = await window.AdminAPI.request(url);
+    if (targetId !== activeConvId) return;
+    if (!data || !data.success) {
+      if (errBar) errBar.style.display = 'flex';
+      return;
+    }
+    if (errBar) errBar.style.display = 'none';
+    if (Array.isArray(data.messages) && data.messages.length > 0) {
+      adminAppendMessages(data.messages, false);
+    }
+    // Update conv status badge
+    if (data.conversation) {
+      const badge = document.getElementById('adminConvStatusBadge');
+      if (badge) {
+        const meta = convStatusMeta(data.conversation.status);
+        badge.className = `badge ${meta.cls}`;
+        badge.textContent = meta.lbl;
+      }
+    }
+  } catch (_) {
+    if (errBar) errBar.style.display = 'flex';
+  } finally {
+    adminIsPolling = false;
+  }
+}
 
 function switchSupportTab(tab) {
   const convPanel = document.getElementById('conversationsTabPanel');
@@ -264,6 +380,7 @@ function switchSupportTab(tab) {
     tickBtn.className = 'btn btn-soft btn-sm';
     loadConversations();
   } else {
+    adminStopPolling();
     convPanel.style.display = 'none';
     tickPanel.style.display = 'block';
     convBtn.className = 'btn btn-soft btn-sm';
@@ -296,7 +413,7 @@ function debounceLoadConversations() {
   convSearchTimer = setTimeout(loadConversations, 250);
 }
 
-async function loadConversations() {
+async function loadConversations(silent = false) {
   const listEl = document.getElementById('convListContainer');
   const countEl = document.getElementById('convCountLabel');
   const q = (document.getElementById('convSearchInput') && document.getElementById('convSearchInput').value.trim()) || '';
@@ -353,10 +470,14 @@ async function loadConversations() {
 }
 
 async function openConversation(convId) {
+  adminStopPolling();
   activeConvId = convId;
+  adminLastMsgId = 0;
+  adminRenderedIds = new Set();
+
   const panel = document.getElementById('convThreadContainer');
   if (!panel) return;
-  panel.innerHTML = '<div style="padding:32px;text-align:center;color:#64748B;">Loading conversation...</div>';
+  panel.innerHTML = `<div class="icd-skeleton-card"><div class="icd-skeleton icd-skeleton-line icd-skeleton-line--short"></div><div class="icd-skeleton icd-skeleton-line icd-skeleton-line--full"></div><div class="icd-skeleton icd-skeleton-line icd-skeleton-line--med"></div></div>`;
 
   try {
     const data = await window.AdminAPI.request('support_conversations.php?id=' + encodeURIComponent(convId));
@@ -373,29 +494,14 @@ async function openConversation(convId) {
       `<option value="${Number(s.id)}" ${Number(c.assigned_admin_id) === Number(s.id) ? 'selected' : ''}>${escapeHtml(s.name)} (${escapeHtml(s.role)})</option>`
     ).join('');
 
-    const msgsHtml = msgs.map(m => {
-      const isNote = Number(m.is_internal_note) === 1;
-      const isUser = m.sender_type === 'user';
-      const bg = isNote ? '#FEF9C3' : (isUser ? '#F8FAFC' : '#EFF6FF');
-      const border = isNote ? '#FDE047' : (isUser ? '#E2E8F0' : '#BFDBFE');
-      const when = m.created_at ? new Date(m.created_at).toLocaleString() : '';
-      return `
-        <div style="background:${bg};border:1px solid ${border};border-radius:10px;padding:10px 14px;margin-bottom:10px;font-size:13px;">
-          <div style="display:flex;justify-content:space-between;margin-bottom:4px;font-size:12px;">
-            <strong>${escapeHtml(m.sender_name || m.sender_type)}${isNote ? ' (Private Internal Note)' : ''}</strong>
-            <span style="color:#64748B;">${escapeHtml(when)}</span>
-          </div>
-          <div style="white-space:pre-wrap;line-height:1.5;color:#1E293B;">${escapeHtml(m.message)}</div>
-        </div>`;
-    }).join('');
-
     panel.innerHTML = `
       <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;padding-bottom:14px;border-bottom:1px solid #E2E8F0;margin-bottom:14px;">
         <div>
           <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:6px;">
-            <span class="badge ${meta.cls}">${escapeHtml(meta.lbl)}</span>
+            <span id="adminConvStatusBadge" class="badge ${meta.cls}">${escapeHtml(meta.lbl)}</span>
             <span class="badge badge-neutral">${escapeHtml(c.priority || 'medium')} priority</span>
             ${c.escalated_to_role ? `<span class="badge badge-danger">Escalated: ${escapeHtml(c.escalated_to_role)}</span>` : ''}
+            <span style="font-size:11px;color:#16A34A;font-weight:600;display:inline-flex;align-items:center;gap:4px;"><span style="width:6px;height:6px;border-radius:50%;background:#16A34A;display:inline-block;"></span>Live</span>
           </div>
           <h3 style="margin:0 0 4px;font-size:16.5px;font-weight:700;color:#1E293B;">#${Number(c.id)}: ${escapeHtml(c.subject)}</h3>
           <div style="font-size:12.5px;color:#64748B;">From <strong>${escapeHtml(c.user_name)}</strong> (${escapeHtml(c.user_email)}) &bull; Category: ${escapeHtml(c.category || 'general')}</div>
@@ -417,15 +523,22 @@ async function openConversation(convId) {
         </div>
       </div>
 
-      <div style="max-height:340px;overflow-y:auto;margin-bottom:14px;padding-right:4px;">
-        ${msgsHtml || '<div style="color:#64748B;font-size:13px;">No messages yet.</div>'}
+      <div id="adminThreadSyncErr" style="display:none;align-items:center;justify-content:space-between;gap:8px;padding:7px 12px;margin-bottom:10px;border-radius:8px;background:#FEF2F2;border:1px solid #FECACA;color:#991B1B;font-size:12px;">
+        <span>Temporary connection issue checking for new messages.</span>
+        <button type="button" class="btn btn-sm btn-outline" style="padding:2px 10px;font-size:11.5px;" onclick="adminPollThread()">Retry</button>
+      </div>
+
+      <div style="position:relative;">
+        <div id="adminThreadMsgsBox" style="max-height:340px;overflow-y:auto;margin-bottom:14px;padding-right:4px;display:flex;flex-direction:column;gap:8px;"></div>
+        <button type="button" id="adminNewMsgPill" onclick="adminScrollToBottom(true)" style="display:none;position:sticky;bottom:8px;margin:4px auto 0;padding:5px 12px;border-radius:999px;border:none;background:#1F4FA3;color:#fff;font-size:12px;font-weight:600;cursor:pointer;box-shadow:0 4px 12px rgba(31,79,163,0.28);">New message &darr;</button>
       </div>
 
       <div style="border-top:1px solid #E2E8F0;padding-top:14px;">
         <textarea id="convReplyInput" class="form-input" rows="2" placeholder="Write a reply visible to the user..." style="font-size:13px;margin-bottom:8px;"></textarea>
+        <div id="adminReplyErr" style="display:none;font-size:12px;color:#DC2626;margin-bottom:6px;"></div>
         <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
           <div style="display:flex;gap:8px;flex-wrap:wrap;">
-            <button type="button" class="btn btn-primary btn-sm" onclick="sendConvAction(${Number(c.id)}, 'reply')">Send Reply</button>
+            <button type="button" id="adminSendReplyBtn" class="btn btn-primary btn-sm" onclick="sendConvAction(${Number(c.id)}, 'reply')">Send Reply</button>
             <button type="button" class="btn btn-soft btn-sm" onclick="sendConvAction(${Number(c.id)}, 'internal_note')">Save Private Note</button>
           </div>
           <div style="display:flex;gap:6px;flex-wrap:wrap;">
@@ -435,26 +548,80 @@ async function openConversation(convId) {
         </div>
       </div>
     `;
-    loadConversations();
+
+    const box = document.getElementById('adminThreadMsgsBox');
+    if (msgs.length === 0 && box) {
+      box.innerHTML = '<div id="adminThreadEmptyNote" style="color:#64748B;font-size:13px;">No messages yet.</div>';
+    } else {
+      adminAppendMessages(msgs, true);
+    }
+
+    if (box) {
+      box.addEventListener('scroll', () => {
+        if (adminIsNearBottom(box)) {
+          const pill = document.getElementById('adminNewMsgPill');
+          if (pill) pill.style.display = 'none';
+        }
+      });
+    }
+
+    loadConversations(true);
+    adminStartPolling();
   } catch (err) {
     panel.innerHTML = '<div style="color:#DC2626;padding:20px;">Network error loading conversation.</div>';
   }
 }
 
 async function sendConvAction(convId, action) {
+  if (adminIsSending) return;
   const input = document.getElementById('convReplyInput');
+  const btn = document.getElementById('adminSendReplyBtn');
+  const errEl = document.getElementById('adminReplyErr');
   const msg = input ? input.value.trim() : '';
-  if (!msg) { alert('Please enter a message first.'); return; }
-  const data = await window.AdminAPI.request('support_conversations.php', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ action, conversation_id: convId, message: msg })
-  });
-  if (data && data.success) {
-    if (window.showAdminFlash) window.showAdminFlash('success', data.message || 'Saved.');
-    await openConversation(convId);
-  } else {
-    alert((data && data.message) || 'Action failed.');
+  if (!msg) {
+    if (errEl) { errEl.textContent = 'Please enter a message first.'; errEl.style.display = 'block'; }
+    return;
+  }
+  adminIsSending = true;
+  if (input) input.disabled = true;
+  if (btn) btn.disabled = true;
+  if (errEl) errEl.style.display = 'none';
+
+  try {
+    const data = await window.AdminAPI.request('support_conversations.php', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action, conversation_id: convId, message: msg })
+    });
+    if (data && data.success) {
+      if (input) input.value = '';
+      if (window.showAdminFlash) window.showAdminFlash('success', data.message || 'Saved.');
+      if (data.message_item) {
+        adminAppendMessages([data.message_item], true);
+      } else {
+        await adminPollThread();
+      }
+      if (data.status) {
+        const badge = document.getElementById('adminConvStatusBadge');
+        if (badge) {
+          const meta = convStatusMeta(data.status);
+          badge.className = `badge ${meta.cls}`;
+          badge.textContent = meta.lbl;
+        }
+      }
+    } else {
+      const errMsg = (data && data.message) || 'Action failed.';
+      if (errEl) { errEl.textContent = errMsg; errEl.style.display = 'block'; }
+      if (window.showAdminFlash) window.showAdminFlash('error', errMsg);
+    }
+  } catch (err) {
+    const errMsg = 'Network error sending message.';
+    if (errEl) { errEl.textContent = errMsg; errEl.style.display = 'block'; }
+    if (window.showAdminFlash) window.showAdminFlash('error', errMsg);
+  } finally {
+    adminIsSending = false;
+    if (input) { input.disabled = false; input.focus(); }
+    if (btn) btn.disabled = false;
   }
 }
 

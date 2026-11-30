@@ -29,8 +29,8 @@
   <link rel="stylesheet" href="../css/variables.css">
   <link rel="stylesheet" href="../css/base.css">
   <link rel="stylesheet" href="../css/layout.css">
-  <link rel="stylesheet" href="../css/components.css">
-  <link rel="stylesheet" href="../css/pages/admin.css">
+  <link rel="stylesheet" href="../css/components.css?v=ux3">
+  <link rel="stylesheet" href="../css/pages/admin.css?v=ux3">
 </head>
 <body>
 
@@ -184,19 +184,19 @@
           <!-- Filter tabs -->
           <div style="display:flex;gap:8px;flex-wrap:wrap;" id="user-filter-tabs">
             <button type="button" class="btn btn-primary" data-status="all" onclick="setUserFilter('all')">
-              All (<span id="user-cnt-all">0</span>)
+              All <span>(<span id="user-cnt-all">0</span>)</span>
             </button>
             <button type="button" class="btn btn-outline" data-status="active" onclick="setUserFilter('active')">
-              Active (<span id="user-cnt-active">0</span>)
+              Active <span>(<span id="user-cnt-active">0</span>)</span>
             </button>
             <button type="button" class="btn btn-outline" data-status="pending_verification" onclick="setUserFilter('pending_verification')">
-              Pending (<span id="user-cnt-pending">0</span>)
+              Pending <span>(<span id="user-cnt-pending">0</span>)</span>
             </button>
             <button type="button" class="btn btn-outline" data-status="suspended" onclick="setUserFilter('suspended')">
-              Suspended (<span id="user-cnt-suspended">0</span>)
+              Suspended <span>(<span id="user-cnt-suspended">0</span>)</span>
             </button>
             <button type="button" class="btn btn-outline" data-status="banned" onclick="setUserFilter('banned')">
-              Banned (<span id="user-cnt-banned">0</span>)
+              Banned <span>(<span id="user-cnt-banned">0</span>)</span>
             </button>
           </div>
 
@@ -242,7 +242,7 @@
   </div>
 </div>
 
-<script src="../js/admin-portal.js"></script>
+<script src="../js/admin-portal.js?v=ux3"></script>
 <script>
   let activeUserFilter = 'all';
   let allLoadedUsers = [];

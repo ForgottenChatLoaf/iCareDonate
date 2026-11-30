@@ -29,8 +29,8 @@
   <link rel="stylesheet" href="../css/variables.css">
   <link rel="stylesheet" href="../css/base.css">
   <link rel="stylesheet" href="../css/layout.css">
-  <link rel="stylesheet" href="../css/components.css">
-  <link rel="stylesheet" href="../css/pages/user.css">
+  <link rel="stylesheet" href="../css/components.css?v=ux3">
+  <link rel="stylesheet" href="../css/pages/user.css?v=ux3">
 </head>
 <body>
 
@@ -59,7 +59,7 @@
       <div class="sidebar-section-title" style="font-size:10.5px;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;color:var(--color-text-muted,#94A3B8);padding:10px 12px 4px;margin-top:2px;">Donations &amp; Requests</div>
 
       <!-- Prominent Primary Action: Post Donation -->
-      <a href="offer-donation.html" class="sidebar-link sidebar-link--accent" data-nav="offer-donation" style="font-weight:700;background:#FFF0EC;border:1px solid #FFD8CE;border-radius:8px;margin-bottom:4px;">
+      <a href="offer-donation.html" class="sidebar-link sidebar-link--accent" data-nav="offer-donation">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" x2="12" y1="8" y2="16"/><line x1="8" x2="16" y1="12" y2="12"/></svg>
         <span>Post Donation</span>
       </a>
@@ -321,7 +321,7 @@
 </div>
 
 <script src="../js/forms.js"></script>
-<script src="../js/user-portal.js?v=defense3"></script>
+<script src="../js/user-portal.js?v=ux3"></script>
 <script>
 (function() {
   'use strict';
@@ -362,24 +362,37 @@
       document.getElementById('req-donation-id').value = donationId;
       const actionsBase = (typeof window.icd_actionsBase === 'function' ? window.icd_actionsBase() : '');
       try {
-        const res = await fetch(`${actionsBase}/actions/user_donations.php?id=${encodeURIComponent(donationId)}`, {
-          credentials: 'same-origin',
-          headers: { 'Accept': 'application/json' }
-        });
-        const data = await res.json();
+        const res = (typeof window.fetchWithAuth === 'function')
+          ? await window.fetchWithAuth(`/actions/user_donations.php?id=${encodeURIComponent(donationId)}`)
+          : await fetch(`${actionsBase}/actions/user_donations.php?id=${encodeURIComponent(donationId)}`, {
+              credentials: 'include',
+              headers: { 'Accept': 'application/json' }
+            });
+        const data = await res.json().catch(() => null);
         const item = data && (data.donation || data.data);
-        if (item) {
-          document.getElementById('preview-item-title').textContent = item.title;
-          document.getElementById('preview-item-category').textContent = item.category || item.category_name || 'Surplus Item';
-          document.getElementById('preview-donor-name').textContent = item.donor_name || 'Community Donor';
-          document.getElementById('preview-avail-qty').textContent = (item.quantity || 1) + ' ' + (item.unit || 'units');
-          document.getElementById('preview-donor-location').textContent = (item.pickup_barangay ? item.pickup_barangay + ', ' : '') + (item.pickup_city || 'Metro Manila');
-          const maxQ = Math.max(1, item.quantity || 1);
-          const qInput = document.getElementById('req-quantity');
-          if (qInput) qInput.max = maxQ;
-          const qHint = document.getElementById('quantity-hint');
-          if (qHint) qHint.textContent = 'Maximum allowed based on available stock: ' + maxQ + ' ' + (item.unit || 'units');
+        const avail = item ? Number(item.available_quantity ?? item.quantity ?? 0) : 0;
+        const isEligible = Boolean(res.ok && item && String(item.status || '').toLowerCase() === 'approved' && avail > 0);
+
+        if (!isEligible) {
+          const msg = (data && data.message) || 'This donation listing is no longer available or eligible for requests.';
+          document.getElementById('preview-item-title').textContent = item ? item.title : 'Unavailable Donation';
+          document.getElementById('preview-avail-qty').textContent = '0 available';
+          const submitBtn = document.querySelector('#request-form button[type="submit"], form button[type="submit"]');
+          if (submitBtn) submitBtn.disabled = true;
+          if (window.showPortalFlash) window.showPortalFlash('error', msg);
+          return;
         }
+
+        document.getElementById('preview-item-title').textContent = item.title;
+        document.getElementById('preview-item-category').textContent = item.category || item.category_name || 'Surplus Item';
+        document.getElementById('preview-donor-name').textContent = item.donor_name || 'Community Donor';
+        document.getElementById('preview-avail-qty').textContent = avail + ' ' + (item.unit || 'items');
+        document.getElementById('preview-donor-location').textContent = (item.pickup_barangay ? item.pickup_barangay + ', ' : '') + (item.pickup_city || 'Metro Manila');
+        const maxQ = Math.max(1, avail);
+        const qInput = document.getElementById('req-quantity');
+        if (qInput) qInput.max = maxQ;
+        const qHint = document.getElementById('quantity-hint');
+        if (qHint) qHint.textContent = 'Maximum allowed based on available stock: ' + maxQ + ' ' + (item.unit || 'items');
       } catch (e) {
         console.warn('Could not load donation preview from database:', e);
       }

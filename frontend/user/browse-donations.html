@@ -29,8 +29,8 @@
   <link rel="stylesheet" href="../css/variables.css">
   <link rel="stylesheet" href="../css/base.css">
   <link rel="stylesheet" href="../css/layout.css">
-  <link rel="stylesheet" href="../css/components.css">
-  <link rel="stylesheet" href="../css/pages/user.css">
+  <link rel="stylesheet" href="../css/components.css?v=ux3">
+  <link rel="stylesheet" href="../css/pages/user.css?v=ux3">
 </head>
 <body>
 
@@ -59,12 +59,12 @@
       <div class="sidebar-section-title" style="font-size:10.5px;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;color:var(--color-text-muted,#94A3B8);padding:10px 12px 4px;margin-top:2px;">Donations &amp; Requests</div>
 
       <!-- Prominent Primary Action: Post Donation -->
-      <a href="offer-donation.html" class="sidebar-link sidebar-link--accent" data-nav="offer-donation" style="font-weight:700;background:#FFF0EC;border:1px solid #FFD8CE;border-radius:8px;margin-bottom:4px;">
+      <a href="offer-donation.html" class="sidebar-link sidebar-link--accent" data-nav="offer-donation">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" x2="12" y1="8" y2="16"/><line x1="8" x2="16" y1="12" y2="12"/></svg>
         <span>Post Donation</span>
       </a>
 
-      <a href="browse-donations.html" class="sidebar-link sidebar-link--active is-active" data-nav="browse-donations">
+      <a href="browse-donations.html" class="sidebar-link sidebar-link--active" data-nav="browse-donations">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" x2="16.65" y1="21" y2="16.65"/></svg>
         <span>Browse Donations</span>
       </a>
@@ -253,7 +253,7 @@
     <div style="display:flex;align-items:center;justify-content:space-between;padding:18px 24px;border-bottom:1px solid var(--border,#E2E8F0);position:sticky;top:0;background:#fff;z-index:2;">
       <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
         <span id="modalCategoryBadge" class="badge badge-neutral" style="font-size:12px;font-weight:600;">Resource Details</span>
-        <span id="modalVerificationBadge" class="badge" style="background:var(--sky, #DCE8F7);color:var(--cobalt, #1F4FA3);font-size:11.5px;font-weight:600;display:inline-flex;align-items:center;gap:4px;" title="Identity and proof reviewed by the iCareDonate admin team.">
+        <span id="modalVerificationBadge" class="badge" style="display:none;background:var(--sky, #DCE8F7);color:var(--cobalt, #1F4FA3);font-size:11.5px;font-weight:600;align-items:center;gap:4px;" title="Donor account reviewed and verified by an administrator.">
           <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>
           Verified Donor
         </span>
@@ -361,7 +361,7 @@
   }
 </style>
 
-<script src="../js/user-portal.js?v=defense3"></script>
+<script src="../js/user-portal.js?v=ux3"></script>
 <script>
   let activeBrowseItems = [];
 
@@ -391,17 +391,26 @@
         params.append('category', catVal);
       }
 
-      const res = await fetch(`${actionsBase}/actions/user_donations.php?${params.toString()}`, {
-        credentials: 'same-origin',
-        headers: { 'Accept': 'application/json' }
-      });
-
-      if (!res.ok) {
-        throw new Error('Database server returned status ' + res.status);
+      let res;
+      if (typeof window.fetchWithAuth === 'function') {
+        res = await window.fetchWithAuth(`/actions/user_donations.php?${params.toString()}`);
+      } else {
+        const headers = { 'Accept': 'application/json' };
+        try { const tok = localStorage.getItem('icd_token'); if (tok) headers['Authorization'] = 'Bearer ' + tok; } catch (e) {}
+        res = await fetch(`${actionsBase}/actions/user_donations.php?${params.toString()}`, {
+          credentials: 'include',
+          headers
+        });
       }
 
-      const data = await res.json();
-      let items = (data && data.success && Array.isArray(data.donations)) ? data.donations : [];
+      const data = await res.json().catch(() => null);
+      if (!res.ok || !data || data.success !== true) {
+        const err = new Error((data && data.message) || ('Server returned status ' + res.status));
+        err.status = res.status;
+        throw err;
+      }
+
+      let items = Array.isArray(data.donations) ? data.donations : [];
 
       if (condFilter && condFilter !== 'all') {
         items = items.filter(it => (it.condition_type || it.item_condition || '').toLowerCase().includes(condFilter.toLowerCase()));
@@ -425,17 +434,23 @@
       container.innerHTML = items.map(item => `
         <div class="card" style="border-radius:12px;overflow:hidden;border:1px solid var(--border, #E2E8F0);display:flex;flex-direction:column;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,0.05);">
           <div style="height:170px;background:#F1F5F9;position:relative;overflow:hidden;cursor:pointer;" onclick="window.location.href='view-item.html?id=${item.id}'">
-            <img src="${item.image_url || item.primary_image || '../assets/images/placeholder.svg'}" alt="${escapeHtml(item.title)}" style="width:100%;height:100%;object-fit:cover;" onerror="this.onerror=null;this.src='../assets/images/placeholder.svg';">
+            <img src="${escapeHtml(resolveItemImage(item.image_url || item.primary_image))}" alt="${escapeHtml(item.title)}" style="width:100%;height:100%;object-fit:cover;" onerror="this.onerror=null;this.src='../assets/images/placeholder.svg';">
             <span class="badge badge-neutral" style="position:absolute;top:12px;left:12px;background:rgba(255,255,255,0.95);box-shadow:0 2px 4px rgba(0,0,0,0.1);font-weight:600;font-size:11px;">
               ${escapeHtml(item.category_name || item.category || 'Goods')}
             </span>
           </div>
           <div style="padding:18px;display:flex;flex-direction:column;flex:1;">
             <div style="margin-bottom:6px;">
-              <span style="display:inline-flex;align-items:center;gap:4px;font-size:11px;font-weight:600;background:var(--sky, #DCE8F7);color:var(--cobalt, #1F4FA3);padding:2px 8px;border-radius:999px;" title="Verified by community coordinators.">
-                <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>
-                Verified Donor
-              </span>
+              ${item.donor_verified ? `
+                <span style="display:inline-flex;align-items:center;gap:4px;font-size:11px;font-weight:600;background:var(--sky, #DCE8F7);color:var(--cobalt, #1F4FA3);padding:2px 8px;border-radius:999px;" title="Donor account reviewed and verified by an administrator.">
+                  <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>
+                  Verified Donor
+                </span>
+              ` : `
+                <span style="display:inline-flex;align-items:center;gap:4px;font-size:11px;font-weight:600;background:#ECFDF5;color:#065F46;padding:2px 8px;border-radius:999px;" title="Listing approved by community coordinators.">
+                  Approved Listing
+                </span>
+              `}
             </div>
             <h3 style="font-size:16px;font-weight:700;margin:0 0 8px;line-height:1.35;color:var(--text, #1E293B);">
               <a href="view-item.html?id=${item.id}" style="color:inherit;text-decoration:none;">${escapeHtml(item.title)}</a>
@@ -458,11 +473,17 @@
       `).join('');
 
     } catch (err) {
+      const isAuth = err && (err.status === 401 || /session expired|unauthorized/i.test(String(err.message || '')));
+      const isNet = err && /network|failed to fetch/i.test(String(err.message || ''));
+      const title = isAuth ? 'Session expired' : (isNet ? 'Network connection error' : 'Unable to load donations');
+      const detail = isAuth
+        ? 'Your session has expired. Please log in again to browse donations.'
+        : (isNet ? 'Could not reach the server. Check your connection and try again.' : (err.message || 'The server could not retrieve donations right now. Please try again.'));
       container.innerHTML = `
         <div style="grid-column: 1 / -1; background: #FEF2F2; padding: 36px 24px; text-align: center; border-radius: 12px; border: 1px solid #FECACA;">
-          <h3 style="font-size: 16px; font-weight: 700; color: #DC2626; margin: 0 0 6px;">Unable to load donations from database</h3>
-          <p style="color: #991B1B; font-size: 13px; margin: 0 0 14px;">Please verify your database connection or try again.</p>
-          <button type="button" onclick="renderBrowseDonations()" class="btn btn-primary" style="font-size: 12.5px; padding: 6px 16px;">Retry</button>
+          <h3 style="font-size: 16px; font-weight: 700; color: #DC2626; margin: 0 0 6px;">${escapeHtml(title)}</h3>
+          <p style="color: #991B1B; font-size: 13px; margin: 0 0 14px;">${escapeHtml(detail)}</p>
+          ${isAuth ? '<a href="../login.html" class="btn btn-primary" style="font-size: 12.5px; padding: 6px 16px;">Log In</a>' : '<button type="button" onclick="renderBrowseDonations()" class="btn btn-primary" style="font-size: 12.5px; padding: 6px 16px;">Retry</button>'}
         </div>
       `;
     }
@@ -556,6 +577,8 @@
 
     // Populate fields
     document.getElementById('modalCategoryBadge').textContent = item.category_name || 'Community Resource';
+    const mvBadge = document.getElementById('modalVerificationBadge');
+    if (mvBadge) mvBadge.style.display = item.donor_verified === true ? 'inline-flex' : 'none';
     document.getElementById('modalItemTitle').textContent = item.title || 'Donation Item';
     document.getElementById('modalItemQty').textContent = `${available} ${item.unit || 'units'}`;
     document.getElementById('modalItemCondition').textContent = condLabel(item.condition_type);

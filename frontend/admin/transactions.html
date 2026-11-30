@@ -351,19 +351,19 @@
   }
 
   async function confirmHandover(id) {
-    if (!confirm(`Confirm verified handover for transaction #${id}? This will mark the goods as released in the database.`)) return;
-
-    try {
-      const res = await window.AdminAPI.confirmTransaction(id);
-      if (res && res.success) {
+    await window.adminConfirmModal({
+      title: 'Confirm Verified Handover?',
+      message: `Transaction #${id} will be marked as completed and goods released in the database.`,
+      confirmText: 'Confirm Handover',
+      cancelText: 'Cancel',
+      variant: 'primary',
+      onConfirm: async () => {
+        const res = await window.AdminAPI.confirmTransaction(id);
+        if (!res || !res.success) throw new Error((res && res.message) || 'Failed to confirm handover.');
         window.showAdminFlash('success', res.message || `Transaction #${id} handover confirmed.`);
         fetchAndRenderTransactions();
-      } else {
-        alert((res && res.message) || 'Failed to confirm handover.');
       }
-    } catch (err) {
-      alert(`Error confirming handover: ${err.message}`);
-    }
+    });
   }
 
   function handleExportTransactions() {

@@ -29,8 +29,8 @@
   <link rel="stylesheet" href="../css/variables.css">
   <link rel="stylesheet" href="../css/base.css">
   <link rel="stylesheet" href="../css/layout.css">
-  <link rel="stylesheet" href="../css/components.css">
-  <link rel="stylesheet" href="../css/pages/user.css">
+  <link rel="stylesheet" href="../css/components.css?v=ux3">
+  <link rel="stylesheet" href="../css/pages/user.css?v=ux3">
 </head>
 <body>
 
@@ -39,13 +39,13 @@
   <!-- USER SIDEBAR -->
   <aside class="user-sidebar" role="complementary" aria-label="User navigation">
     <div class="brand-sidebar-container" role="banner">
-      <a href="../index.html" class="brand-sidebar-logo" aria-label="iCareDonate Home">
+      <a href="dashboard.html" class="brand-sidebar-logo" aria-label="iCareDonate USER">
         <img src="../assets/images/logo.svg" class="brand-sidebar-icon" alt="iCareDonate Logo" width="32" height="32">
         <span class="brand-sidebar-wordmark">
           <span class="brand-split-blue">i</span><span class="brand-split-orange">Care</span><span class="brand-split-blue">Donate</span>
         </span>
       </a>
-      <span class="brand-sidebar-badge" aria-label="User Portal">PORTAL</span>
+      <span class="brand-sidebar-badge brand-sidebar-badge--user" aria-label="USER Portal">USER</span>
     </div>
 
     <nav class="sidebar-nav" aria-label="User dashboard sections">
@@ -56,7 +56,7 @@
 
       <div class="sidebar-section-title" style="font-size:10.5px;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;color:var(--color-text-muted,#94A3B8);padding:12px 12px 4px;">Donations &amp; Requests</div>
 
-      <a href="offer-donation.html" class="sidebar-link sidebar-link--accent" data-nav="offer-donation" style="font-weight:700;background:#FFF0EC;border:1px solid #FFD8CE;border-radius:8px;margin-bottom:4px;">
+      <a href="offer-donation.html" class="sidebar-link sidebar-link--accent" data-nav="offer-donation">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" x2="12" y1="8" y2="16"/><line x1="8" x2="16" y1="12" y2="12"/></svg>
         <span>Post Donation</span>
       </a>
@@ -213,7 +213,7 @@
 </div>
 
 <script src="../js/mock-data.js"></script>
-<script src="../js/user-portal.js?v=defense3"></script>
+<script src="../js/user-portal.js?v=ux3"></script>
 
 <script>
 (function() {
@@ -225,10 +225,20 @@
   function loadActivities() {
     const container = document.getElementById('activityTimelineList');
     const actionsBase = (window.icd_actionsBase ? window.icd_actionsBase() : '');
+    if (container) {
+      container.innerHTML = `
+        <div class="icd-skeleton-card"><div class="icd-skeleton icd-skeleton-line icd-skeleton-line--short"></div><div class="icd-skeleton icd-skeleton-line icd-skeleton-line--full"></div></div>
+        <div class="icd-skeleton-card"><div class="icd-skeleton icd-skeleton-line icd-skeleton-line--med"></div><div class="icd-skeleton icd-skeleton-line icd-skeleton-line--full"></div></div>
+      `;
+    }
+
+    const token = localStorage.getItem('icd_token') || '';
+    const hdrs = { 'Accept': 'application/json' };
+    if (token) hdrs['Authorization'] = 'Bearer ' + token;
 
     fetch(actionsBase + '/actions/activity_log.php?type=' + encodeURIComponent(currentFilter), {
-      headers: { 'Accept': 'application/json' },
-      credentials: 'same-origin'
+      headers: hdrs,
+      credentials: 'include'
     })
     .then(res => res.json())
     .then(data => {
@@ -236,60 +246,14 @@
         allActivities = data.activities;
         renderActivities(allActivities);
       } else {
-        renderFallbackActivities();
+        allActivities = [];
+        renderActivities([]);
       }
     })
     .catch(() => {
-      renderFallbackActivities();
+      allActivities = [];
+      renderActivities([]);
     });
-  }
-
-  const defaultWireframeActivities = [
-    {
-      id: 'act-1',
-      type: 'claim',
-      category: 'Claim Handover',
-      title: 'Confirmed Physical Handover Receipt',
-      created_at: '2026-10-22 14:22:05',
-      time_ago: 'Today 14:22',
-      description: 'Completed transaction verification for #TXN-90214 at designated community hub venue.',
-      ip: '192.168.1.42'
-    },
-    {
-      id: 'act-2',
-      type: 'request',
-      category: 'Assistance Request',
-      title: 'Uploaded Supporting Proof Document',
-      created_at: '2026-10-21 09:15:30',
-      time_ago: 'Yesterday 09:15',
-      description: 'Attached Barangay Certificate of Indigency for assistance application #REQ-201.',
-      ip: '192.168.1.42'
-    },
-    {
-      id: 'act-3',
-      type: 'donation',
-      category: 'Donation Listing',
-      title: 'Submitted New Donation Listing',
-      created_at: '2026-10-19 16:45:12',
-      time_ago: '3 days ago',
-      description: 'Created listing REF-00123: Item Title Placeholder #1 in Category School Supplies.',
-      ip: '192.168.1.42'
-    },
-    {
-      id: 'act-4',
-      type: 'security',
-      category: 'Security & Auth',
-      title: 'Account Login',
-      created_at: '2026-10-17 08:30:19',
-      time_ago: '5 days ago',
-      description: 'Authenticated successfully via two-factor credential validation.',
-      ip: '192.168.1.42'
-    }
-  ];
-
-  function renderFallbackActivities() {
-    allActivities = defaultWireframeActivities;
-    renderActivities(allActivities);
   }
 
   let currentSearch = '';
@@ -363,12 +327,22 @@
     if (!container) return;
 
     if (items.length === 0) {
+      const hasFilter = (currentFilter !== 'all' || currentSearch !== '');
       container.innerHTML = `
-        <div style="padding:48px 24px;text-align:center;color:#64748B;">
-          <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#94A3B8" stroke-width="1.5" style="margin:0 auto 12px;"><circle cx="12" cy="12" r="10"/><path d="M12 8v4l3 3"/></svg>
-          <div style="font-weight:700;font-size:16px;color:#1E293B;margin-bottom:6px;">No activities match your filter</div>
-          <div style="font-size:13.5px;max-width:420px;margin:0 auto;">
-            Try clearing your search query or selecting "All Action Types".
+        <div class="icd-empty-state">
+          <div class="icd-empty-state__icon">
+            <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 8v4l3 3"/></svg>
+          </div>
+          <h3 class="icd-empty-state__title">${hasFilter ? 'No activities match your filter' : 'No activity recorded yet'}</h3>
+          <p class="icd-empty-state__desc">
+            ${hasFilter
+              ? 'Try clearing your search query or selecting "All Action Types".'
+              : 'Your donations, assistance requests, and account security events will appear here automatically as you use iCareDonate.'}
+          </p>
+          <div class="icd-empty-state__actions">
+            ${hasFilter
+              ? '<button type="button" class="btn btn-outline" onclick="resetActivityFilters()">Reset Filters</button>'
+              : '<a href="offer-donation.html" class="btn btn-primary">Post a Donation</a><a href="browse-donations.html" class="btn btn-outline">Browse Donations</a>'}
           </div>
         </div>
       `;

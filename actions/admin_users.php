@@ -118,7 +118,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 
     try {
-        $stmtUser = $pdo->prepare('SELECT id, name, first_name, last_name, email, phone, city, barangay, department, role, status FROM users WHERE id = :id LIMIT 1');
+        $stmtUser = $pdo->prepare('SELECT id, name, first_name, last_name, email, phone, city, barangay, department, role, status, COALESCE(verification_status, "unverified") AS verification_status FROM users WHERE id = :id LIMIT 1');
         $stmtUser->execute([':id' => $targetId]);
         $target = $stmtUser->fetch();
 
@@ -327,6 +327,81 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             exit;
         }
 
+        // 4b. Update Account Verification Status (Admin / Moderator)
+        if ($action === 'update_verification') {
+            if ($targetId === (int)$admin['id']) {
+                http_response_code(403);
+                echo json_encode(['success' => false, 'message' => 'Action blocked: Administrators cannot verify or modify their own verification status.']);
+                exit;
+            }
+            $newVerif = strtolower(trim((string)($payload['verification_status'] ?? '')));
+            $allowedVerif = ['unverified', 'pending_review', 'verified', 'rejected'];
+            if (!in_array($newVerif, $allowedVerif, true)) {
+                http_response_code(422);
+                echo json_encode(['success' => false, 'message' => 'Invalid verification status specified.']);
+                exit;
+            }
+            if ($newVerif === 'rejected' && $reason === '') {
+                http_response_code(422);
+                echo json_encode(['success' => false, 'message' => 'Please provide a brief reason when rejecting account verification.']);
+                exit;
+            }
+
+            $prevVerif = (string)($target['verification_status'] ?? 'unverified');
+            $verifBy   = in_array($newVerif, ['verified', 'rejected'], true) ? (int)$admin['id'] : null;
+            $verifAt   = in_array($newVerif, ['verified', 'rejected'], true) ? date('Y-m-d H:i:s') : null;
+            $verifReason = $reason !== '' ? mb_substr($reason, 0, 255) : null;
+
+            $pdo->prepare("
+                UPDATE users
+                SET verification_status = :vs,
+                    verified_by = :vb,
+                    verified_at = :va,
+                    verification_reason = :vr,
+                    updated_at = NOW()
+                WHERE id = :id
+            ")->execute([
+                ':vs' => $newVerif,
+                ':vb' => $verifBy,
+                ':va' => $verifAt,
+                ':vr' => $verifReason,
+                ':id' => $targetId,
+            ]);
+
+            logAdminAction(
+                $pdo,
+                'USER_VERIFICATION_UPDATED',
+                $admin['id'],
+                $admin['name'],
+                'user',
+                $targetId,
+                "Updated account verification for {$target['name']} from {$prevVerif} to {$newVerif}",
+                $verifReason ?: 'Account verification review'
+            );
+
+            try {
+                $msgMap = [
+                    'verified'       => 'Your iCareDonate account has been reviewed and verified by an administrator.',
+                    'pending_review' => 'Your iCareDonate account verification is currently pending administrator review.',
+                    'rejected'       => 'Your account verification was not approved' . ($verifReason ? ': ' . $verifReason : '.'),
+                    'unverified'     => 'Your account verification status has been reset to Unverified.',
+                ];
+                $pdo->prepare("
+                    INSERT INTO notifications (user_id, title, message, type, is_read, created_at)
+                    VALUES (:uid, 'Account Verification Status Updated', :msg, 'verification', 0, NOW())
+                ")->execute([':uid' => $targetId, ':msg' => $msgMap[$newVerif]]);
+            } catch (PDOException $e) {}
+
+            echo json_encode([
+                'success'             => true,
+                'message'             => "Account verification status updated to {$newVerif}.",
+                'verification_status' => $newVerif,
+                'verified_at'         => $verifAt,
+                'verification_reason' => $verifReason,
+            ]);
+            exit;
+        }
+
         // 5. Moderation actions (cannot moderate self or admin accounts unless Head Admin)
         if ($targetId === $admin['id']) {
             http_response_code(400);
@@ -418,7 +493,10 @@ try {
                    COALESCE(city, 'Metro Manila') AS city,
                    COALESCE(barangay, '') AS barangay,
                    COALESCE(department, '') AS department,
-                   status, status_reason, must_change_password, created_at, last_login_at
+                   status, status_reason,
+                   COALESCE(verification_status, 'unverified') AS verification_status,
+                   verified_by, verified_at, verification_reason,
+                   must_change_password, created_at, last_login_at
             FROM users
             WHERE id = :id
             LIMIT 1
@@ -469,7 +547,7 @@ try {
                COALESCE(u.city, 'Metro Manila') AS city,
                COALESCE(u.barangay, '') AS barangay,
                COALESCE(u.department, '') AS department,
-               u.status, u.must_change_password, u.created_at, u.last_login_at
+               u.status, COALESCE(u.verification_status, 'unverified') AS verification_status, u.verified_at, u.must_change_password, u.created_at, u.last_login_at
         FROM users u
         WHERE 1=1
     ";

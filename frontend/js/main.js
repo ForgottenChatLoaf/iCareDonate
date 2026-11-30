@@ -257,9 +257,15 @@
       document.body.appendChild(modalBackdrop);
     }
 
+    let catTriggerEl = null;
     function closeModal() {
       modalBackdrop.classList.remove('open');
       modalBackdrop.setAttribute('aria-hidden', 'true');
+      document.body.style.overflow = '';
+      if (catTriggerEl && typeof catTriggerEl.focus === 'function') {
+        try { catTriggerEl.focus(); } catch (e) {}
+        catTriggerEl = null;
+      }
     }
 
     modalBackdrop.addEventListener('click', function(e) {
@@ -305,8 +311,10 @@
         if (hintEl) hintEl.style.display = 'block';
       }
 
+      catTriggerEl = btn;
       modalBackdrop.classList.add('open');
       modalBackdrop.setAttribute('aria-hidden', 'false');
+      document.body.style.overflow = 'hidden';
       const closeBtn = document.getElementById('cat-modal-close');
       if (closeBtn) closeBtn.focus();
     });

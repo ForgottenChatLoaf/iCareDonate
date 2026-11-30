@@ -26,8 +26,8 @@
   <link rel="stylesheet" href="../css/variables.css">
   <link rel="stylesheet" href="../css/base.css">
   <link rel="stylesheet" href="../css/layout.css">
-  <link rel="stylesheet" href="../css/components.css">
-  <link rel="stylesheet" href="../css/pages/admin.css">
+  <link rel="stylesheet" href="../css/components.css?v=ux3">
+  <link rel="stylesheet" href="../css/pages/admin.css?v=ux3">
   <style>
     .stat-grid { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:20px; margin-bottom:28px; }
     .admin-visual-charts-row > *, .admin-bottom-grid > * { min-width: 0; }
@@ -248,7 +248,7 @@
         <div class="card" style="padding:22px 24px;border-radius:14px;border:1px solid var(--color-border);background:#fff;box-shadow:0 1px 3px rgba(0,0,0,0.04);">
           <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:18px;flex-wrap:wrap;gap:10px;">
             <div>
-              <div style="font-size:15px;font-weight:700;color:var(--color-text);">Platform Operations Velocity (<span id="statsYearLabel">2026</span>)</div>
+              <div style="font-size:15px;font-weight:700;color:var(--color-text);">Platform Operations Velocity <span>(<span id="statsYearLabel">2026</span>)</span></div>
               <div style="font-size:12.5px;color:var(--color-text-muted);margin-top:2px;">Monthly comparison of donations listed vs assistance requests submitted</div>
             </div>
             <div style="display:flex;align-items:center;gap:14px;font-size:12px;font-weight:600;">
@@ -382,7 +382,7 @@
 </div>
 
 <script src="../assets/vendor/chart.umd.min.js"></script>
-<script src="../js/admin-portal.js"></script>
+<script src="../js/admin-portal.js?v=ux3"></script>
 <script>
   let velocityChartInstance = null;
 
@@ -436,36 +436,68 @@
         if (velocityChartInstance) {
           velocityChartInstance.destroy();
         }
-        velocityChartInstance = new window.Chart(canvas.getContext('2d'), {
-          type: 'bar',
+        const ctx2d = canvas.getContext('2d');
+        const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+        // Cobalt gradient fill for Donations
+        const gradDonations = ctx2d.createLinearGradient(0, 0, 0, canvas.clientHeight || 300);
+        gradDonations.addColorStop(0, 'rgba(31,79,163,0.22)');
+        gradDonations.addColorStop(1, 'rgba(31,79,163,0)');
+
+        // Coral gradient fill for Requests
+        const gradRequests = ctx2d.createLinearGradient(0, 0, 0, canvas.clientHeight || 300);
+        gradRequests.addColorStop(0, 'rgba(224,85,61,0.18)');
+        gradRequests.addColorStop(1, 'rgba(224,85,61,0)');
+
+        velocityChartInstance = new window.Chart(ctx2d, {
+          type: 'line',
           data: {
             labels: labels,
             datasets: [
               {
                 label: 'Donations',
                 data: donationsData,
-                backgroundColor: '#1F4FA3',
-                borderRadius: 6,
-                maxBarThickness: 28
+                tension: reduced ? 0 : 0.4,
+                fill: true,
+                backgroundColor: gradDonations,
+                borderColor: '#1F4FA3',
+                borderWidth: 2.5,
+                pointRadius: 4,
+                pointHoverRadius: 7,
+                pointBackgroundColor: '#1F4FA3',
+                pointBorderColor: '#fff',
+                pointBorderWidth: 2
               },
               {
                 label: 'Requests',
                 data: requestsData,
-                backgroundColor: '#E0553D',
-                borderRadius: 6,
-                maxBarThickness: 28
+                tension: reduced ? 0 : 0.4,
+                fill: true,
+                backgroundColor: gradRequests,
+                borderColor: '#E0553D',
+                borderWidth: 2.5,
+                pointRadius: 4,
+                pointHoverRadius: 7,
+                pointBackgroundColor: '#E0553D',
+                pointBorderColor: '#fff',
+                pointBorderWidth: 2
               }
             ]
           },
           options: {
             responsive: true,
             maintainAspectRatio: false,
+            animation: reduced ? false : undefined,
             plugins: {
               legend: { display: false },
               tooltip: {
                 backgroundColor: '#0F172A',
-                padding: 10,
-                cornerRadius: 8
+                padding: 12,
+                cornerRadius: 8,
+                callbacks: {
+                  title: (items) => items[0].label,
+                  label: (item) => ` ${item.dataset.label}: ${item.parsed.y}`
+                }
               }
             },
             scales: {
@@ -476,7 +508,7 @@
               y: {
                 beginAtZero: true,
                 ticks: { precision: 0, color: '#64748B', font: { size: 11 } },
-                grid: { color: '#F1F5F9' }
+                grid: { color: 'rgba(226,232,240,0.6)' }
               }
             }
           }
@@ -505,29 +537,30 @@
       renderMonthlyTrends(res.monthly_trends || []);
 
       // 2. Hydrate KPIs
+      const fmt = (n) => Number(n ?? 0).toLocaleString('en-US');
       if (res.counts) {
         const c = res.counts;
         const u = document.getElementById('stat-total-users');
-        if (u && c.total_members != null) u.textContent = c.total_members;
+        if (u && c.total_members != null) u.textContent = fmt(c.total_members);
         const d = document.getElementById('stat-active-donations');
-        if (d && c.active_donations != null) d.textContent = c.active_donations;
+        if (d && c.active_donations != null) d.textContent = fmt(c.active_donations);
         const f = document.getElementById('stat-fulfilled-tx');
-        if (f && c.fulfilled_transactions != null) f.textContent = c.fulfilled_transactions;
+        if (f && c.fulfilled_transactions != null) f.textContent = fmt(c.fulfilled_transactions);
         const b = document.getElementById('stat-beneficiaries');
-        if (b && c.beneficiaries_served != null) b.textContent = c.beneficiaries_served;
+        if (b && c.beneficiaries_served != null) b.textContent = fmt(c.beneficiaries_served);
 
         // Pending Actions Queue
         const pd = document.getElementById('stat-pending-donations');
-        if (pd && c.pending_donations != null) pd.textContent = c.pending_donations;
+        if (pd && c.pending_donations != null) pd.textContent = fmt(c.pending_donations);
         const pr = document.getElementById('stat-pending-proofs');
-        if (pr && c.pending_requests != null) pr.textContent = c.pending_requests;
+        if (pr && c.pending_requests != null) pr.textContent = fmt(c.pending_requests);
         const ui = document.getElementById('stat-unscheduled-interviews');
-        if (ui && c.unscheduled_interviews != null) ui.textContent = c.unscheduled_interviews;
+        if (ui && c.unscheduled_interviews != null) ui.textContent = fmt(c.unscheduled_interviews);
         const rt = document.getElementById('stat-ready-transactions');
-        if (rt && c.ready_transactions != null) rt.textContent = c.ready_transactions;
+        if (rt && c.ready_transactions != null) rt.textContent = fmt(c.ready_transactions);
 
         const pLine = document.getElementById('stat-health-pipeline');
-        if (pLine && c.active_transactions != null) pLine.textContent = `${c.active_transactions} In Pipeline`;
+        if (pLine && c.active_transactions != null) pLine.textContent = `${fmt(c.active_transactions)} In Pipeline`;
       }
 
       // 3. Hydrate User Breakdown by Role
@@ -535,18 +568,18 @@
         const ur = res.user_roles;
         const dCount = document.getElementById('stat-donors-count');
         const dBar = document.getElementById('stat-donors-bar');
-        if (dCount) dCount.textContent = `${ur.donors_count} (${ur.donors_pct}%)`;
-        if (dBar) dBar.style.width = `${ur.donors_pct}%`;
+        if (dCount) dCount.textContent = `${fmt(ur.donors_count)} (${ur.donors_pct ?? 0}%)`;
+        if (dBar) dBar.style.width = `${ur.donors_pct ?? 0}%`;
 
         const bCount = document.getElementById('stat-beneficiaries-count');
         const bBar = document.getElementById('stat-beneficiaries-bar');
-        if (bCount) bCount.textContent = `${ur.beneficiaries_count} (${ur.beneficiaries_pct}%)`;
-        if (bBar) bBar.style.width = `${ur.beneficiaries_pct}%`;
+        if (bCount) bCount.textContent = `${fmt(ur.beneficiaries_count)} (${ur.beneficiaries_pct ?? 0}%)`;
+        if (bBar) bBar.style.width = `${ur.beneficiaries_pct ?? 0}%`;
 
         const boCount = document.getElementById('stat-both-count');
         const boBar = document.getElementById('stat-both-bar');
-        if (boCount) boCount.textContent = `${ur.both_count} (${ur.both_pct}%)`;
-        if (boBar) boBar.style.width = `${ur.both_pct}%`;
+        if (boCount) boCount.textContent = `${fmt(ur.both_count)} (${ur.both_pct ?? 0}%)`;
+        if (boBar) boBar.style.width = `${ur.both_pct ?? 0}%`;
       }
 
       // 4. Hydrate Category Table Breakdown

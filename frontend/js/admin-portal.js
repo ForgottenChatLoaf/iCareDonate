@@ -9,8 +9,11 @@
 
   // Highlight active sidebar navigation and filter visible links by admin role
   function setupAdminNav() {
+    const urlParams = new URLSearchParams(window.location.search);
+    const queryPage = (urlParams.get('page') || '').replace(/\.html$/i, '').toLowerCase();
     const path = window.location.pathname;
-    const page = path.split('/').pop().replace('.html', '') || 'index';
+    const pathFile = path.split('/').pop().replace(/\.(html|php)$/i, '').toLowerCase() || 'index';
+    const page = (pathFile === 'index' && queryPage) ? queryPage : (queryPage || pathFile);
 
     let role = 'head_admin';
     try {
@@ -36,15 +39,16 @@
     };
     const activeNavKey = parentMap[page] || page;
 
-    document.querySelectorAll('.sidebar-link[data-nav]').forEach(link => {
-      const navKey = link.getAttribute('data-nav');
-      if (allowedNavs && !allowedNavs.includes(navKey)) {
+    document.querySelectorAll('.sidebar-link').forEach(link => {
+      const navKey = link.getAttribute('data-nav') || (link.getAttribute('href') || '').split('/').pop().replace('.html', '');
+      if (allowedNavs && navKey && !allowedNavs.includes(navKey)) {
         link.style.display = 'none';
       }
+      link.classList.remove('is-active', 'active', 'sidebar-link--active');
+      link.removeAttribute('aria-current');
       if (navKey === activeNavKey) {
         link.classList.add('sidebar-link--active');
-      } else {
-        link.classList.remove('sidebar-link--active');
+        link.setAttribute('aria-current', 'page');
       }
     });
   }
@@ -183,11 +187,6 @@
       });
 
       modal.querySelector('#logoutModalConfirmBtn').addEventListener('click', function() {
-        try {
-          localStorage.removeItem('icd_token');
-          localStorage.removeItem('icd_user');
-          sessionStorage.clear();
-        } catch(e) {}
         const isSubdir = window.location.pathname.includes('/user') || window.location.pathname.includes('/admin');
         window.location.href = isSubdir ? '../logout.html' : 'logout.html';
       });
@@ -478,11 +477,154 @@
     }
   };
 
+  // ── Reusable Accessible Admin Confirmation Modal ─────────────────────────
+  window.adminConfirmModal = function(opts) {
+    const o = opts || {};
+    const title = String(o.title || 'Confirm Action');
+    const message = String(o.message || 'Are you sure you want to proceed?');
+    const confirmText = String(o.confirmText || 'Confirm');
+    const cancelText = String(o.cancelText || 'Cancel');
+    const variant = o.variant || 'primary'; // 'primary' | 'danger' | 'warning'
+    const onConfirm = typeof o.onConfirm === 'function' ? o.onConfirm : null;
+    const triggerEl = document.activeElement;
+
+    return new Promise((resolve) => {
+      const existing = document.getElementById('icdAdminConfirmBackdrop');
+      if (existing) existing.remove();
+
+      const reducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const backdrop = document.createElement('div');
+      backdrop.id = 'icdAdminConfirmBackdrop';
+      backdrop.style.cssText = [
+        'position:fixed;inset:0;z-index:9999;',
+        'background:rgba(15,23,42,0.55);backdrop-filter:blur(2px);',
+        'display:flex;align-items:center;justify-content:center;padding:16px;',
+        reducedMotion ? '' : 'transition:opacity 0.18s ease;'
+      ].join('');
+
+      const confirmStyle = variant === 'danger'
+        ? 'background:#DC2626;border-color:#DC2626;color:#fff;'
+        : variant === 'warning'
+          ? 'background:#D97706;border-color:#D97706;color:#fff;'
+          : '';
+
+      backdrop.innerHTML =
+        '<div role="dialog" aria-modal="true" aria-labelledby="icdAdminConfirmTitle" aria-describedby="icdAdminConfirmMsg" ' +
+        'style="background:#fff;border-radius:14px;max-width:440px;width:100%;max-height:calc(100dvh - 32px);overflow-y:auto;padding:24px;box-shadow:0 20px 50px rgba(15,23,42,0.28);border:1px solid #E2E8F0;">' +
+          '<h3 id="icdAdminConfirmTitle" style="margin:0 0 8px;font-size:17px;font-weight:700;color:#0F172A;"></h3>' +
+          '<p id="icdAdminConfirmMsg" style="margin:0 0 18px;font-size:13.5px;color:#475569;line-height:1.55;white-space:pre-line;"></p>' +
+          '<div id="icdAdminConfirmErr" role="alert" style="display:none;margin-bottom:14px;padding:9px 12px;border-radius:8px;background:#FEF2F2;border:1px solid #FECACA;color:#B91C1C;font-size:12.5px;"></div>' +
+          '<div style="display:flex;justify-content:flex-end;gap:10px;">' +
+            '<button type="button" id="icdAdminConfirmCancel" class="btn btn-outline" style="padding:8px 16px;font-size:13px;"></button>' +
+            '<button type="button" id="icdAdminConfirmOk" class="btn btn-primary" style="padding:8px 18px;font-size:13px;' + confirmStyle + '"></button>' +
+          '</div>' +
+        '</div>';
+
+      document.body.appendChild(backdrop);
+
+      const titleEl = backdrop.querySelector('#icdAdminConfirmTitle');
+      const msgEl = backdrop.querySelector('#icdAdminConfirmMsg');
+      const errEl = backdrop.querySelector('#icdAdminConfirmErr');
+      const cancelBtn = backdrop.querySelector('#icdAdminConfirmCancel');
+      const okBtn = backdrop.querySelector('#icdAdminConfirmOk');
+
+      titleEl.textContent = title;
+      msgEl.textContent = message;
+      cancelBtn.textContent = cancelText;
+      okBtn.textContent = confirmText;
+
+      const prevOverflow = document.body.style.overflow;
+      document.body.style.overflow = 'hidden';
+
+      let busy = false;
+      function cleanup(result) {
+        document.removeEventListener('keydown', onKeyDown, true);
+        backdrop.remove();
+        document.body.style.overflow = prevOverflow;
+        if (triggerEl && typeof triggerEl.focus === 'function') {
+          try { triggerEl.focus(); } catch (e) {}
+        }
+        resolve(result);
+      }
+
+      function onKeyDown(e) {
+        if (e.key === 'Escape') {
+          if (!busy) {
+            e.preventDefault();
+            cleanup(false);
+          }
+          return;
+        }
+        if (e.key === 'Tab') {
+          const focusables = [cancelBtn, okBtn].filter(el => !el.disabled);
+          if (focusables.length === 0) return;
+          const first = focusables[0];
+          const last = focusables[focusables.length - 1];
+          if (e.shiftKey && document.activeElement === first) {
+            e.preventDefault();
+            last.focus();
+          } else if (!e.shiftKey && document.activeElement === last) {
+            e.preventDefault();
+            first.focus();
+          }
+        }
+      }
+
+      document.addEventListener('keydown', onKeyDown, true);
+      backdrop.addEventListener('click', function(e) {
+        if (e.target === backdrop && !busy) cleanup(false);
+      });
+      cancelBtn.addEventListener('click', function() {
+        if (!busy) cleanup(false);
+      });
+
+      okBtn.addEventListener('click', async function() {
+        if (busy) return;
+        if (!onConfirm) {
+          cleanup(true);
+          return;
+        }
+        busy = true;
+        errEl.style.display = 'none';
+        errEl.textContent = '';
+        cancelBtn.disabled = true;
+        okBtn.disabled = true;
+        okBtn.textContent = 'Processing...';
+        try {
+          await onConfirm();
+          cleanup(true);
+        } catch (err) {
+          busy = false;
+          cancelBtn.disabled = false;
+          okBtn.disabled = false;
+          okBtn.textContent = confirmText;
+          errEl.textContent = (err && err.message) ? err.message : 'Action failed. Please try again.';
+          errEl.style.display = 'block';
+        }
+      });
+
+      okBtn.focus();
+    });
+  };
+
+  function initGlobalDialogUX() {
+    document.querySelectorAll('dialog').forEach(function(dlg) {
+      if (dlg.dataset.icdDialogBound) return;
+      dlg.dataset.icdDialogBound = '1';
+      dlg.addEventListener('click', function(e) {
+        if (e.target === dlg) {
+          dlg.close();
+        }
+      });
+    });
+  }
+
   document.addEventListener('DOMContentLoaded', function() {
     if (checkAdminSession()) {
       setupAdminNav();
       setupAdminTopbarUser();
       initLogoutModal();
+      initGlobalDialogUX();
     }
   });
 

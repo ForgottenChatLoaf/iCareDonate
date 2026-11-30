@@ -112,7 +112,7 @@
   font-weight: 500;
   color: var(--text-soft, #475569);
   text-decoration: none;
-  transition: all 0.15s ease;
+  transition: color 0.16s ease, background-color 0.16s ease, box-shadow 0.16s ease;
   line-height: 1.4;
 }
 
@@ -123,6 +123,7 @@
   flex-shrink: 0;
   stroke-width: 2;
   color: inherit;
+  transition: transform 0.16s ease;
 }
 
 .sidebar-link:hover {
@@ -131,19 +132,40 @@
   text-decoration: none;
 }
 
+.sidebar-link:hover svg,
+.sidebar-link:hover i {
+  transform: translateX(2px);
+}
+
 .sidebar-link--active,
 .sidebar-link.active {
+  color: var(--cobalt, #1F4FA3) !important;
+  background-color: #C8DCFA !important;
+  box-shadow: inset 4px 0 0 var(--cobalt, #1F4FA3) !important;
+  font-weight: 700 !important;
+}
+
+.sidebar-link--active svg,
+.sidebar-link.active svg,
+.sidebar-link--active i,
+.sidebar-link.active i {
   color: var(--cobalt, #1F4FA3);
-  background-color: var(--sky, #DCE8F7);
-  font-weight: 600;
 }
 
 .sidebar-link--accent {
-  color: var(--coral, #E0553D) !important;
+  color: var(--coral, #E0553D);
   font-weight: 600;
 }
 .sidebar-link--accent:hover {
-  background-color: #FFF0EC !important;
+  color: #C2412D;
+  background-color: #FFF0EC;
+}
+.sidebar-link--accent.sidebar-link--active,
+.sidebar-link--accent.active {
+  color: #C2412D;
+  background-color: #FFF0EC;
+  box-shadow: inset 3px 0 0 var(--coral, #E0553D);
+  font-weight: 700;
 }
 
 .sidebar-badge {

@@ -29,8 +29,8 @@
   <link rel="stylesheet" href="../css/variables.css">
   <link rel="stylesheet" href="../css/base.css">
   <link rel="stylesheet" href="../css/layout.css">
-  <link rel="stylesheet" href="../css/components.css">
-  <link rel="stylesheet" href="../css/pages/admin.css">
+  <link rel="stylesheet" href="../css/components.css?v=ux3">
+  <link rel="stylesheet" href="../css/pages/admin.css?v=ux3">
 </head>
 <body>
 
@@ -173,17 +173,17 @@
       <!-- Status Tabs Navigation -->
       <div style="display:flex;gap:8px;margin-bottom:18px;flex-wrap:wrap;" id="filter-buttons-container">
         <button type="button" class="btn btn-primary" data-filter="pending_verification" onclick="setFilter('pending_verification')">
-          Pending (<span id="count-pending">0</span>)
+          Pending <span>(<span id="count-pending">0</span>)</span>
         </button>
         <button type="button" class="btn btn-outline" data-filter="approved" onclick="setFilter('approved')">
-          Approved (<span id="count-approved">0</span>)
+          Approved <span>(<span id="count-approved">0</span>)</span>
         </button>
         <button type="button" class="btn btn-outline" data-filter="archived" onclick="setFilter('archived')">
           <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="vertical-align:-2px;"><rect width="20" height="5" x="2" y="3" rx="1"/><path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8"/><path d="M10 12h4"/></svg>
-          Archived (<span id="count-archived">0</span>)
+          Archived <span>(<span id="count-archived">0</span>)</span>
         </button>
         <button type="button" class="btn btn-outline" data-filter="all" onclick="setFilter('all')">
-          All Active (<span id="count-all">0</span>)
+          All Active <span>(<span id="count-all">0</span>)</span>
         </button>
       </div>
 
@@ -308,7 +308,7 @@
   </div>
 </dialog>
 
-<script src="../js/admin-portal.js"></script>
+<script src="../js/admin-portal.js?v=ux3"></script>
 <script>
   let currentFilter = 'pending_verification';
   let activeRestoreId = null;
@@ -559,18 +559,19 @@
 
   // Quick Approve Helper
   async function approveDonation(id) {
-    if (!confirm(`Are you sure you want to approve donation #${id}?`)) return;
-    try {
-      const res = await window.AdminAPI.updateDonation(id, 'approve');
-      if (res && res.success) {
+    await window.adminConfirmModal({
+      title: 'Approve and Publish Donation?',
+      message: `Donation #${id} will become visible in the Community Donations catalog.`,
+      confirmText: 'Approve & Publish',
+      cancelText: 'Cancel',
+      variant: 'primary',
+      onConfirm: async () => {
+        const res = await window.AdminAPI.updateDonation(id, 'approve');
+        if (!res || !res.success) throw new Error((res && res.message) || 'Failed to approve donation.');
         window.showAdminFlash('success', res.message || `Donation #${id} approved successfully.`);
         fetchAndRenderDonations();
-      } else {
-        alert((res && res.message) || 'Failed to approve donation.');
       }
-    } catch (err) {
-      alert(`Error approving donation: ${err.message}`);
-    }
+    });
   }
 
   // Archive Modal Handlers

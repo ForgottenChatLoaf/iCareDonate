@@ -43,25 +43,46 @@
     }
   </style>
   <script>
-    try {
-      localStorage.removeItem('icd_token');
-      localStorage.removeItem('icd_user');
-      localStorage.removeItem('icd_session');
-      sessionStorage.clear();
-      document.cookie.split(";").forEach(function(c) {
-        document.cookie = c.replace(/^ +/, "").replace(/=.*/, "=;expires=" + new Date().toUTCString() + ";path=/");
-      });
-    } catch(e) {}
-    setTimeout(function() {
+    (async function () {
+      let token = '';
+      try {
+        token = localStorage.getItem('icd_token') || '';
+      } catch (e) {}
+
+      const host = window.location.hostname;
+      const isLocal = (host === 'localhost' || host === '127.0.0.1' || host === '');
+      const logoutUrl = isLocal
+        ? (window.location.pathname.includes('/frontend/') ? '../actions/logout.php' : 'actions/logout.php')
+        : 'https://icaredonate.onrender.com/actions/logout.php';
+
+      try {
+        const headers = { 'Accept': 'application/json' };
+        if (token) headers['Authorization'] = 'Bearer ' + token;
+        await fetch(logoutUrl, {
+          method: 'POST',
+          credentials: 'include',
+          headers: headers
+        });
+      } catch (e) {}
+
+      try {
+        localStorage.removeItem('icd_token');
+        localStorage.removeItem('icd_user');
+        localStorage.removeItem('icd_session');
+        sessionStorage.clear();
+        document.cookie.split(";").forEach(function(c) {
+          document.cookie = c.replace(/^ +/, "").replace(/=.*/, "=;expires=" + new Date().toUTCString() + ";path=/");
+        });
+      } catch(e) {}
       window.location.replace('login.html');
-    }, 600);
+    })();
   </script>
 </head>
 <body>
   <div class="logout-box">
     <div class="logout-spinner"></div>
     <h2 style="font-size: 1.25rem; margin-bottom: 8px;">Logging you out...</h2>
-    <p style="font-size: 13.5px; color: #64748B; margin-bottom: 16px;">Clearing secure prototype session.</p>
+    <p style="font-size: 13.5px; color: #64748B; margin-bottom: 16px;">Ending your authenticated session securely.</p>
     <a href="login.html" style="font-size: 13px; color: var(--cobalt, #1F4FA3); text-decoration: underline;">Click here if not redirected</a>
   </div>
 </body>

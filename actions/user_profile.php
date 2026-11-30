@@ -77,13 +77,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $cityPattern = "/^[\p{L}\p{N}\s.,'-]+$/u";
             $deptPattern = "/^[\p{L}\s.&'-]+$/u";
 
-            if ($firstName === '' || mb_strlen($firstName) > 100 || !preg_match($namePattern, $firstName)) {
+            if ($firstName === '' || $lastName === '') {
+                http_response_code(422);
+                echo json_encode(['success' => false, 'message' => 'Please complete all required fields.']);
+                exit;
+            }
+            if (mb_strlen($firstName) > 100 || !preg_match($namePattern, $firstName)) {
                 http_response_code(422);
                 echo json_encode(['success' => false, 'message' => 'First name must be 1–100 characters and contain only letters, spaces, periods, hyphens, or apostrophes.']);
                 exit;
             }
 
-            if ($lastName === '' || mb_strlen($lastName) > 100 || !preg_match($namePattern, $lastName)) {
+            if (mb_strlen($lastName) > 100 || !preg_match($namePattern, $lastName)) {
                 http_response_code(422);
                 echo json_encode(['success' => false, 'message' => 'Last name must be 1–100 characters and contain only letters, spaces, periods, hyphens, or apostrophes.']);
                 exit;
@@ -169,10 +174,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $params[':opt'] = $recOptIn;
             }
 
-            if ($email !== '') {
-                if (mb_strlen($email) > 255 || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
+            if (array_key_exists('email', $payload)) {
+                if ($email === '' || mb_strlen($email) > 255 || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
                     http_response_code(422);
-                    echo json_encode(['success' => false, 'message' => 'Please provide a valid email address.']);
+                    echo json_encode(['success' => false, 'message' => 'Please enter a valid email address.']);
                     exit;
                 }
                 $dupStmt = $pdo->prepare('SELECT id FROM users WHERE LOWER(email) = LOWER(:email) AND id != :uid LIMIT 1');
@@ -195,7 +200,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
 
             $stmtRef = $pdo->prepare("
-                SELECT id, name, first_name, last_name, email, phone, role, status, city, barangay, province, department, recognition_opt_in, must_change_password, created_at, last_login_at
+                SELECT id, name, first_name, last_name, email, phone, role, status, COALESCE(verification_status, 'unverified') AS verification_status, verified_at, verification_reason, city, barangay, province, department, recognition_opt_in, must_change_password, created_at, last_login_at
                 FROM users WHERE id = :uid LIMIT 1
             ");
             $stmtRef->execute([':uid' => $userId]);
@@ -203,7 +208,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
             echo json_encode([
                 'success' => true,
-                'message' => 'Profile information updated successfully.',
+                'message' => 'Your profile has been updated successfully.',
                 'profile' => $updated,
             ]);
             exit;
@@ -214,9 +219,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $new  = (string)($payload['new_password'] ?? '');
             $conf = (string)($payload['confirm_password'] ?? '');
 
-            if ($curr === '') {
+            if ($curr === '' || $new === '' || $conf === '') {
                 http_response_code(422);
-                echo json_encode(['success' => false, 'message' => 'Current password is required.']);
+                echo json_encode(['success' => false, 'message' => 'Please complete all required password fields.']);
+                exit;
+            }
+
+            if ($new !== $conf) {
+                http_response_code(422);
+                echo json_encode(['success' => false, 'message' => 'Your passwords do not match.']);
                 exit;
             }
 
@@ -227,24 +238,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 exit;
             }
 
-            if ($new !== $conf) {
-                http_response_code(422);
-                echo json_encode(['success' => false, 'message' => 'New password and confirmation do not match.']);
-                exit;
-            }
-
-            if ($curr === $new) {
-                http_response_code(422);
-                echo json_encode(['success' => false, 'message' => 'New password must be different from your current password.']);
-                exit;
-            }
-
             $stmt = $pdo->prepare("SELECT password_hash FROM users WHERE id = :uid LIMIT 1");
             $stmt->execute([':uid' => $userId]);
             $row = $stmt->fetch();
             if (!$row || !password_verify($curr, (string)$row['password_hash'])) {
                 http_response_code(403);
                 echo json_encode(['success' => false, 'message' => 'Current password is incorrect.']);
+                exit;
+            }
+
+            // Prevent password reuse by verifying against the stored password hash
+            if (password_verify($new, (string)$row['password_hash'])) {
+                http_response_code(422);
+                echo json_encode(['success' => false, 'message' => 'Your new password must be different from your current password.']);
                 exit;
             }
 
@@ -267,7 +273,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
             echo json_encode([
                 'success' => true,
-                'message' => 'Password updated securely. Other active sessions have been signed out.',
+                'message' => 'Your password has been updated successfully.',
                 'must_change_password' => false,
             ]);
             exit;
@@ -311,7 +317,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 // GET: Safe user profile
 try {
     $stmt = $pdo->prepare("
-        SELECT id, name, first_name, last_name, email, phone, role, status, city, barangay, province, department, recognition_opt_in, must_change_password, created_at, last_login_at
+        SELECT id, name, first_name, last_name, email, phone, role, status, COALESCE(verification_status, 'unverified') AS verification_status, verified_at, verification_reason, city, barangay, province, department, recognition_opt_in, must_change_password, created_at, last_login_at
         FROM users WHERE id = :uid LIMIT 1
     ");
     $stmt->execute([':uid' => $userId]);

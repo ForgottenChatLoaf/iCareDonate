@@ -29,8 +29,8 @@
   <link rel="stylesheet" href="../css/variables.css">
   <link rel="stylesheet" href="../css/base.css">
   <link rel="stylesheet" href="../css/layout.css">
-  <link rel="stylesheet" href="../css/components.css">
-  <link rel="stylesheet" href="../css/pages/admin.css">
+  <link rel="stylesheet" href="../css/components.css?v=ux3">
+  <link rel="stylesheet" href="../css/pages/admin.css?v=ux3">
 </head>
 <body>
 
@@ -142,7 +142,7 @@
             <span>Users List</span>
           </a>
           <h1 class="admin-topbar__title" style="margin:0;font-size:20px;font-weight:700;">
-            User Profile: <span id="user-header-name">Maria Santos</span> (#<span id="user-header-id">12</span>)
+            User Profile: <span id="user-header-name">Loading...</span> (#<span id="user-header-id">—</span>)
           </h1>
         </div>
       </div>
@@ -202,27 +202,27 @@
           <table style="width:100%;font-size:13.5px;border-collapse:collapse;">
             <tr style="border-bottom:1px solid var(--color-border-light);">
               <td style="padding:8px 0;color:var(--color-text-muted);width:140px;">Full Name</td>
-              <td id="u-name" style="padding:8px 0;font-weight:700;">Maria Santos</td>
+              <td id="u-name" style="padding:8px 0;font-weight:700;">—</td>
             </tr>
             <tr style="border-bottom:1px solid var(--color-border-light);">
               <td style="padding:8px 0;color:var(--color-text-muted);">Email Address</td>
-              <td id="u-email" style="padding:8px 0;">maria.santos@example.com</td>
+              <td id="u-email" style="padding:8px 0;">—</td>
             </tr>
             <tr style="border-bottom:1px solid var(--color-border-light);">
               <td style="padding:8px 0;color:var(--color-text-muted);">Phone Number</td>
-              <td id="u-phone" style="padding:8px 0;">0917-555-0192</td>
+              <td id="u-phone" style="padding:8px 0;">—</td>
             </tr>
             <tr style="border-bottom:1px solid var(--color-border-light);">
               <td style="padding:8px 0;color:var(--color-text-muted);">Location</td>
-              <td id="u-location" style="padding:8px 0;">Barangay Central, Quezon City</td>
+              <td id="u-location" style="padding:8px 0;">—</td>
             </tr>
             <tr style="border-bottom:1px solid var(--color-border-light);">
               <td style="padding:8px 0;color:var(--color-text-muted);">System Role</td>
-              <td id="u-role" style="padding:8px 0;"><span class="badge badge-info">Community User</span></td>
+              <td id="u-role" style="padding:8px 0;"><span class="badge badge-neutral">—</span></td>
             </tr>
             <tr style="border-bottom:1px solid var(--color-border-light);">
               <td style="padding:8px 0;color:var(--color-text-muted);">Joined Date</td>
-              <td id="u-joined" style="padding:8px 0;">Jan 15, 2026</td>
+              <td id="u-joined" style="padding:8px 0;">—</td>
             </tr>
             <tr>
               <td style="padding:8px 0;color:var(--color-text-muted);">Verification Status</td>
@@ -288,6 +288,30 @@
             <!-- Reactivation action (visible when suspended or banned) -->
             <div id="reactivate-moderation-actions" style="display:none;margin-top:10px;">
               <button type="button" class="btn btn-primary" style="font-size:13px;padding:8px 20px;background:#15803D;color:#fff;" onclick="handleReactivateUser()">
+                Reactivate Account
+              </button>
+            </div>
+          </div>
+
+          <!-- Account Verification Review Card -->
+          <div class="card" style="padding:24px;border:1px solid var(--color-border);border-radius:var(--radius-lg);background:#fff;">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:8px;flex-wrap:wrap;">
+              <h2 style="font-size:16px;font-weight:700;margin:0;color:var(--color-text);">Account Verification Status</h2>
+              <span id="u-verif-badge" class="badge badge-neutral">Unverified</span>
+            </div>
+            <p id="u-verif-meta" style="font-size:12.5px;color:var(--color-text-muted);margin:0 0 12px;">
+              Independent of donation/request counts. Only verified accounts receive the Verified Donor / Requester badge.
+            </p>
+            <div style="margin-bottom:12px;">
+              <input type="text" id="verif-reason-input" class="form-input" placeholder="Verification note or rejection reason..." style="font-size:12.5px;height:36px;">
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <button type="button" class="btn btn-primary" style="font-size:12px;padding:6px 14px;" onclick="updateAccountVerification('verified')">Verify Account</button>
+              <button type="button" class="btn btn-outline" style="font-size:12px;padding:6px 14px;" onclick="updateAccountVerification('pending_review')">Mark Pending Review</button>
+              <button type="button" class="btn btn-outline" style="font-size:12px;padding:6px 14px;color:#DC2626;border-color:#FCA5A5;" onclick="updateAccountVerification('rejected')">Reject Verification</button>
+              <button type="button" class="btn btn-outline" style="font-size:12px;padding:6px 14px;" onclick="updateAccountVerification('unverified')">Reset Unverified</button>
+            </div>
+          </div>
                 Reactivate / Unban Account
               </button>
               <p style="font-size:12px;color:var(--color-text-muted);margin:8px 0 0;">
@@ -369,7 +393,7 @@
   </div>
 </dialog>
 
-<script src="../js/admin-portal.js"></script>
+<script src="../js/admin-portal.js?v=ux3"></script>
 <script>
   let targetUser = null;
   let userDonations = [];
@@ -443,6 +467,7 @@
     }
 
     renderUserStatus();
+    if (typeof renderVerificationBadge === 'function') renderVerificationBadge();
     renderUserDonations();
   }
 
@@ -557,6 +582,7 @@
         targetUser.status_reason = reason;
         window.showAdminFlash('success', res.message || 'User suspended successfully.');
         renderUserStatus();
+    if (typeof renderVerificationBadge === 'function') renderVerificationBadge();
         loadUserProfile();
       } else {
         alert((res && res.message) || 'Failed to suspend user.');
@@ -583,6 +609,7 @@
         targetUser.status_reason = reason;
         window.showAdminFlash('success', res.message || 'User banned successfully.');
         renderUserStatus();
+    if (typeof renderVerificationBadge === 'function') renderVerificationBadge();
         loadUserProfile();
       } else {
         alert((res && res.message) || 'Failed to ban user.');
@@ -594,22 +621,82 @@
 
   async function handleReactivateUser() {
     if (!targetUser) return;
-    if (!confirm(`Reactivate account #${targetUser.id}?`)) return;
-
-    try {
-      const res = await window.AdminAPI.updateUser(targetUser.id, 'activate');
-      if (res && res.success) {
+    await window.adminConfirmModal({
+      title: 'Reactivate Account?',
+      message: `Reactivate account #${targetUser.id} (${targetUser.name})?`,
+      confirmText: 'Reactivate Account',
+      cancelText: 'Cancel',
+      variant: 'primary',
+      onConfirm: async () => {
+        const res = await window.AdminAPI.updateUser(targetUser.id, 'activate');
+        if (!res || !res.success) throw new Error((res && res.message) || 'Failed to reactivate user.');
         targetUser.status = 'active';
         targetUser.status_reason = '';
         window.showAdminFlash('success', res.message || 'User reactivated successfully.');
         renderUserStatus();
+    if (typeof renderVerificationBadge === 'function') renderVerificationBadge();
         loadUserProfile();
-      } else {
-        alert((res && res.message) || 'Failed to reactivate user.');
       }
-    } catch (err) {
-      alert(`Error reactivating user: ${err.message}`);
+    });
+  }
+
+  function renderVerificationBadge() {
+    if (!targetUser) return;
+    const badge = document.getElementById('u-verif-badge');
+    const meta = document.getElementById('u-verif-meta');
+    const vs = String(targetUser.verification_status || 'unverified').toLowerCase();
+    const map = {
+      verified: { text: 'Verified', cls: 'badge badge-success' },
+      pending_review: { text: 'Pending Review', cls: 'badge badge-warning' },
+      rejected: { text: 'Rejected', cls: 'badge badge-danger' },
+      unverified: { text: 'Unverified', cls: 'badge badge-neutral' }
+    };
+    const cfg = map[vs] || map.unverified;
+    if (badge) { badge.textContent = cfg.text; badge.className = cfg.cls; }
+    if (meta) {
+      const parts = ['Independent of donation/request counts.'];
+      if (targetUser.verified_at) parts.push('Reviewed: ' + String(targetUser.verified_at).slice(0, 16));
+      if (targetUser.verification_reason) parts.push('Note: ' + targetUser.verification_reason);
+      meta.textContent = parts.join(' • ');
     }
+  }
+
+  async function updateAccountVerification(newStatus) {
+    if (!targetUser) return;
+    const reason = (document.getElementById('verif-reason-input')?.value || '').trim();
+    if (newStatus === 'rejected' && !reason) {
+      window.showAdminFlash('error', 'Please enter a rejection reason before rejecting verification.');
+      document.getElementById('verif-reason-input')?.focus();
+      return;
+    }
+    const labels = {
+      verified: ['Verify User Account?', `Mark ${targetUser.name} as Verified? Their listings/requests will display a Verified badge.`, 'Verify Account', 'primary'],
+      pending_review: ['Mark Pending Review?', `Move ${targetUser.name} to Pending Review?`, 'Mark Pending', 'warning'],
+      rejected: ['Reject Account Verification?', `Reject verification for ${targetUser.name}? Reason: ${reason}`, 'Reject Verification', 'danger'],
+      unverified: ['Reset to Unverified?', `Reset verification status for ${targetUser.name} to Unverified?`, 'Reset Unverified', 'warning']
+    };
+    const [title, message, confirmText, variant] = labels[newStatus] || labels.unverified;
+    await window.adminConfirmModal({
+      title,
+      message,
+      confirmText,
+      cancelText: 'Cancel',
+      variant,
+      onConfirm: async () => {
+        const res = await window.AdminAPI.updateUserAccount({
+          action: 'update_verification',
+          id: targetUser.id,
+          verification_status: newStatus,
+          reason
+        });
+        if (!res || !res.success) throw new Error((res && res.message) || 'Failed to update verification status.');
+        targetUser.verification_status = res.verification_status;
+        targetUser.verified_at = res.verified_at;
+        targetUser.verification_reason = res.verification_reason;
+        renderVerificationBadge();
+        window.showAdminFlash('success', res.message || 'Verification status updated.');
+      }
+    });
   }
 
   document.addEventListener('DOMContentLoaded', loadUserProfile);
@@ -681,16 +768,20 @@
 
   async function initiateUserReset() {
     if (!targetUser) return;
-    if (!confirm(`Generate a single-use password reset link for ${targetUser.name}?`)) return;
-    try {
-      const res = await window.AdminAPI.updateUserAccount({ action: 'initiate_password_reset', id: targetUser.id });
-      if (!res.success) throw new Error(res.message || 'Reset failed.');
-      const url = window.location.origin + res.reset_url;
-      prompt('Single-use password reset link (expires in 1 hour):', url);
-      window.showAdminFlash('success', res.message);
-    } catch (err) {
-      window.showAdminFlash('error', err.message);
-    }
+    await window.adminConfirmModal({
+      title: 'Generate Password Reset Link?',
+      message: `Generate a single-use password reset link for ${targetUser.name}? Their active sessions will be invalidated.`,
+      confirmText: 'Generate Reset Link',
+      cancelText: 'Cancel',
+      variant: 'warning',
+      onConfirm: async () => {
+        const res = await window.AdminAPI.updateUserAccount({ action: 'initiate_password_reset', id: targetUser.id });
+        if (!res || !res.success) throw new Error((res && res.message) || 'Reset failed.');
+        const url = window.location.origin + res.reset_url;
+        prompt('Single-use password reset link (expires in 1 hour):', url);
+        window.showAdminFlash('success', res.message);
+      }
+    });
   }
 </script>
 
