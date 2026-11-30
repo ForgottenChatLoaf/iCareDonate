@@ -142,8 +142,13 @@ try {
                r.created_at,
                COALESCE(req_user.name, 'Beneficiary') AS beneficiary_name,
                req_user.email AS beneficiary_email,
+               COALESCE(NULLIF(r.contact_number, ''), NULLIF(req_user.phone, ''), '') AS beneficiary_phone,
+               COALESCE(NULLIF(CONCAT_WS(', ', NULLIF(r.barangay, ''), NULLIF(r.city, '')), ''), d.city, '') AS beneficiary_location,
                COALESCE(d.city, 'Metro Manila') AS beneficiary_city,
                COALESCE(donor_user.name, 'Community Donor') AS donor_name,
+               donor_user.email AS donor_email,
+               COALESCE(donor_user.phone, '') AS donor_phone,
+               COALESCE(NULLIF(CONCAT_WS(', ', NULLIF(d.barangay, ''), NULLIF(d.city, '')), ''), '') AS donor_location,
                COALESCE(d.handover_method, 'Community Handover') AS pickup_method,
                CASE
                    WHEN r.status = 'completed' THEN 'completed'
@@ -175,7 +180,33 @@ try {
 
     $stmt = $pdo->prepare($sql);
     $stmt->execute($params);
-    $rows = $stmt->fetchAll();
+    $rawRows = $stmt->fetchAll();
+
+    $sanitizePhone = static function ($val): string {
+        $clean = preg_replace('/[^\d+\-\s()]/', '', trim((string)$val));
+        return (strlen(preg_replace('/\D/', '', $clean)) >= 7) ? trim($clean) : '';
+    };
+    $sanitizeEmail = static function ($val): string {
+        $valid = filter_var(trim((string)$val), FILTER_VALIDATE_EMAIL);
+        return $valid ? $valid : '';
+    };
+    $sanitizeLoc = static function ($val): string {
+        return trim((string)preg_replace('/[\r\n\t]+/', ' ', (string)$val));
+    };
+
+    $rows = [];
+    foreach ($rawRows as $r) {
+        $reqStatus = (string)($r['request_status'] ?? '');
+        $canContact = in_array($reqStatus, ['pending', 'approved', 'completed'], true);
+        $r['can_contact']          = $canContact;
+        $r['beneficiary_phone']    = $canContact ? $sanitizePhone($r['beneficiary_phone'] ?? '') : '';
+        $r['beneficiary_email']    = $canContact ? $sanitizeEmail($r['beneficiary_email'] ?? '') : '';
+        $r['beneficiary_location'] = $canContact ? $sanitizeLoc($r['beneficiary_location'] ?? '') : '';
+        $r['donor_phone']          = $canContact ? $sanitizePhone($r['donor_phone'] ?? '') : '';
+        $r['donor_email']          = $canContact ? $sanitizeEmail($r['donor_email'] ?? '') : '';
+        $r['donor_location']       = $canContact ? $sanitizeLoc($r['donor_location'] ?? '') : '';
+        $rows[] = $r;
+    }
 
     // Compute status counts
     $counts = [

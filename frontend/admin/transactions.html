@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="en" data-theme="light">
 <head>
   <meta charset="UTF-8">
@@ -29,8 +29,8 @@
   <link rel="stylesheet" href="../css/variables.css">
   <link rel="stylesheet" href="../css/base.css">
   <link rel="stylesheet" href="../css/layout.css">
-  <link rel="stylesheet" href="../css/components.css">
-  <link rel="stylesheet" href="../css/pages/admin.css">
+  <link rel="stylesheet" href="../css/components.css?v=ux3">
+  <link rel="stylesheet" href="../css/pages/admin.css?v=ux3">
 </head>
 <body>
 
@@ -172,10 +172,10 @@
       <!-- Status Filter Tabs & Export -->
       <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:20px;flex-wrap:wrap;">
         <div style="display:flex;gap:8px;flex-wrap:wrap;" id="tx-filter-buttons">
-          <button type="button" class="btn btn-primary" data-status="all" onclick="filterTx('all')">All (<span id="cnt-tx-all">0</span>)</button>
-          <button type="button" class="btn btn-outline" data-status="scheduled" onclick="filterTx('scheduled')">Scheduled (<span id="cnt-tx-sched">0</span>)</button>
-          <button type="button" class="btn btn-outline" data-status="claimed" onclick="filterTx('claimed')">Claimed / In Transit (<span id="cnt-tx-claimed">0</span>)</button>
-          <button type="button" class="btn btn-outline" data-status="completed" onclick="filterTx('completed')">Completed (<span id="cnt-tx-completed">0</span>)</button>
+          <button type="button" class="btn btn-primary" data-status="all" onclick="filterTx('all')">All <span>(<span id="cnt-tx-all">0</span>)</span></button>
+          <button type="button" class="btn btn-outline" data-status="scheduled" onclick="filterTx('scheduled')">Scheduled <span>(<span id="cnt-tx-sched">0</span>)</span></button>
+          <button type="button" class="btn btn-outline" data-status="claimed" onclick="filterTx('claimed')">Claimed / In Transit <span>(<span id="cnt-tx-claimed">0</span>)</span></button>
+          <button type="button" class="btn btn-outline" data-status="completed" onclick="filterTx('completed')">Completed <span>(<span id="cnt-tx-completed">0</span>)</span></button>
         </div>
         <button type="button" class="btn btn-outline" onclick="handleExportTransactions()" style="height:36px;font-size:12.5px;padding:0 14px;display:inline-flex;align-items:center;gap:6px;">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg>
@@ -206,7 +206,8 @@
   </div>
 </div>
 
-<script src="../js/admin-portal.js"></script>
+<script src="../js/admin-portal.js?v=ux3"></script>
+<script src="../js/external-app-links.js?v=ux3"></script>
 <script>
   let currentTxStatus = 'all';
   let allLoadedTx = [];
@@ -289,6 +290,27 @@
       const isClaimed = tx.handover_status === 'claimed' || tx.request_status === 'approved';
       const badgeClass = isCompleted ? 'badge-success' : isClaimed ? 'badge-info' : 'badge-warning';
       const badgeText = isCompleted ? 'Completed • Verified' : isClaimed ? 'In Transit / Claimed' : 'Scheduled Pickup';
+      const canContact = tx.can_contact !== false && !['cancelled', 'rejected'].includes(String(tx.request_status || '').toLowerCase());
+      const donorActions = (canContact && window.icdExternalApps)
+        ? window.icdExternalApps.renderActionBar({
+            allowed: true,
+            compact: true,
+            phone: tx.donor_phone || '',
+            email: tx.donor_email || '',
+            location: tx.donor_location || '',
+            subject: `iCareDonate Admin Coordination (${tx.tx_code || ('TX-' + tx.tx_id)}): ${tx.item_title || 'Handover'}`
+          })
+        : '';
+      const benActions = (canContact && window.icdExternalApps)
+        ? window.icdExternalApps.renderActionBar({
+            allowed: true,
+            compact: true,
+            phone: tx.beneficiary_phone || '',
+            email: tx.beneficiary_email || '',
+            location: tx.beneficiary_location || tx.beneficiary_city || '',
+            subject: `iCareDonate Admin Coordination (${tx.tx_code || ('TX-' + tx.tx_id)}): ${tx.item_title || 'Handover'}`
+          })
+        : '';
 
       return `
         <tr style="border-bottom:1px solid var(--color-border-light);">
@@ -299,10 +321,14 @@
           </td>
           <td style="padding:14px 16px;">
             <div>${escapeHtml(tx.donor_name || 'Community Donor')}</div>
+            ${tx.donor_phone ? `<div style="font-size:11.5px;color:var(--color-text-muted);">${escapeHtml(tx.donor_phone)}</div>` : ''}
+            ${donorActions}
           </td>
           <td style="padding:14px 16px;">
             <div>${escapeHtml(tx.beneficiary_name || 'Community Member')}</div>
-            <div style="font-size:12px;color:var(--color-text-muted);">${escapeHtml(tx.beneficiary_city || 'Metro Manila')}</div>
+            <div style="font-size:12px;color:var(--color-text-muted);">${escapeHtml(tx.beneficiary_location || tx.beneficiary_city || 'Metro Manila')}</div>
+            ${tx.beneficiary_phone ? `<div style="font-size:11.5px;color:var(--color-text-muted);">${escapeHtml(tx.beneficiary_phone)}</div>` : ''}
+            ${benActions}
           </td>
           <td style="padding:14px 16px;">
             <span class="badge badge-neutral">${escapeHtml(tx.pickup_method || 'Drop-off / Handover')}</span>

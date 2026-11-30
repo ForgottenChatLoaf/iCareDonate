@@ -29,8 +29,8 @@
   <link rel="stylesheet" href="../css/variables.css">
   <link rel="stylesheet" href="../css/base.css">
   <link rel="stylesheet" href="../css/layout.css">
-  <link rel="stylesheet" href="../css/components.css">
-  <link rel="stylesheet" href="../css/pages/admin.css">
+  <link rel="stylesheet" href="../css/components.css?v=ux3">
+  <link rel="stylesheet" href="../css/pages/admin.css?v=ux3">
 </head>
 <body>
 
@@ -204,15 +204,10 @@
   </div>
 </div>
 
-<script src="../js/mock-data.js"></script>
-<script src="../js/admin-portal.js"></script>
+<script src="../js/admin-portal.js?v=ux3"></script>
+<script src="../js/external-app-links.js?v=ux3"></script>
 <script>
-  const CLAIMS_DATA = [
-    { id: 'CLM-401', item: 'Elementary Backpacks & Notebook Bundle', beneficiary: 'Carlos Mendoza', donor: 'Maria Santos', deadline: 'Oct 16, 2026', status: 'ready_for_pickup', statusLabel: 'Ready for Pickup', badgeClass: 'badge-warning', actionHtml: '<button type="button" class="btn btn-primary" style="font-size:12px;padding:5px 12px;" onclick="window.showAdminFlash(\'success\',\'Release pass verified. Goods released.\')">Validate &amp; Release</button>' },
-    { id: 'CLM-382', item: 'Family Rice & Canned Goods Care Packs',  beneficiary: 'Rosalina Ramos', donor: 'David Tan',    deadline: 'Oct 18, 2026', status: 'dispatching',      statusLabel: 'Dispatching',     badgeClass: 'badge-info',    actionHtml: '<button type="button" class="btn btn-outline" style="font-size:12px;padding:5px 12px;">Track Dispatch</button>' },
-    { id: 'CLM-290', item: 'Secondary School Science Textbooks',      beneficiary: 'Teresa Lim',     donor: 'Elena Cruz',   deadline: 'Completed',        status: 'completed',          statusLabel: 'Claim Completed', badgeClass: 'badge-success', actionHtml: '<span style="font-size:12px;color:var(--color-text-muted);">Receipt Filed</span>' },
-  ];
-
+  let CLAIMS_DATA = [];
   let activeClaimFilter = 'all';
 
   function escapeHtml(str) {
@@ -230,6 +225,64 @@
     renderClaimsTable();
   }
 
+  function mapClaimRow(tx) {
+    const st = tx.handover_status || tx.status || tx.request_status || 'approved';
+    let badgeClass = 'badge-info';
+    let statusLabel = st.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
+    let filterKey = st;
+    if (st === 'ready_for_handover' || st === 'preparing' || st === 'claimed') {
+      badgeClass = 'badge-warning';
+      filterKey = 'ready_for_pickup';
+    } else if (st === 'completed') {
+      badgeClass = 'badge-success';
+      statusLabel = 'Claim Completed';
+    }
+    const deadline = st === 'completed' ? 'Completed' : (tx.scheduled_at ? new Date(tx.scheduled_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : 'Pending Schedule');
+    const canContact = tx.can_contact !== false && !['cancelled', 'rejected'].includes(String(tx.request_status || st).toLowerCase());
+    const benActions = (canContact && window.icdExternalApps)
+      ? window.icdExternalApps.renderActionBar({
+          allowed: true,
+          compact: true,
+          phone: tx.beneficiary_phone || '',
+          email: tx.beneficiary_email || '',
+          location: tx.beneficiary_location || tx.beneficiary_city || '',
+          subject: `iCareDonate Claim ${tx.claim_code || ('CLM-' + (tx.tx_id || tx.id))}: ${tx.item_title || 'Matched Item'}`
+        })
+      : '';
+    const actionHtml = st === 'completed'
+      ? '<span style="font-size:12px;color:var(--color-text-muted);">Receipt Filed</span>'
+      : `<a href="transactions.html" class="btn btn-outline" style="font-size:12px;padding:5px 12px;">Manage Handover</a>`;
+    return {
+      id: tx.claim_code || ('CLM-' + (tx.tx_id || tx.id)),
+      item: tx.item_title || tx.donation_title || 'Matched Item',
+      beneficiary: tx.beneficiary_name || tx.requester_name || 'Beneficiary',
+      donor: tx.donor_name || 'Donor',
+      benActions,
+      deadline,
+      status: filterKey,
+      statusLabel,
+      badgeClass,
+      actionHtml,
+    };
+  }
+
+  async function loadClaimsFromAPI() {
+    const tbody = document.getElementById('claims-tbody');
+    if (tbody) {
+      tbody.innerHTML = '<tr><td colspan="7" style="padding:36px 16px;text-align:center;color:var(--color-text-muted);">Loading claims from database...</td></tr>';
+    }
+    try {
+      const res = await window.AdminAPI.getTransactions({ status: 'all' });
+      const rows = (res && Array.isArray(res.transactions)) ? res.transactions : [];
+      CLAIMS_DATA = rows.map(mapClaimRow);
+      renderClaimsTable();
+    } catch (err) {
+      if (tbody) {
+        tbody.innerHTML = '<tr><td colspan="7" style="padding:36px 16px;text-align:center;color:#DC2626;">Unable to load claims from database. Please refresh or sign in as administrator.</td></tr>';
+      }
+    }
+  }
+
   function renderClaimsTable() {
     const tbody = document.getElementById('claims-tbody');
     if (!tbody) return;
@@ -241,7 +294,7 @@
     });
 
     if (filtered.length === 0) {
-      tbody.innerHTML = `<tr><td colspan="7" style="padding:48px 16px;text-align:center;color:var(--color-text-muted);">No claims found matching the selected filter.</td></tr>`;
+      tbody.innerHTML = `<tr><td colspan="7" style="padding:48px 16px;text-align:center;color:var(--color-text-muted);">No claims or handover passes found in the database.</td></tr>`;
       return;
     }
 
@@ -249,7 +302,10 @@
       <tr style="border-bottom:1px solid var(--color-border-light);">
         <td style="padding:14px 16px;font-weight:700;color:var(--color-primary);">${escapeHtml(c.id)}</td>
         <td style="padding:14px 16px;font-weight:600;">${escapeHtml(c.item)}</td>
-        <td style="padding:14px 16px;">${escapeHtml(c.beneficiary)}</td>
+        <td style="padding:14px 16px;">
+          <div>${escapeHtml(c.beneficiary)}</div>
+          ${c.benActions || ''}
+        </td>
         <td style="padding:14px 16px;">${escapeHtml(c.donor)}</td>
         <td style="padding:14px 16px;color:#D97706;font-weight:600;">${escapeHtml(c.deadline)}</td>
         <td style="padding:14px 16px;"><span class="badge ${c.badgeClass}">${escapeHtml(c.statusLabel)}</span></td>
@@ -258,7 +314,7 @@
     `).join('');
   }
 
-  document.addEventListener('DOMContentLoaded', () => renderClaimsTable());
+  document.addEventListener('DOMContentLoaded', () => loadClaimsFromAPI());
 </script>
 
 

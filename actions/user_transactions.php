@@ -56,10 +56,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
                 r.city AS request_city,
                 donor.name AS donor_name,
                 donor.phone AS donor_phone,
+                donor.email AS donor_email,
                 donor.barangay AS donor_barangay,
                 donor.city AS donor_city,
                 req_user.name AS requester_name,
                 req_user.phone AS requester_phone,
+                req_user.email AS requester_email,
                 h.scheduled_at,
                 h.status AS handover_status
             FROM donation_allocations da
@@ -83,18 +85,25 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
 
             $counterpartyName = $isDonor ? ($row['requester_name'] ?? 'Matched Requester') : ($row['donor_name'] ?? 'Matched Donor');
             $counterpartyPhone = '';
+            $counterpartyEmail = '';
             $counterpartyLocation = '';
 
             if ($canRevealContact) {
                 if ($isDonor) {
-                    $counterpartyPhone = trim((string)($row['request_contact'] ?: $row['requester_phone'] ?: ''));
+                    $rawPhone = trim((string)($row['request_contact'] ?: $row['requester_phone'] ?: ''));
+                    $rawEmail = trim((string)($row['requester_email'] ?: ''));
                     $parts = array_filter([$row['request_barangay'] ?? '', $row['request_city'] ?? '']);
-                    $counterpartyLocation = implode(', ', $parts);
                 } else {
-                    $counterpartyPhone = trim((string)($row['donor_phone'] ?: ''));
+                    $rawPhone = trim((string)($row['donor_phone'] ?: ''));
+                    $rawEmail = trim((string)($row['donor_email'] ?: ''));
                     $parts = array_filter([$row['donation_barangay'] ?: ($row['donor_barangay'] ?? ''), $row['donation_city'] ?: ($row['donor_city'] ?? '')]);
-                    $counterpartyLocation = implode(', ', $parts);
                 }
+                // Validate and sanitize contact details before returning to client
+                $cleanPhone = preg_replace('/[^\d+\-\s()]/', '', $rawPhone);
+                $counterpartyPhone = (strlen(preg_replace('/\D/', '', $cleanPhone)) >= 7) ? trim($cleanPhone) : '';
+                $validEmail = filter_var($rawEmail, FILTER_VALIDATE_EMAIL);
+                $counterpartyEmail = $validEmail ? $validEmail : '';
+                $counterpartyLocation = trim((string)preg_replace('/[\r\n\t]+/', ' ', implode(', ', $parts)));
             }
 
             $transactions[] = [
@@ -111,8 +120,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
                 'completed_at'          => $row['completed_at'],
                 'created_at'            => $row['created_at'],
                 'notes'                 => $row['notes'] ?? '',
+                'can_contact'           => $canRevealContact,
                 'counterparty_name'     => $counterpartyName,
                 'counterparty_phone'    => $counterpartyPhone,
+                'counterparty_email'    => $counterpartyEmail,
                 'counterparty_location' => $counterpartyLocation,
             ];
         }
