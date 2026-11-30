@@ -419,6 +419,15 @@ html.js-enabled .reveal-on-scroll:not(.is-visible) {
 }
 
 /* Subtle, smooth, zero-layout-jump page entry */
+html, body {
+  overflow-x: clip;
+  max-width: 100%;
+}
+
+body.nav-drawer-open {
+  overflow: hidden !important;
+}
+
 @keyframes pageFadeIn {
   from {
     opacity: 0;

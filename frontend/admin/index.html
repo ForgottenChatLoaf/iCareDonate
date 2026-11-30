@@ -272,8 +272,8 @@
       <div class="admin-content" style="padding:28px 32px;">
 
         <!-- Welcome Banner -->
-        <div
-          style="background:linear-gradient(135deg,var(--color-primary, #1F4FA3) 0%,#163A7A 100%);color:#fff;border-radius:14px;padding:24px 28px;margin-bottom:28px;display:flex;justify-content:space-between;align-items:center;gap:16px;box-shadow:0 4px 6px -1px rgba(0,0,0,0.1);">
+        <div class="admin-hero-banner"
+          style="background:linear-gradient(135deg,var(--color-primary, #1F4FA3) 0%,#163A7A 100%);color:#fff;border-radius:14px;padding:24px 28px;margin-bottom:28px;display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;box-shadow:0 4px 6px -1px rgba(0,0,0,0.1);">
           <div>
             <div style="font-weight:800;font-size:20px;margin-bottom:4px;">iCareDonate Admin Portal</div>
             <div style="font-size:14px;opacity:0.85;">Operational Overview &bull; Moderation Queues &bull; Verification
@@ -292,8 +292,7 @@
         </div>
 
         <!-- 4 Stat Cards -->
-        <div class="admin-stats-row"
-          style="display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-bottom:28px;">
+        <div class="admin-stats-row">
 
           <a href="donations.html?status=pending_verification" class="admin-stat-card"
             style="text-decoration:none;color:inherit;">
@@ -358,7 +357,7 @@
         <div style="margin-bottom:28px;">
           <div style="font-size:15px;font-weight:700;color:var(--text, #1E293B);margin-bottom:12px;">Quick
             Administrative Actions</div>
-          <div style="display:grid;grid-template-columns:repeat(6,1fr);gap:12px;" class="admin-quick-actions-row">
+          <div class="admin-quick-actions-row">
 
             <a href="donations.html" class="admin-action-card"
               style="background:#fff;border:1px solid var(--border, #E2E8F0);border-radius:12px;padding:16px 12px;text-align:center;text-decoration:none;color:var(--text, #1E293B);display:flex;flex-direction:column;align-items:center;gap:8px;">
@@ -443,7 +442,7 @@
         </div>
 
         <!-- Action Center: Recent Activities & Urgent Action Queues -->
-        <div style="display:grid;grid-template-columns:1.35fr 1fr;gap:24px;">
+        <div class="admin-dashboard-bottom-grid" style="display:grid;grid-template-columns:1.35fr 1fr;gap:24px;">
 
           <!-- Left Column: Recent System Activities -->
           <div class="card"

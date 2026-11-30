@@ -3,13 +3,28 @@
  * frontend/js/data.js
  */
 
-const ICD_API_BASE = (function() {
-  const origin = window.location.origin;
-  if (window.location.pathname.includes('/CommunityDono/')) {
-    return `${origin}/CommunityDono/api/v1`;
+function icd_resolveActionsBase() {
+  if (typeof window.icd_actionsBase === 'function') {
+    const base = window.icd_actionsBase();
+    if (base) return base.replace(/\/+$/, '');
   }
-  return '/api/v1';
-})();
+  const host = window.location.hostname;
+  if (host === 'localhost' || host === '127.0.0.1') {
+    const p = window.location.pathname;
+    const frontendIdx = p.indexOf('/frontend/');
+    if (frontendIdx !== -1) {
+      return p.substring(0, frontendIdx).replace(/\/+$/, '');
+    }
+    const subMatch = p.match(/^\/(iCareDonate)(?:\/|$)/i);
+    if (subMatch) {
+      return `/${subMatch[1]}`;
+    }
+    return '';
+  }
+  return 'https://icaredonate.onrender.com';
+}
+
+const ICD_API_BASE = icd_resolveActionsBase();
 
 // UI presentation metadata for categories
 const CATEGORY_META = {
@@ -90,7 +105,7 @@ function formatCategoryTitle(name) {
 }
 
 const ICD_DATA = {
-  // Populated live from MySQL via api/v1/categories.php
+  // Populated live from MySQL via actions/public_categories.php
   categories: [],
 
   donations: [
@@ -285,11 +300,14 @@ window.ICD_API = {
     }
 
     try {
-      const response = await fetch(`${ICD_API_BASE}/categories.php`, {
+      const response = await fetch(`${ICD_API_BASE}/actions/public_categories.php`, {
         headers: { 'Accept': 'application/json' }
       });
       if (!response.ok) {
-        throw new Error(`Server returned HTTP ${response.status} (${response.statusText})`);
+        const errType = response.status === 404 ? 'Endpoint not found (404)' :
+                        response.status === 503 ? 'Database unavailable (503)' :
+                        `Server error (${response.status})`;
+        throw new Error(`${errType}: ${response.statusText}`);
       }
       const result = await response.json();
       if (!result || !Array.isArray(result.data)) {
@@ -332,25 +350,37 @@ window.ICD_API = {
    */
   async fetchStats() {
     try {
-      const response = await fetch(`${ICD_API_BASE}/stats.php`, {
+      const response = await fetch(`${ICD_API_BASE}/actions/community_impact.php`, {
         headers: { 'Accept': 'application/json' }
       });
       if (!response.ok) {
-        throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+        const errType = response.status === 404 ? 'Endpoint not found (404)' :
+                        response.status === 503 ? 'Database unavailable (503)' :
+                        `Server error (${response.status})`;
+        throw new Error(`${errType}: ${response.statusText}`);
       }
       const json = await response.json();
-      if (json && json.data) {
-        ICD_DATA.stats = {
-          approvedDonations: `${json.data.donations_count}+`,
-          itemsClaimed: `${json.data.claimed_items}+`,
-          communityUsers: `${json.data.community_users}+`
+      const c = (json && json.community) ? json.community : (json && json.data ? json.data : null);
+      if (json && json.success !== false && c) {
+        const donationsCount = Number(c.approved_donations ?? c.donations_count ?? 0);
+        const claimedItems = Number(c.completed_allocations ?? 0) + Number(c.fulfilled_requests ?? 0);
+        const communityUsers = Number(c.community_users ?? 0);
+        const normalized = {
+          donations_count: donationsCount,
+          claimed_items: claimedItems || Number(c.claimed_items ?? 0),
+          community_users: communityUsers
         };
-        return json.data;
+        ICD_DATA.stats = {
+          approvedDonations: `${normalized.donations_count}+`,
+          itemsClaimed: `${normalized.claimed_items}+`,
+          communityUsers: `${normalized.community_users}+`
+        };
+        return normalized;
       }
-      return { donations_count: 7, claimed_items: 0, community_users: 10 };
+      throw new Error((json && json.message) || 'Invalid stats payload from server');
     } catch (err) {
-      console.warn('Failed to fetch platform stats from API:', err);
-      return { donations_count: 7, claimed_items: 0, community_users: 10 };
+      console.error('Failed to fetch platform stats from API:', err);
+      throw err;
     }
   },
 
@@ -361,19 +391,27 @@ window.ICD_API = {
    */
   async fetchDonations(params = {}) {
     try {
-      const url = new URL(`${ICD_API_BASE}/donations.php`, window.location.origin);
-      if (params.limit) url.searchParams.set('limit', params.limit);
+      const url = new URL(`${ICD_API_BASE}/actions/public_donations.php`, window.location.origin);
+      if (params.limit) url.searchParams.set('per_page', params.limit);
+      if (params.per_page) url.searchParams.set('per_page', params.per_page);
+      if (params.page) url.searchParams.set('page', params.page);
+      if (params.q) url.searchParams.set('q', params.q);
+      if (params.category) url.searchParams.set('category', params.category);
+      if (params.condition) url.searchParams.set('condition', params.condition);
       if (params.id) url.searchParams.set('id', params.id);
 
       const response = await fetch(url.toString(), {
         headers: { 'Accept': 'application/json' }
       });
       if (!response.ok) {
-        throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+        const errType = response.status === 404 ? 'Endpoint not found (404)' :
+                        response.status === 503 ? 'Database unavailable (503)' :
+                        `Server error (${response.status})`;
+        throw new Error(`${errType}: ${response.statusText}`);
       }
       const json = await response.json();
       const list = json && Array.isArray(json.data) ? json.data : [];
-      if (!params.limit && !params.id && list.length > 0) {
+      if (!params.limit && !params.per_page && !params.id && list.length > 0) {
         ICD_DATA.donations = list;
       }
       return list;
@@ -390,12 +428,14 @@ window.ICD_API = {
    */
   async fetchDonationById(id) {
     try {
-      const response = await fetch(`${ICD_API_BASE}/donations.php?id=${encodeURIComponent(id)}`, {
+      const response = await fetch(`${ICD_API_BASE}/actions/public_donations.php?id=${encodeURIComponent(id)}`, {
         headers: { 'Accept': 'application/json' }
       });
       if (!response.ok) {
         if (response.status === 404) return null;
-        throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+        const errType = response.status === 503 ? 'Database unavailable (503)' :
+                        `Server error (${response.status})`;
+        throw new Error(`${errType}: ${response.statusText}`);
       }
       const json = await response.json();
       return json && json.data ? json.data : null;
@@ -575,7 +615,7 @@ async function renderHomepageCategories() {
             <div class="category-card__tag">Area of Need</div>
             <h3 class="category-card__title">${formatCategoryTitle(cat.name)}</h3>
           </div>
-          <div class="category-card__icon">${cat.iconEmoji}</div>
+          <div class="category-card__icon">${cat.iconSvg || cat.iconEmoji || ''}</div>
         </div>
         <div class="category-card__body">
           <h4 class="category-card__name">${escapeHtml(cat.name)}</h4>

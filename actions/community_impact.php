@@ -31,6 +31,7 @@ try {
     $fulfilledRequests = (int)$pdo->query("SELECT COUNT(*) FROM requests WHERE status = 'completed'")->fetchColumn();
     $pendingRequests = (int)$pdo->query("SELECT COUNT(*) FROM requests WHERE status IN ('pending','under_review')")->fetchColumn();
     $activeCampaignsCnt = (int)$pdo->query("SELECT COUNT(*) FROM campaigns WHERE status = 'active'")->fetchColumn();
+    $communityUsers = (int)$pdo->query("SELECT COUNT(*) FROM users WHERE status = 'active'")->fetchColumn();
 
     // 2. Active Campaign Milestones
     $campaigns = $pdo->query("
@@ -104,6 +105,7 @@ try {
             'fulfilled_requests'    => $fulfilledRequests,
             'pending_requests'      => $pendingRequests,
             'active_campaigns'      => $activeCampaignsCnt,
+            'community_users'       => $communityUsers,
         ],
         'campaigns' => $campaigns,
         'personal'  => $personal,

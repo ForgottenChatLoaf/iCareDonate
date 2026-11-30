@@ -180,7 +180,7 @@
       </div>
 
       <div class="card" style="padding:0;overflow:hidden;border:1px solid var(--color-border);border-radius:var(--radius-lg);box-shadow:0 1px 3px rgba(0,0,0,0.05);">
-        <table class="table" style="width:100%;margin:0;border-collapse:collapse;font-size:13.5px;">
+        <table class="table table--responsive-cards" style="width:100%;margin:0;border-collapse:collapse;font-size:13.5px;">
           <thead style="background:#F8FAFC;border-bottom:1px solid var(--color-border);">
             <tr>
               <th style="padding:12px 16px;font-weight:700;color:var(--color-text-muted);text-align:left;width:60px;">Order</th>
@@ -355,18 +355,18 @@
 
       return `
         <tr style="border-bottom:1px solid var(--color-border-light);">
-          <td style="padding:14px 16px;font-weight:700;color:var(--color-text-muted);">${item.order || (idx + 1)}</td>
-          <td style="padding:14px 16px;">
+          <td data-label="Order" style="padding:14px 16px;font-weight:700;color:var(--color-text-muted);">${item.order || (idx + 1)}</td>
+          <td data-label="Question &amp; Answer" style="padding:14px 16px;">
             <div style="font-weight:700;color:var(--color-text);font-size:14px;margin-bottom:3px;">${escapeHtml(item.question)}</div>
             <div style="font-size:12.5px;color:var(--color-text-muted);line-height:1.45;">${escapeHtml(item.answer.length > 120 ? item.answer.substring(0, 117) + '...' : item.answer)}</div>
           </td>
-          <td style="padding:14px 16px;">
+          <td data-label="Category" style="padding:14px 16px;">
             <span class="badge badge-neutral" style="font-size:11.5px;padding:3px 8px;font-weight:600;">${escapeHtml(item.category)}</span>
           </td>
-          <td style="padding:14px 16px;text-align:center;">
+          <td data-label="Status" style="padding:14px 16px;text-align:center;">
             ${statusBadge}
           </td>
-          <td style="padding:14px 16px;text-align:right;white-space:nowrap;">
+          <td data-label="Actions" style="padding:14px 16px;text-align:right;white-space:nowrap;">
             <button type="button" class="btn btn-outline" style="font-size:12px;padding:5px 12px;margin-right:6px;font-weight:600;border-radius:6px;" onclick="editFaq(${item.id})">Edit</button>
             <button type="button" class="btn btn-outline" style="font-size:12px;padding:5px 10px;color:#DC2626;border-color:#FCA5A5;font-weight:600;border-radius:6px;" onclick="deleteFaq(${item.id})">Delete</button>
           </td>
