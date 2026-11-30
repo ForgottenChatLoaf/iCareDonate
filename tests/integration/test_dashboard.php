@@ -2,13 +2,13 @@
 if (session_status() === PHP_SESSION_NONE) {
     session_start();
 }
-require_once __DIR__ . '/../includes/database.php';
+require_once dirname(__DIR__, 2) . '/includes/database.php';
 $_SESSION['icd_user_id'] = 1;
 $_SESSION['icd_role'] = 'admin';
 $_SESSION['icd_name'] = 'System Administrator';
 
 ob_start();
-require __DIR__ . '/../actions/admin_dashboard.php';
+require dirname(__DIR__, 2) . '/actions/admin_dashboard.php';
 $output = ob_get_clean();
 
 $json = json_decode($output, true);
