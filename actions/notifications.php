@@ -47,6 +47,17 @@ if ($method === 'POST') {
     $jsonBody = json_decode($rawInput, true) ?? [];
     $action   = trim($_POST['action'] ?? ($jsonBody['action'] ?? 'mark_all_read'));
 
+    // CSRF protection for cookie-authenticated sessions
+    // (Bearer-token requests are already exempt inside icd_verify_csrf_request)
+    if (!icd_verify_csrf_request(is_array($jsonBody) ? $jsonBody : null)) {
+        http_response_code(403);
+        echo json_encode([
+            'success' => false,
+            'message' => 'Invalid security token. Please refresh and try again.',
+        ]);
+        exit;
+    }
+
     try {
         if ($action === 'mark_all_read') {
             $stmt = $pdo->prepare('UPDATE notifications SET is_read = 1 WHERE user_id = :uid AND is_read = 0');
