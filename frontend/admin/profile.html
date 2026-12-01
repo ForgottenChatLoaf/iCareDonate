@@ -615,7 +615,9 @@ document.addEventListener('DOMContentLoaded', async function() {
 
 <script>
   (function initAdminAvatarManager() {
-    const actionsBase = (typeof window.icd_actionsBase === 'function' ? window.icd_actionsBase() : '');
+    const avatarEndpoint = (window.AdminAPI && typeof window.AdminAPI.getBaseUrl === 'function')
+      ? window.AdminAPI.getBaseUrl('user_avatar.php')
+      : ((typeof window.icd_actionsBase === 'function' ? window.icd_actionsBase() : 'https://icaredonate.onrender.com') + '/actions/user_avatar.php');
     const bigEl   = document.getElementById('avatar-initials');
     const rmBtn   = document.getElementById('btnRemoveAdminAvatar');
     const upBtn   = document.getElementById('btnUploadAdminAvatar');
@@ -651,7 +653,7 @@ document.addEventListener('DOMContentLoaded', async function() {
 
     async function loadAdminAvatar() {
       try {
-        const res = await fetch(actionsBase + '/actions/user_avatar.php', { credentials: 'include', headers: await authHeaders() });
+        const res = await fetch(avatarEndpoint, { credentials: 'include', headers: await authHeaders() });
         const d = await res.json().catch(() => null);
         if (d && d.success && d.has_avatar && d.data_uri) renderAdminAvatar(d.data_uri);
       } catch (e) {}
@@ -694,7 +696,7 @@ document.addEventListener('DOMContentLoaded', async function() {
           const fd = new FormData();
           fd.append('action', 'upload');
           fd.append('avatar', cropped, 'avatar.jpg');
-          const res = await fetch(actionsBase + '/actions/user_avatar.php', {
+          const res = await fetch(avatarEndpoint, {
             method: 'POST', credentials: 'include', headers: await authHeaders(), body: fd
           });
           const d = await res.json().catch(() => null);
@@ -712,7 +714,7 @@ document.addEventListener('DOMContentLoaded', async function() {
 
     window.removeAdminAvatar = async function () {
       try {
-        const res = await fetch(actionsBase + '/actions/user_avatar.php', {
+        const res = await fetch(avatarEndpoint, {
           method: 'POST', credentials: 'include', headers: await authHeaders({ 'Content-Type': 'application/json' }),
           body: JSON.stringify({ action: 'remove' })
         });

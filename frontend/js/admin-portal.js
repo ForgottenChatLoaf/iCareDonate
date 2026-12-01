@@ -297,6 +297,21 @@
     checkAdminSession();
   } catch (e) { }
 
+  if (typeof window.icd_actionsBase !== 'function') {
+    window.icd_actionsBase = function () {
+      const host = window.location.hostname;
+      if (host === 'localhost' || host === '127.0.0.1') {
+        const p = window.location.pathname;
+        const idx = p.indexOf('/frontend/');
+        if (idx !== -1) return p.substring(0, idx);
+        const subMatch = p.match(/^\/(iCareDonate)(?:\/|$)/i);
+        if (subMatch) return '/' + subMatch[1];
+        return '';
+      }
+      return 'https://icaredonate.onrender.com';
+    };
+  }
+
   // ─────────────────────────────────────────────────────────────
   // Real Admin Backend API Client (MySQL / Aiven / PHP Actions)
   // ─────────────────────────────────────────────────────────────
@@ -922,8 +937,10 @@
         try {
           const tok = localStorage.getItem('icd_token');
           if (!tok) return;
-          const base = (typeof window.icd_actionsBase === 'function' ? window.icd_actionsBase() : '');
-          fetch(base + '/actions/user_avatar.php', { credentials: 'include', headers: { 'Accept': 'application/json', 'Authorization': 'Bearer ' + tok } })
+          const avatarUrl = (window.AdminAPI && typeof window.AdminAPI.getBaseUrl === 'function')
+            ? window.AdminAPI.getBaseUrl('user_avatar.php')
+            : (window.icd_actionsBase() + '/actions/user_avatar.php');
+          fetch(avatarUrl, { credentials: 'include', headers: { 'Accept': 'application/json', 'Authorization': 'Bearer ' + tok } })
             .then(r => r.json())
             .then(d => {
               if (d && d.success && d.has_avatar && d.data_uri) {
