@@ -190,23 +190,35 @@
 </div>
 
 <!-- ADD CATEGORY DIALOG -->
-<dialog id="add-cat-dialog" style="border:none;border-radius:var(--radius-lg);padding:0;background:transparent;max-width:480px;width:92%;">
-  <div class="card" style="padding:28px;background:#fff;border-radius:var(--radius-lg);border:1px solid var(--color-border);box-shadow:0 25px 50px -12px rgba(0,0,0,0.25);">
-    <h2 style="font-size:17px;font-weight:700;margin:0 0 18px;">Add Donation Category</h2>
-    <form onsubmit="handleAddCategory(event)">
-      <div style="margin-bottom:13px;">
-        <label style="display:block;font-size:12px;font-weight:600;margin-bottom:4px;">Category Name <span style="color:#DC2626;">*</span></label>
-        <input type="text" id="new-cat-name" class="form-input" placeholder="e.g. Toys & Books" style="width:100%;height:36px;font-size:13px;" required>
+<dialog id="add-cat-dialog" class="admin-modal" aria-labelledby="addCatTitle">
+  <div class="admin-modal-card">
+    <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:14px;">
+      <div>
+        <h2 id="addCatTitle" style="font-size:17px;font-weight:700;margin:0 0 4px;color:#0F172A;">Add Donation Category</h2>
+        <p style="font-size:12.5px;color:#64748B;margin:0;line-height:1.45;">Categories group similar items so donors and requesters can browse and filter listings easily.</p>
       </div>
-      <div style="margin-bottom:13px;">
-        <label style="display:block;font-size:12px;font-weight:600;margin-bottom:4px;">Description</label>
-        <textarea id="new-cat-desc" class="form-input" rows="2" placeholder="Optional description..." style="width:100%;font-size:13px;"></textarea>
+      <button type="button" onclick="document.getElementById('add-cat-dialog').close()" aria-label="Close modal" style="background:none;border:none;font-size:20px;line-height:1;color:#64748B;cursor:pointer;padding:2px 6px;">&times;</button>
+    </div>
+    <form id="add-cat-form" onsubmit="handleAddCategory(event)" novalidate>
+      <div style="margin-bottom:14px;">
+        <label for="new-cat-name" style="display:block;font-size:12.5px;font-weight:600;margin-bottom:4px;color:#1E293B;">Category Name <span style="color:#DC2626;">*</span></label>
+        <input type="text" id="new-cat-name" class="form-input" maxlength="80" placeholder="e.g. Toys &amp; Books" style="width:100%;height:38px;font-size:13px;" required>
+        <span class="admin-field-help">Choose a clear, reusable name (e.g. Food &amp; Groceries, Clothing, Electronics, School Supplies, Toys &amp; Books).</span>
+        <div id="new-cat-name-err" class="admin-field-error" role="alert"></div>
+      </div>
+      <div style="margin-bottom:14px;">
+        <label for="new-cat-desc" style="display:block;font-size:12.5px;font-weight:600;margin-bottom:4px;color:#1E293B;">Description</label>
+        <textarea id="new-cat-desc" class="form-input" rows="2" maxlength="300" placeholder="Optional description..." style="width:100%;font-size:13px;padding:8px 12px;"></textarea>
+        <span class="admin-field-help">Explain which items belong in this category so donors choose the right group.</span>
       </div>
       <div style="margin-bottom:18px;">
-        <label style="display:block;font-size:12px;font-weight:600;margin-bottom:4px;">Sort Order</label>
-        <input type="number" id="new-cat-order" class="form-input" value="99" min="1" style="width:120px;height:36px;font-size:13px;">
+        <label for="new-cat-order" style="display:block;font-size:12.5px;font-weight:600;margin-bottom:4px;color:#1E293B;">Sort Order</label>
+        <input type="number" id="new-cat-order" class="form-input" value="99" min="1" max="9999" style="width:130px;height:38px;font-size:13px;">
+        <span class="admin-field-help">Controls display position in category lists: lower numbers appear first (e.g. 1 at top, 99 near end; ties sort alphabetically).</span>
+        <div id="new-cat-order-err" class="admin-field-error" role="alert"></div>
       </div>
-      <div style="display:flex;justify-content:flex-end;gap:10px;">
+      <div id="new-cat-form-err" class="admin-field-error" role="alert" style="margin-bottom:12px;"></div>
+      <div style="display:flex;justify-content:flex-end;gap:10px;padding-top:12px;border-top:1px solid #E2E8F0;">
         <button type="button" class="btn btn-outline" onclick="document.getElementById('add-cat-dialog').close()" style="font-size:13px;padding:7px 16px;">Cancel</button>
         <button type="submit" class="btn btn-primary" id="btn-save-new-cat" style="font-size:13px;padding:7px 18px;">Save Category</button>
       </div>
@@ -310,9 +322,45 @@ async function loadCategories() {
 
 async function handleAddCategory(e) {
   e.preventDefault();
-  const name = document.getElementById('new-cat-name').value.trim();
-  const desc = document.getElementById('new-cat-desc').value.trim();
-  const order = parseInt(document.getElementById('new-cat-order').value, 10) || 99;
+  const nameEl  = document.getElementById('new-cat-name');
+  const descEl  = document.getElementById('new-cat-desc');
+  const orderEl = document.getElementById('new-cat-order');
+  const nameErr = document.getElementById('new-cat-name-err');
+  const ordErr  = document.getElementById('new-cat-order-err');
+  const formErr = document.getElementById('new-cat-form-err');
+
+  [nameEl, orderEl].forEach(el => el && el.classList.remove('is-invalid'));
+  [nameErr, ordErr, formErr].forEach(el => { if (el) { el.textContent = ''; el.classList.remove('is-visible'); } });
+
+  const name  = (nameEl.value || '').trim();
+  const desc  = (descEl.value || '').trim();
+  const rawOrder = (orderEl.value || '').trim();
+  const order = rawOrder === '' ? 99 : parseInt(rawOrder, 10);
+
+  let bad = false;
+  if (!name || name.length < 2 || name.length > 80) {
+    nameEl.classList.add('is-invalid');
+    nameErr.textContent = 'Category Name must be between 2 and 80 characters.';
+    nameErr.classList.add('is-visible');
+    bad = true;
+  } else if (currentCategories.some(c => String(c.name || '').trim().toLowerCase() === name.toLowerCase())) {
+    nameEl.classList.add('is-invalid');
+    nameErr.textContent = `A category named "${name}" already exists.`;
+    nameErr.classList.add('is-visible');
+    bad = true;
+  }
+
+  if (!Number.isInteger(order) || order < 1 || order > 9999) {
+    orderEl.classList.add('is-invalid');
+    ordErr.textContent = 'Sort Order must be a whole number between 1 and 9,999.';
+    ordErr.classList.add('is-visible');
+    bad = true;
+  }
+
+  if (bad) {
+    (nameEl.classList.contains('is-invalid') ? nameEl : orderEl).focus();
+    return;
+  }
 
   const btn = document.getElementById('btn-save-new-cat');
   btn.disabled = true;
@@ -333,10 +381,19 @@ async function handleAddCategory(e) {
       window.showAdminFlash('success', res.message || `Category "${name}" created successfully.`);
       await loadCategories();
     } else {
-      alert((res && res.message) || 'Failed to create category.');
+      const msg = (res && res.message) || 'Failed to create category.';
+      if (res && res.field === 'name') {
+        nameEl.classList.add('is-invalid');
+        nameErr.textContent = msg;
+        nameErr.classList.add('is-visible');
+      } else {
+        formErr.textContent = msg;
+        formErr.classList.add('is-visible');
+      }
     }
   } catch (err) {
-    alert(err.message || 'Error creating category.');
+    formErr.textContent = err.message || 'Error creating category.';
+    formErr.classList.add('is-visible');
   } finally {
     btn.disabled = false;
     btn.innerText = 'Save Category';

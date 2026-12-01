@@ -671,6 +671,196 @@
     obs.observe(sidebar, { attributes: true, attributeFilter: ['class'] });
   }
 
+  // ─────────────────────────────────────────────────────────────
+  // Admin-Wide Calendar Date Picker Modal (Timezone-Safe YYYY-MM-DD)
+  // ─────────────────────────────────────────────────────────────
+  function parseYMD(str) {
+    if (!str || !/^\d{4}-\d{2}-\d{2}$/.test(str)) return null;
+    const [y, m, d] = str.split('-').map(Number);
+    return { y, m: m - 1, d };
+  }
+
+  function formatYMD(y, mZeroBased, d) {
+    return `${y}-${String(mZeroBased + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+  }
+
+  window.openAdminDatePicker = function (inputEl) {
+    if (!inputEl || inputEl.disabled || inputEl.readOnly) return;
+    const existing = document.getElementById('icdAdminDatePicker');
+    if (existing) existing.remove();
+
+    const now = new Date();
+    const todayStr = formatYMD(now.getFullYear(), now.getMonth(), now.getDate());
+    const minStr = inputEl.getAttribute('min') || '';
+    const maxStr = inputEl.getAttribute('max') || '';
+
+    let selectedStr = /^\d{4}-\d{2}-\d{2}$/.test(inputEl.value) ? inputEl.value : '';
+    const initial = parseYMD(selectedStr) || { y: now.getFullYear(), m: now.getMonth(), d: now.getDate() };
+    let viewYear = initial.y;
+    let viewMonth = initial.m;
+
+    const triggerEl = document.activeElement;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+
+    const hostDialog = inputEl.closest('dialog[open]');
+    const mountRoot = hostDialog || document.body;
+
+    const backdrop = document.createElement('div');
+    backdrop.id = 'icdAdminDatePicker';
+    backdrop.className = 'icd-datepicker-backdrop';
+    backdrop.innerHTML =
+      '<div class="icd-datepicker-card" role="dialog" aria-modal="true" aria-labelledby="icdDpTitle">' +
+        '<div class="icd-dp-header">' +
+          '<h3 id="icdDpTitle" style="margin:0;font-size:16px;font-weight:700;color:#0F172A;">Select Date</h3>' +
+          '<button type="button" id="icdDpClose" aria-label="Close calendar" style="background:none;border:none;font-size:20px;line-height:1;color:#64748B;cursor:pointer;padding:2px 6px;">&times;</button>' +
+        '</div>' +
+        '<div class="icd-dp-nav">' +
+          '<button type="button" id="icdDpPrev" class="icd-dp-nav-btn" aria-label="Previous month">' +
+            '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m15 18-6-6 6-6"/></svg>' +
+          '</button>' +
+          '<strong id="icdDpMonthLabel" style="font-size:14.5px;font-weight:700;color:#1E293B;"></strong>' +
+          '<button type="button" id="icdDpNext" class="icd-dp-nav-btn" aria-label="Next month">' +
+            '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m9 18 6-6-6-6"/></svg>' +
+          '</button>' +
+        '</div>' +
+        '<div class="icd-dp-weekdays" aria-hidden="true">' +
+          '<span>S</span><span>M</span><span>T</span><span>W</span><span>T</span><span>F</span><span>S</span>' +
+        '</div>' +
+        '<div id="icdDpGrid" class="icd-dp-grid" role="grid"></div>' +
+        '<div style="display:flex;justify-content:space-between;align-items:center;margin-top:16px;padding-top:12px;border-top:1px solid #E2E8F0;gap:8px;">' +
+          '<button type="button" id="icdDpClear" class="btn btn-outline btn-sm" style="font-size:12px;padding:6px 12px;">Clear</button>' +
+          '<div style="display:flex;gap:8px;">' +
+            '<button type="button" id="icdDpCancel" class="btn btn-outline btn-sm" style="font-size:12.5px;padding:6px 14px;">Cancel</button>' +
+            '<button type="button" id="icdDpConfirm" class="btn btn-primary btn-sm" style="font-size:12.5px;padding:6px 16px;">Confirm Date</button>' +
+          '</div>' +
+        '</div>' +
+      '</div>';
+
+    mountRoot.appendChild(backdrop);
+
+    const monthNames = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+    const monthLabel = backdrop.querySelector('#icdDpMonthLabel');
+    const grid = backdrop.querySelector('#icdDpGrid');
+
+    function renderMonth() {
+      monthLabel.textContent = `${monthNames[viewMonth]} ${viewYear}`;
+      const firstDow = new Date(viewYear, viewMonth, 1).getDay();
+      const daysInMonth = new Date(viewYear, viewMonth + 1, 0).getDate();
+      grid.innerHTML = '';
+
+      for (let i = 0; i < firstDow; i++) {
+        const blank = document.createElement('span');
+        blank.setAttribute('aria-hidden', 'true');
+        grid.appendChild(blank);
+      }
+
+      for (let d = 1; d <= daysInMonth; d++) {
+        const ymd = formatYMD(viewYear, viewMonth, d);
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'icd-dp-day';
+        btn.textContent = String(d);
+        btn.setAttribute('aria-label', ymd);
+        if (ymd === todayStr) btn.classList.add('is-today');
+        if (ymd === selectedStr) btn.classList.add('is-selected');
+        if ((minStr && ymd < minStr) || (maxStr && ymd > maxStr)) {
+          btn.disabled = true;
+        } else {
+          btn.addEventListener('click', function () {
+            selectedStr = ymd;
+            renderMonth();
+          });
+        }
+        grid.appendChild(btn);
+      }
+    }
+
+    function closePicker() {
+      document.removeEventListener('keydown', onKey, true);
+      backdrop.remove();
+      document.body.style.overflow = prevOverflow;
+      if (triggerEl && typeof triggerEl.focus === 'function') {
+        try { triggerEl.focus(); } catch (e) { }
+      }
+    }
+
+    function onKey(e) {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        e.stopPropagation();
+        closePicker();
+      }
+    }
+
+    document.addEventListener('keydown', onKey, true);
+    backdrop.addEventListener('click', function (e) {
+      if (e.target === backdrop) closePicker();
+    });
+    backdrop.querySelector('#icdDpClose').addEventListener('click', closePicker);
+    backdrop.querySelector('#icdDpCancel').addEventListener('click', closePicker);
+    backdrop.querySelector('#icdDpPrev').addEventListener('click', function () {
+      viewMonth--;
+      if (viewMonth < 0) { viewMonth = 11; viewYear--; }
+      renderMonth();
+    });
+    backdrop.querySelector('#icdDpNext').addEventListener('click', function () {
+      viewMonth++;
+      if (viewMonth > 11) { viewMonth = 0; viewYear++; }
+      renderMonth();
+    });
+    backdrop.querySelector('#icdDpClear').addEventListener('click', function () {
+      inputEl.value = '';
+      inputEl.dispatchEvent(new Event('input', { bubbles: true }));
+      inputEl.dispatchEvent(new Event('change', { bubbles: true }));
+      closePicker();
+    });
+    backdrop.querySelector('#icdDpConfirm').addEventListener('click', function () {
+      if (selectedStr) {
+        inputEl.value = selectedStr;
+        inputEl.dispatchEvent(new Event('input', { bubbles: true }));
+        inputEl.dispatchEvent(new Event('change', { bubbles: true }));
+      }
+      closePicker();
+    });
+
+    renderMonth();
+    backdrop.querySelector('#icdDpConfirm').focus();
+  };
+
+  function initAdminDatePickers() {
+    document.querySelectorAll('.admin-content input[type="date"], dialog input[type="date"]').forEach(function (inp) {
+      if (inp.dataset.icdDateBound) return;
+      inp.dataset.icdDateBound = '1';
+
+      if (!inp.parentElement.classList.contains('admin-date-wrap')) {
+        const wrap = document.createElement('span');
+        wrap.className = 'admin-date-wrap';
+        if (inp.style.width && inp.style.width !== '100%') {
+          wrap.style.width = 'auto';
+        }
+        inp.parentNode.insertBefore(wrap, inp);
+        wrap.appendChild(inp);
+
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'admin-date-trigger';
+        btn.setAttribute('aria-label', 'Open calendar date picker');
+        btn.innerHTML = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>';
+        btn.addEventListener('click', function (e) {
+          e.preventDefault();
+          window.openAdminDatePicker(inp);
+        });
+        wrap.appendChild(btn);
+      }
+
+      inp.addEventListener('click', function (e) {
+        e.preventDefault();
+        window.openAdminDatePicker(inp);
+      });
+    });
+  }
+
   document.addEventListener('DOMContentLoaded', function () {
     if (checkAdminSession()) {
       setupAdminNav();
@@ -678,6 +868,7 @@
       initLogoutModal();
       initGlobalDialogUX();
       initPortalSidebarDrawerUX();
+      initAdminDatePickers();
     }
   });
 

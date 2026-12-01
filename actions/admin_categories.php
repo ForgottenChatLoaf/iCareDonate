@@ -50,13 +50,25 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     try {
         switch ($action) {
             case 'create':
-                if ($name === '' || mb_strlen($name) < 2) {
+                if ($name === '' || mb_strlen($name) < 2 || mb_strlen($name) > 80) {
                     http_response_code(422);
-                    echo json_encode(['success' => false, 'message' => 'Please provide a category name (at least 2 characters).']);
+                    echo json_encode(['success' => false, 'field' => 'name', 'message' => 'Category name must be between 2 and 80 characters.']);
+                    exit;
+                }
+                if ($order < 1 || $order > 9999) {
+                    http_response_code(422);
+                    echo json_encode(['success' => false, 'field' => 'sort_order', 'message' => 'Sort order must be between 1 and 9,999.']);
                     exit;
                 }
 
                 $slug = strtolower(trim(preg_replace('/[^A-Za-z0-9-]+/', '-', $name), '-'));
+                $dupStmt = $pdo->prepare('SELECT id FROM categories WHERE LOWER(name) = LOWER(:name) OR slug = :slug LIMIT 1');
+                $dupStmt->execute([':name' => $name, ':slug' => $slug]);
+                if ($dupStmt->fetch()) {
+                    http_response_code(409);
+                    echo json_encode(['success' => false, 'field' => 'name', 'message' => "A category named \"{$name}\" already exists."]);
+                    exit;
+                }
 
                 $stmt = $pdo->prepare('
                     INSERT INTO categories (name, slug, description, sort_order, is_active, created_at)

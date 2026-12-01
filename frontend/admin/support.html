@@ -190,27 +190,30 @@
       <!-- TAB 1: SUPPORT CONVERSATIONS INBOX -->
       <div id="conversationsTabPanel">
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:18px;flex-wrap:wrap;gap:12px;">
-          <div style="display:flex;gap:8px;flex-wrap:wrap;" id="convFilterGroup">
-            <button type="button" class="btn btn-primary btn-sm" onclick="filterConversations('all')" id="cflt-all">All</button>
-            <button type="button" class="btn btn-soft btn-sm" onclick="filterConversations('waiting_support')" id="cflt-waiting_support">Needs Reply</button>
-            <button type="button" class="btn btn-soft btn-sm" onclick="filterConversations('waiting_user')" id="cflt-waiting_user">Waiting User</button>
-            <button type="button" class="btn btn-soft btn-sm" onclick="filterConversations('resolved')" id="cflt-resolved">Resolved</button>
-            <button type="button" class="btn btn-soft btn-sm" onclick="filterConversations('closed')" id="cflt-closed">Closed</button>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;" id="convFilterGroup">
+            <button type="button" class="btn btn-primary btn-sm" style="height:36px;" onclick="filterConversations('all')" id="cflt-all">All</button>
+            <button type="button" class="btn btn-soft btn-sm" style="height:36px;" onclick="filterConversations('waiting_support')" id="cflt-waiting_support">Needs Reply</button>
+            <button type="button" class="btn btn-soft btn-sm" style="height:36px;" onclick="filterConversations('waiting_user')" id="cflt-waiting_user">Waiting User</button>
+            <button type="button" class="btn btn-soft btn-sm" style="height:36px;" onclick="filterConversations('resolved')" id="cflt-resolved">Resolved</button>
+            <button type="button" class="btn btn-soft btn-sm" style="height:36px;" onclick="filterConversations('closed')" id="cflt-closed">Closed</button>
           </div>
-          <div style="display:flex;gap:10px;align-items:center;">
+          <div style="display:flex;gap:12px;align-items:center;flex-wrap:nowrap;">
             <input type="search" id="convSearchInput" class="form-input" placeholder="Search subject, user..." style="height:36px;font-size:13px;min-width:220px;" oninput="debounceLoadConversations()">
-            <span style="font-size:13px;color:var(--color-text-muted);" id="convCountLabel">Loading...</span>
+            <span style="font-size:13px;color:var(--color-text-muted);white-space:nowrap;font-weight:600;" id="convCountLabel">Loading...</span>
           </div>
         </div>
 
-        <div style="display:grid;grid-template-columns:1fr 1.35fr;gap:20px;align-items:start;" id="convInboxGrid">
-          <div id="convListContainer" style="display:flex;flex-direction:column;gap:10px;">
-            <div style="padding:32px;text-align:center;color:#64748B;background:#fff;border:1px solid #E2E8F0;border-radius:12px;">Loading support conversations...</div>
+        <div style="display:grid;grid-template-columns:1fr 1.35fr;gap:20px;align-items:stretch;" id="convInboxGrid">
+          <div id="convListContainer" style="display:flex;flex-direction:column;gap:10px;min-height:clamp(380px, 54vh, 560px);">
+            <div style="flex:1;display:flex;align-items:center;justify-content:center;padding:36px 24px;text-align:center;color:#64748B;background:#fff;border:1px solid #E2E8F0;border-radius:12px;">Loading support conversations...</div>
           </div>
-          <div id="convThreadContainer" style="background:#fff;border:1px solid #E2E8F0;border-radius:12px;padding:22px;min-height:360px;">
-            <div style="padding:48px 20px;text-align:center;color:#64748B;">
-              <div style="font-weight:700;color:#1E293B;margin-bottom:6px;">Select a Conversation</div>
-              <div style="font-size:13px;">Choose a thread from the left to view messages, reply, add internal notes, assign, or escalate.</div>
+          <div id="convThreadContainer" style="background:#fff;border:1px solid #E2E8F0;border-radius:12px;padding:24px;min-height:clamp(380px, 54vh, 560px);display:flex;flex-direction:column;justify-content:center;">
+            <div style="padding:40px 24px;text-align:center;color:#64748B;">
+              <div style="width:48px;height:48px;border-radius:50%;background:#F1F5F9;color:#64748B;display:flex;align-items:center;justify-content:center;margin:0 auto 14px;">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+              </div>
+              <div style="font-weight:700;color:#1E293B;margin-bottom:6px;font-size:15px;">Conversations will appear here once users contact support.</div>
+              <div style="font-size:13px;max-width:340px;margin:0 auto;line-height:1.5;">New user inquiries and support threads will be listed on the left for triage and reply.</div>
             </div>
           </div>
         </div>
@@ -441,10 +444,42 @@ async function loadConversations(silent = false) {
     badge.style.display = totalUnread > 0 ? 'inline-block' : 'none';
   }
 
+  const threadEl = document.getElementById('convThreadContainer');
   if (!listEl) return;
   if (adminConversations.length === 0) {
-    listEl.innerHTML = `<div style="padding:36px 20px;text-align:center;color:#64748B;background:#fff;border:1px solid #E2E8F0;border-radius:12px;">No support conversations match this filter.</div>`;
+    const isAllNoSearch = (convFilter === 'all' && !q);
+    const listEmptyMsg = isAllNoSearch
+      ? 'No support conversations yet.'
+      : 'No conversations match this filter.';
+    listEl.innerHTML = `
+      <div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:48px 24px;text-align:center;color:#64748B;background:#fff;border:1px solid #E2E8F0;border-radius:12px;">
+        <div style="width:44px;height:44px;border-radius:50%;background:#F1F5F9;color:#64748B;display:flex;align-items:center;justify-content:center;margin-bottom:12px;">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/></svg>
+        </div>
+        <div style="font-weight:700;color:#1E293B;font-size:14.5px;margin-bottom:4px;">${escapeHtml(listEmptyMsg)}</div>
+        <div style="font-size:12.5px;color:#64748B;">${isAllNoSearch ? 'Incoming support threads will appear in this inbox.' : 'Try clearing your search or choosing another status filter.'}</div>
+      </div>`;
+    if (threadEl && !activeConvId) {
+      threadEl.style.justifyContent = 'center';
+      threadEl.innerHTML = `
+        <div style="padding:48px 24px;text-align:center;color:#64748B;">
+          <div style="width:48px;height:48px;border-radius:50%;background:#F1F5F9;color:#64748B;display:flex;align-items:center;justify-content:center;margin:0 auto 14px;">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+          </div>
+          <div style="font-weight:700;color:#1E293B;margin-bottom:6px;font-size:15px;">Conversations will appear here once users contact support.</div>
+          <div style="font-size:13px;max-width:340px;margin:0 auto;line-height:1.5;">When a community member starts a support chat, you can view messages, reply, assign, or escalate here.</div>
+        </div>`;
+    }
     return;
+  }
+
+  if (threadEl && !activeConvId) {
+    threadEl.style.justifyContent = 'center';
+    threadEl.innerHTML = `
+      <div style="padding:48px 24px;text-align:center;color:#64748B;">
+        <div style="font-weight:700;color:#1E293B;margin-bottom:6px;font-size:15px;">Select a Conversation</div>
+        <div style="font-size:13px;">Choose a thread from the left to view messages, reply, add internal notes, assign, or escalate.</div>
+      </div>`;
   }
 
   listEl.innerHTML = adminConversations.map(c => {
@@ -477,6 +512,7 @@ async function openConversation(convId) {
 
   const panel = document.getElementById('convThreadContainer');
   if (!panel) return;
+  panel.style.justifyContent = 'flex-start';
   panel.innerHTML = `<div class="icd-skeleton-card"><div class="icd-skeleton icd-skeleton-line icd-skeleton-line--short"></div><div class="icd-skeleton icd-skeleton-line icd-skeleton-line--full"></div><div class="icd-skeleton icd-skeleton-line icd-skeleton-line--med"></div></div>`;
 
   try {

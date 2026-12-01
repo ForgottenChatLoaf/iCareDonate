@@ -947,3 +947,230 @@ dialog#archive-dialog::backdrop {
   margin-bottom: 20px;
   scrollbar-width: thin;
 }
+
+/* ============================================================
+   ADMIN PORTAL UPDATE 2.0 — ADMIN-SCOPED DROPDOWNS, MODALS & DATE PICKER
+   ============================================================ */
+
+/* Admin-wide standardized native select controls */
+.admin-content select,
+.admin-modal-card select,
+dialog.admin-modal select,
+dialog select {
+  appearance: none !important;
+  -webkit-appearance: none !important;
+  -moz-appearance: none !important;
+  background-color: #FFFFFF;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%231F4FA3' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") !important;
+  background-repeat: no-repeat !important;
+  background-position: right 10px center !important;
+  background-size: 15px 15px !important;
+  padding-right: 34px !important;
+  padding-left: 12px;
+  border: 1px solid #CBD5E1;
+  border-radius: 8px;
+  color: #1E293B;
+  font-family: inherit;
+  font-weight: 500;
+  cursor: pointer;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease;
+}
+
+.admin-content select:hover:not(:disabled),
+.admin-modal-card select:hover:not(:disabled),
+dialog select:hover:not(:disabled) {
+  border-color: #94A3B8;
+}
+
+.admin-content select:focus-visible,
+.admin-modal-card select:focus-visible,
+dialog select:focus-visible {
+  outline: none;
+  border-color: #1F4FA3 !important;
+  box-shadow: 0 0 0 3px rgba(31, 79, 163, 0.16) !important;
+}
+
+.admin-content select:disabled,
+.admin-modal-card select:disabled,
+dialog select:disabled {
+  background-color: #F1F5F9 !important;
+  color: #94A3B8 !important;
+  cursor: not-allowed;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2394A3B8' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") !important;
+}
+
+.admin-content select.is-invalid,
+.admin-modal-card select.is-invalid,
+dialog select.is-invalid {
+  border-color: #DC2626 !important;
+  background-color: #FEF2F2 !important;
+  box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.15) !important;
+}
+
+/* Admin Date Input Wrapper & Calendar Trigger */
+.admin-date-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  width: 100%;
+}
+
+.admin-date-wrap input[type="date"] {
+  padding-right: 36px !important;
+  cursor: pointer;
+}
+
+.admin-date-wrap input[type="date"]::-webkit-calendar-picker-indicator {
+  opacity: 0;
+  pointer-events: none;
+  position: absolute;
+  right: 0;
+}
+
+.admin-date-trigger {
+  position: absolute;
+  right: 8px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 24px;
+  height: 24px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  background: transparent;
+  color: #1F4FA3;
+  cursor: pointer;
+  border-radius: 6px;
+  padding: 0;
+}
+
+.admin-date-trigger:hover {
+  background: #EFF6FF;
+}
+
+/* Admin Date Picker Modal */
+.icd-datepicker-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 10000;
+  background: rgba(15, 23, 42, 0.56);
+  backdrop-filter: blur(2px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+
+.icd-datepicker-card {
+  background: #FFFFFF;
+  border: 1px solid #E2E8F0;
+  border-radius: 14px;
+  max-width: 360px;
+  width: 100%;
+  padding: 20px;
+  box-shadow: 0 24px 48px rgba(15, 23, 42, 0.28);
+}
+
+.icd-dp-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 14px;
+}
+
+.icd-dp-nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 12px;
+  gap: 8px;
+}
+
+.icd-dp-nav-btn {
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  border: 1px solid #E2E8F0;
+  background: #F8FAFC;
+  color: #1E293B;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.icd-dp-nav-btn:hover {
+  background: #EFF6FF;
+  border-color: #BFDBFE;
+  color: #1F4FA3;
+}
+
+.icd-dp-weekdays,
+.icd-dp-grid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 4px;
+  text-align: center;
+}
+
+.icd-dp-weekdays {
+  font-size: 11px;
+  font-weight: 700;
+  color: #64748B;
+  margin-bottom: 6px;
+}
+
+.icd-dp-day {
+  height: 36px;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  background: transparent;
+  font-size: 13px;
+  font-weight: 500;
+  color: #1E293B;
+  cursor: pointer;
+}
+
+.icd-dp-day:hover:not(:disabled) {
+  background: #EFF6FF;
+  color: #1F4FA3;
+}
+
+.icd-dp-day.is-today {
+  border-color: #93C5FD;
+  font-weight: 700;
+  color: #1F4FA3;
+}
+
+.icd-dp-day.is-selected {
+  background: #1F4FA3 !important;
+  color: #FFFFFF !important;
+  font-weight: 700;
+}
+
+.icd-dp-day:disabled {
+  color: #CBD5E1;
+  cursor: not-allowed;
+}
+
+/* Standardized Admin Form Helper & Error Text */
+.admin-field-help {
+  font-size: 12px;
+  color: #64748B;
+  margin-top: 4px;
+  line-height: 1.45;
+  display: block;
+}
+
+.admin-field-error {
+  font-size: 12px;
+  color: #DC2626;
+  font-weight: 600;
+  margin-top: 4px;
+  display: none;
+}
+
+.admin-field-error.is-visible {
+  display: block;
+}

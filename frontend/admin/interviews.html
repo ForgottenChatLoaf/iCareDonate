@@ -265,6 +265,61 @@
   </div>
 </dialog>
 
+<!-- RECORD OUTCOME MODAL -->
+<dialog id="outcome-dialog" class="admin-modal" aria-labelledby="outcomeModalTitle">
+  <div class="admin-modal-card">
+    <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:14px;">
+      <div>
+        <h2 id="outcomeModalTitle" style="font-size:18px;font-weight:700;margin:0 0 4px;color:#0F172A;">Record Interview Outcome</h2>
+        <div id="outcome-meta" style="font-size:13px;color:#475569;font-weight:500;">Beneficiary: &mdash;</div>
+      </div>
+      <button type="button" onclick="closeOutcomeModal()" aria-label="Close modal" style="background:none;border:none;font-size:20px;line-height:1;color:#64748B;cursor:pointer;padding:2px 6px;">&times;</button>
+    </div>
+
+    <form id="outcome-form" onsubmit="handleOutcomeSubmit(event)" novalidate>
+      <input type="hidden" id="outcome-interview-id" value="">
+
+      <div style="margin-bottom:16px;">
+        <div style="font-size:12.5px;font-weight:700;color:#1E293B;margin-bottom:8px;">Select interview outcome <span style="color:#DC2626;">*</span></div>
+        <div style="display:flex;flex-direction:column;gap:8px;" role="radiogroup" aria-label="Interview outcome options">
+          <label style="display:flex;align-items:flex-start;gap:10px;padding:11px 13px;border:1px solid #E2E8F0;border-radius:10px;cursor:pointer;background:#F8FAFC;">
+            <input type="radio" name="interview_outcome" value="verified" style="margin-top:3px;accent-color:#1F4FA3;">
+            <span>
+              <strong style="display:block;font-size:13.5px;color:#0F172A;">Verified</strong>
+              <span style="font-size:12px;color:#64748B;">Interview completed and verification requirements satisfied.</span>
+            </span>
+          </label>
+          <label style="display:flex;align-items:flex-start;gap:10px;padding:11px 13px;border:1px solid #E2E8F0;border-radius:10px;cursor:pointer;background:#F8FAFC;">
+            <input type="radio" name="interview_outcome" value="further_review" style="margin-top:3px;accent-color:#1F4FA3;">
+            <span>
+              <strong style="display:block;font-size:13.5px;color:#0F172A;">Further Review</strong>
+              <span style="font-size:12px;color:#64748B;">Additional information or review is necessary.</span>
+            </span>
+          </label>
+          <label style="display:flex;align-items:flex-start;gap:10px;padding:11px 13px;border:1px solid #E2E8F0;border-radius:10px;cursor:pointer;background:#F8FAFC;">
+            <input type="radio" name="interview_outcome" value="not_verified" style="margin-top:3px;accent-color:#1F4FA3;">
+            <span>
+              <strong style="display:block;font-size:13.5px;color:#0F172A;">Not Verified</strong>
+              <span style="font-size:12px;color:#64748B;">Verification requirements were not satisfied.</span>
+            </span>
+          </label>
+        </div>
+        <div id="outcome-radio-err" class="admin-field-error" role="alert">Please select an interview outcome before saving.</div>
+      </div>
+
+      <div style="margin-bottom:18px;">
+        <label for="outcome-notes" style="display:block;font-size:12.5px;font-weight:600;color:#1E293B;margin-bottom:5px;">Additional interview notes (optional)</label>
+        <textarea id="outcome-notes" class="form-input" rows="3" maxlength="500" placeholder="Enter relevant observations..." style="width:100%;font-size:13px;padding:9px 12px;"></textarea>
+      </div>
+
+      <div style="display:flex;justify-content:flex-end;gap:10px;padding-top:12px;border-top:1px solid #E2E8F0;">
+        <button type="button" class="btn btn-outline" onclick="closeOutcomeModal()" style="font-size:13px;padding:7px 16px;">Cancel</button>
+        <button type="submit" id="btn-save-outcome" class="btn btn-primary" style="font-size:13px;padding:7px 20px;">Save Outcome</button>
+      </div>
+    </form>
+  </div>
+</dialog>
+
 <script src="../js/mock-data.js"></script>
 <script src="../js/admin-portal.js?v=ux3"></script>
 <script>
@@ -279,15 +334,60 @@
   }
 
   function recordOutcome(id) {
-    const outcome = prompt('Record Interview Outcome: Enter "verified", "further_review", or "not_verified":', 'verified');
-    if (outcome) {
-      const badge = document.getElementById(`outcome-${id}`);
-      if (badge) {
-        badge.className = outcome === 'verified' ? 'badge badge-success' : 'badge badge-danger';
-        badge.textContent = outcome.toUpperCase();
-      }
-      window.showAdminFlash('success', `Interview #${id} outcome recorded as ${outcome}.`);
+    const dlg = document.getElementById('outcome-dialog');
+    if (!dlg) return;
+    document.getElementById('outcome-interview-id').value = String(id);
+    const badge = document.getElementById(`outcome-${id}`);
+    const row = badge ? badge.closest('tr') : null;
+    const beneficiary = row && row.children[1] ? (row.children[1].querySelector('div')?.textContent.trim() || 'Beneficiary') : 'Beneficiary';
+    const refCode = row && row.children[0] ? row.children[0].textContent.trim() : `INT-${id}`;
+    document.getElementById('outcome-meta').textContent = `Beneficiary: ${beneficiary} · ${refCode}`;
+
+    document.querySelectorAll('input[name="interview_outcome"]').forEach(r => { r.checked = (r.value === 'verified'); });
+    document.getElementById('outcome-notes').value = '';
+    const errEl = document.getElementById('outcome-radio-err');
+    if (errEl) errEl.classList.remove('is-visible');
+    const saveBtn = document.getElementById('btn-save-outcome');
+    if (saveBtn) { saveBtn.disabled = false; saveBtn.textContent = 'Save Outcome'; }
+    dlg.showModal();
+  }
+
+  function closeOutcomeModal() {
+    const dlg = document.getElementById('outcome-dialog');
+    if (dlg && dlg.open) dlg.close();
+  }
+
+  function handleOutcomeSubmit(e) {
+    e.preventDefault();
+    const id = document.getElementById('outcome-interview-id').value;
+    const chosen = document.querySelector('input[name="interview_outcome"]:checked');
+    const errEl = document.getElementById('outcome-radio-err');
+    if (!chosen) {
+      if (errEl) errEl.classList.add('is-visible');
+      return;
     }
+    if (errEl) errEl.classList.remove('is-visible');
+
+    const outcome = chosen.value;
+    const notes = (document.getElementById('outcome-notes').value || '').trim();
+    const saveBtn = document.getElementById('btn-save-outcome');
+    if (saveBtn) { saveBtn.disabled = true; saveBtn.textContent = 'Saving...'; }
+
+    const labelMap = {
+      verified:       { text: 'Verified',       cls: 'badge badge-success' },
+      further_review: { text: 'Further Review', cls: 'badge badge-warning' },
+      not_verified:   { text: 'Not Verified',   cls: 'badge badge-danger' }
+    };
+    const meta = labelMap[outcome] || labelMap.verified;
+    const badge = document.getElementById(`outcome-${id}`);
+    if (badge) {
+      badge.className = meta.cls;
+      badge.textContent = meta.text;
+      if (notes) badge.title = notes;
+    }
+    closeOutcomeModal();
+    if (saveBtn) { saveBtn.disabled = false; saveBtn.textContent = 'Save Outcome'; }
+    window.showAdminFlash('success', `Interview #${id} outcome recorded as ${meta.text}.`);
   }
 </script>
 
