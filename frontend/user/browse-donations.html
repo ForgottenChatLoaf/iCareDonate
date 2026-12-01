@@ -201,10 +201,10 @@
           <div style="min-width:145px;">
             <select id="browse-condition" class="portal-select portal-filter-select">
               <option value="all">Any Condition</option>
-              <option value="New">Brand New</option>
-              <option value="Like New">Like New</option>
-              <option value="Good">Good Condition</option>
-              <option value="Fair">Fair Condition</option>
+              <option value="new">Brand New</option>
+              <option value="like_new">Like New</option>
+              <option value="good">Good</option>
+              <option value="fair">Fair</option>
             </select>
           </div>
 
@@ -419,7 +419,11 @@
       let items = Array.isArray(data.donations) ? data.donations : [];
 
       if (condFilter && condFilter !== 'all') {
-        items = items.filter(it => (it.condition_type || it.item_condition || '').toLowerCase().includes(condFilter.toLowerCase()));
+        const normFilter = condFilter.toLowerCase().replace(/[\s_]+/g, '_');
+        items = items.filter(it => {
+          const rawCond = (it.condition_type || it.item_condition || '').toLowerCase().replace(/[\s_]+/g, '_');
+          return rawCond === normFilter || rawCond.includes(normFilter);
+        });
       }
 
       activeBrowseItems = items;
@@ -466,7 +470,7 @@
             </p>
             <div style="font-size:12px;color:#475569;display:flex;flex-direction:column;gap:4px;margin-bottom:16px;background:#F8FAFC;padding:10px 12px;border-radius:8px;">
               <div>Available: <strong>${item.quantity_total || item.quantity || 1} ${escapeHtml(item.unit || 'units')}</strong></div>
-              <div>Condition: <strong>${escapeHtml(item.condition_type || item.item_condition || 'Good')}</strong></div>
+              <div>Condition: <strong>${escapeHtml(condLabel(item.condition_type || item.item_condition))}</strong></div>
               <div>Location: <strong>${escapeHtml(item.pickup_barangay ? item.pickup_barangay + ', ' : '')}${escapeHtml(item.pickup_city || 'Metro Manila')}</strong></div>
             </div>
             <div>
@@ -505,8 +509,19 @@
   let lastFocusedElement = null;
 
   function condLabel(c) {
-    const m = { new: 'Brand New', like_new: 'Like New', good: 'Good Condition', fair: 'Fair Condition', poor: 'Needs Repair' };
-    return m[c] || c || 'Good Condition';
+    const key = String(c || '').trim().toLowerCase().replace(/[\s-]+/g, '_');
+    const m = {
+      new: 'Brand New',
+      brand_new: 'Brand New',
+      like_new: 'Like New',
+      good: 'Good',
+      good_condition: 'Good',
+      fair: 'Fair',
+      fair_condition: 'Fair',
+      poor: 'Needs Repair',
+      needs_repair: 'Needs Repair'
+    };
+    return m[key] || (c ? String(c).replace(/_/g, ' ').replace(/\b\w/g, ch => ch.toUpperCase()) : 'Good');
   }
 
   function formatPickup(m) {

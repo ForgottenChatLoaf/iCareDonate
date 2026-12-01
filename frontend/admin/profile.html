@@ -444,7 +444,7 @@ async function handleProfileSave(e) {
   const email = document.getElementById('prof-email').value.trim();
   const phone = document.getElementById('prof-phone').value.trim();
   const dept  = document.getElementById('prof-dept').value.trim();
-  const namePattern = /^[\p{L}\s.'-]+$/u;
+  const namePattern = /^[\p{L}\s.'\u2018\u2019-]+$/u;
   const deptPattern = /^[\p{L}\s.&'-]+$/u;
 
   if (!first || !last || !email) {

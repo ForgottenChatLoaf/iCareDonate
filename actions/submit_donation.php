@@ -128,7 +128,7 @@ if ($unit === '' || !in_array($unit, $allowedUnits, true)) {
     $errors[] = 'Unit must be one of the following: pcs, packs, sets, or kg.';
 }
 
-if ($donorName === '' || mb_strlen($donorName) < 2 || mb_strlen($donorName) > 150 || !preg_match("/^[\p{L}\s.'-]+$/u", $donorName)) {
+if ($donorName === '' || mb_strlen($donorName) < 2 || mb_strlen($donorName) > 150 || !preg_match("/^[\p{L}\s.'\x{2018}\x{2019}-]+$/u", $donorName)) {
     $errors[] = 'Donor contact name must be 2–150 characters and contain only letters, spaces, periods, hyphens, or apostrophes.';
 }
 

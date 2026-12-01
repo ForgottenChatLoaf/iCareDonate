@@ -831,7 +831,7 @@
       const city     = cityEl.value.trim();
       const barangay = brgyEl.value.trim();
 
-      const namePattern = /^[\p{L}\s.'-]+$/u;
+      const namePattern = /^[\p{L}\s.'\u2018\u2019-]+$/u;
       const cityPattern = /^[\p{L}\p{N}\s.,'-]+$/u;
       const errors = [];
       const addErr = (el, label, msg) => {

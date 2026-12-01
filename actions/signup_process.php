@@ -84,7 +84,7 @@ if ($fullName === '') {
 }
 
 // ── 1. Validation ───────────────────────────────────────────────────────────
-$namePattern = "/^[\p{L}\s.'-]+$/u";
+$namePattern = "/^[\p{L}\s.'\x{2018}\x{2019}-]+$/u";
 
 if ($firstName !== '' && (mb_strlen($firstName) > 100 || !preg_match($namePattern, $firstName))) {
     sendSignupResponse(false, 'First name must be 100 characters or fewer and contain only letters, spaces, periods, hyphens, or apostrophes.', '', null, $isJson);

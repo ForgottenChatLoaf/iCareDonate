@@ -453,6 +453,12 @@
     return div.innerHTML;
   }
 
+  function formatAdminCond(c) {
+    const k = String(c || '').trim().toLowerCase().replace(/[\s-]+/g, '_');
+    const m = { new: 'Brand New', brand_new: 'Brand New', like_new: 'Like New', good: 'Good', fair: 'Fair', poor: 'Needs Repair' };
+    return m[k] || (c ? String(c).replace(/_/g, ' ').replace(/\b\w/g, ch => ch.toUpperCase()) : 'Good');
+  }
+
   function renderDonations(items) {
     const container = document.getElementById('donations-list-container');
     if (!container) return;
@@ -508,7 +514,7 @@
 
               <div style="font-size:12.5px;color:var(--color-text);display:flex;gap:18px;flex-wrap:wrap;">
                 <div>Qty: <strong>${d.quantity_total || d.quantity || 1} ${escapeHtml(d.unit || 'items')}</strong></div>
-                <div>Condition: <strong>${escapeHtml(d.condition_type || d.condition_notes || 'Gently Used')}</strong></div>
+                <div>Condition: <strong>${escapeHtml(formatAdminCond(d.condition_type || d.condition_notes))}</strong></div>
                 <div>Pickup: <strong>${escapeHtml(d.pickup_method || 'Drop-off')} (${escapeHtml(d.pickup_city || d.location || 'Local')})</strong></div>
                 <div>Date: <strong>${(d.created_at || '').split(' ')[0]}</strong></div>
               </div>

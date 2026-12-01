@@ -436,7 +436,9 @@
     document.getElementById('donation-desc').textContent = currentDonation.description || 'No detailed description provided.';
     document.getElementById('spec-category').textContent = currentDonation.category_name || currentDonation.category || 'General';
     document.getElementById('spec-qty').textContent = `${currentDonation.quantity_total || currentDonation.quantity || 1} ${currentDonation.unit || 'item'}`;
-    document.getElementById('spec-condition').textContent = currentDonation.condition_type || currentDonation.condition_notes || 'Gently Used';
+    const condKey = String(currentDonation.condition_type || currentDonation.condition_notes || '').trim().toLowerCase().replace(/[\s-]+/g, '_');
+    const condMap = { new: 'Brand New', brand_new: 'Brand New', like_new: 'Like New', good: 'Good', fair: 'Fair', poor: 'Needs Repair' };
+    document.getElementById('spec-condition').textContent = condMap[condKey] || currentDonation.condition_type || currentDonation.condition_notes || 'Good';
     document.getElementById('spec-fulfillment').textContent = currentDonation.pickup_method || 'Drop-off / Handover';
 
     const locParts = [currentDonation.pickup_barangay, currentDonation.pickup_city].filter(Boolean);

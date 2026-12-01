@@ -615,7 +615,7 @@
         addErr(reasonEl, 'Reason & Purpose', 'Please describe the reason for your request (minimum 10 characters).');
       }
 
-      const namePattern = /^[\p{L}\s.'-]+$/u;
+      const namePattern = /^[\p{L}\s.'\u2018\u2019-]+$/u;
       const cityPattern = /^[\p{L}\p{N}\s.,'-]+$/u;
       if (!fullName || !namePattern.test(fullName)) {
         addErr(fullNameEl, 'Full Legal Name', 'Full legal name can only contain letters, spaces, periods, hyphens, and apostrophes.');

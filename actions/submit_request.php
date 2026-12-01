@@ -131,7 +131,7 @@ if ($requesterName === '') {
 
 // 4. Server-Side Validation: Personal & Contact Information
 $errors = [];
-$namePattern = "/^[\p{L}\s.'-]+$/u";
+$namePattern = "/^[\p{L}\s.'\x{2018}\x{2019}-]+$/u";
 $cityPattern = "/^[\p{L}\p{N}\s.,'-]+$/u";
 
 if ($requesterName === '' || mb_strlen($requesterName) < 2 || mb_strlen($requesterName) > 150 || !preg_match($namePattern, $requesterName)) {

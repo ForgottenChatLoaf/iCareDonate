@@ -258,7 +258,7 @@
     var ICD_IMG_BASE = ICD_ACTIONS_BASE || window.location.origin;
 
     function condLabel(c) {
-      const m = { new:'Brand New', like_new:'Like New', good:'Good Condition', fair:'Fair', poor:'Poor' };
+      const m = { new:'Brand New', like_new:'Like New', good:'Good', fair:'Fair', poor:'Needs Repair' };
       return m[c] || c || '';
     }
     function formatDate(s) {

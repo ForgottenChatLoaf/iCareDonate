@@ -411,7 +411,7 @@ function renderAdmins() {
       <tr style="border-bottom:1px solid var(--color-border-light);">
         <td style="padding:14px 16px;">
           <div style="display:flex;align-items:center;gap:12px;">
-            <div style="width:36px;height:36px;border-radius:50%;background:linear-gradient(135deg,#1F4FA3,#2563EB);display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:800;color:#fff;flex-shrink:0;">
+            <div style="width:36px;height:36px;border-radius:50%;background:linear-gradient(135deg,#1F4FA3,#3B6BC2);display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:800;color:#fff;flex-shrink:0;">
               ${escapeHtml(initials)}
             </div>
             <div>
@@ -465,7 +465,7 @@ async function handleEditAdmin(e) {
   const role  = document.getElementById('edit-adm-role').value;
   const phone = document.getElementById('edit-adm-phone').value.trim();
   const dept  = document.getElementById('edit-adm-dept').value.trim();
-  const namePattern = /^[\p{L}\s.'-]+$/u;
+  const namePattern = /^[\p{L}\s.'\u2018\u2019-]+$/u;
   const deptPattern = /^[\p{L}\s.&'-]+$/u;
   if (!namePattern.test(first) || !namePattern.test(last)) {
     window.showAdminFlash('error', 'First and last names must contain letters only.');
@@ -555,7 +555,7 @@ async function handleAddAdmin(e) {
   const email = document.getElementById('new-adm-email').value.trim();
   const role  = document.getElementById('new-adm-role').value;
   const pw    = document.getElementById('new-adm-pw').value;
-  const namePattern = /^[\p{L}\s.'-]+$/u;
+  const namePattern = /^[\p{L}\s.'\u2018\u2019-]+$/u;
   if (!namePattern.test(first) || !namePattern.test(last)) {
     window.showAdminFlash('error', 'First and last names must contain letters only.');
     return;

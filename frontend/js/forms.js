@@ -209,11 +209,11 @@
       message = input.type === 'checkbox' ? 'Please confirm this agreement before submitting.' : 'This field is required.';
     }
            // Name fields: letters, spaces, periods, hyphens, and apostrophes only (no numbers or symbols)
-    else if (val && (input.name === 'first_name' || input.name === 'last_name')) {
-      const namePattern = /^[\p{L}\s.'-]+$/u;
+    else if (val && (input.name === 'first_name' || input.name === 'last_name' || (input.name === 'name' && input.closest('#contact-inquiry-form, #contact-form')))) {
+      const namePattern = /^[\p{L}\s.'\u2018\u2019-]+$/u;
       if (!namePattern.test(val)) {
         isValid = false;
-        message = 'Only letters, spaces, periods, hyphens, and apostrophes are allowed.';
+        message = 'Only letters, spaces, periods, hyphens, and apostrophes are allowed (no numbers).';
       }
     }
 
@@ -289,14 +289,20 @@
       e.preventDefault();
 
       let isFormValid = true;
+      let firstInvalid = null;
       const inputs = form.querySelectorAll('input:not([type="hidden"]), select, textarea');
       inputs.forEach(input => {
         if (!validateField(input)) {
           isFormValid = false;
+          if (!firstInvalid) firstInvalid = input;
         }
       });
 
       if (!isFormValid) {
+        if (firstInvalid) {
+          firstInvalid.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          firstInvalid.focus({ preventScroll: true });
+        }
         if (window.ICD_MAIN) {
           window.ICD_MAIN.showToast('Validation Error', 'Please check the highlighted fields.', 'error');
         }

@@ -203,7 +203,7 @@
 
             <div class="form-group" style="margin-bottom:16px;">
               <label class="form-label" for="title">Donation Title / Item Name <span style="color:var(--coral, #E0553D);">*</span></label>
-              <input type="text" id="title" name="title" class="form-input" required placeholder="e.g. 5 Elementary School Backpacks with Notebooks">
+              <input type="text" id="title" name="title" class="form-input" required minlength="3" maxlength="150" placeholder="e.g. 5 Elementary School Backpacks with Notebooks">
             </div>
 
             <div style="display:grid;grid-template-columns:1.2fr 1fr;gap:16px;margin-bottom:16px;">
@@ -553,7 +553,7 @@
   // Handle Form Submit — uses FormData for multipart (required for file upload)
   const form = document.getElementById('post-donation-form');
   if (form) {
-    const NAME_REGEX = /^[\p{L}\s.'-]+$/u;
+    const NAME_REGEX = /^[\p{L}\s.'\u2018\u2019-]+$/u;
 
     function setOfferFieldError(el, msg) {
       if (!el) return;
@@ -622,6 +622,8 @@
       // Donation item title allows numbers (e.g., "iPhone 15", "Rice 5kg", "USB 3.0")
       if (!title || title.length < 3) {
         addErr(titleEl, 'Donation Title', 'Please provide a clear item title (at least 3 characters).');
+      } else if (title.length > 150) {
+        addErr(titleEl, 'Donation Title', 'Donation title must not exceed 150 characters.');
       }
       if (!category) {
         addErr(catEl, 'Category', 'Please select a category.');

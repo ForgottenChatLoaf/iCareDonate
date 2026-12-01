@@ -75,7 +75,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $allowedCreateRoles = ['admin', 'head_admin', 'donation_admin', 'campaign_admin', 'moderator', 'support_admin'];
         $assignedRole = in_array($reqRole, $allowedCreateRoles, true) ? $reqRole : 'donation_admin';
 
-        if ($name === '' || mb_strlen($name) < 2 || !preg_match("/^[\p{L}\s.'-]+$/u", $name) || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
+        if ($name === '' || mb_strlen($name) < 2 || !preg_match("/^[\p{L}\s.'\x{2018}\x{2019}-]+$/u", $name) || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
             http_response_code(422);
             echo json_encode(['success' => false, 'message' => 'Valid letter-only display name and email address are required.']);
             exit;
@@ -169,7 +169,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $department = trim((string)($payload['department'] ?? ($target['department'] ?? '')));
             $newRole    = strtolower(trim((string)($payload['role'] ?? $target['role'])));
 
-            if ($name === '' || mb_strlen($name) < 2 || !preg_match("/^[\p{L}\s.'-]+$/u", $name)) {
+            if ($name === '' || mb_strlen($name) < 2 || !preg_match("/^[\p{L}\s.'\x{2018}\x{2019}-]+$/u", $name)) {
                 http_response_code(422);
                 echo json_encode(['success' => false, 'message' => 'Administrator name must contain letters only (at least 2 characters).']);
                 exit;
@@ -264,7 +264,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $city      = trim((string)($payload['city'] ?? ($target['city'] ?? '')));
             $barangay  = trim((string)($payload['barangay'] ?? ($target['barangay'] ?? '')));
 
-            if ($name === '' || mb_strlen($name) < 2 || !preg_match("/^[\p{L}\s.'-]+$/u", $name)) {
+            if ($name === '' || mb_strlen($name) < 2 || !preg_match("/^[\p{L}\s.'\x{2018}\x{2019}-]+$/u", $name)) {
                 http_response_code(422);
                 echo json_encode(['success' => false, 'message' => 'User name must contain letters only (at least 2 characters).']);
                 exit;

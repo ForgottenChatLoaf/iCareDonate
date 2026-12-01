@@ -73,7 +73,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $lastName  = $getScalar($payload, 'last_name');
             $email     = array_key_exists('email', $payload) ? strtolower($getScalar($payload, 'email')) : '';
 
-            $namePattern = "/^[\p{L}\s.'-]+$/u";
+            $namePattern = "/^[\p{L}\s.'\x{2018}\x{2019}-]+$/u";
             $cityPattern = "/^[\p{L}\p{N}\s.,'-]+$/u";
             $deptPattern = "/^[\p{L}\s.&'-]+$/u";
 

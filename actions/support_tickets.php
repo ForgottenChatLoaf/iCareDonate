@@ -280,7 +280,7 @@ if ($method === 'POST') {
         } else {
             $userName  = trim((string)($payload['name'] ?? ''));
             $userEmail = trim((string)($payload['email'] ?? ''));
-            if ($userName === '' || mb_strlen($userName) < 2 || mb_strlen($userName) > 120 || !preg_match('/^[\p{L}\s.\'-]+$/u', $userName)) {
+            if ($userName === '' || mb_strlen($userName) < 2 || mb_strlen($userName) > 120 || !preg_match('/^[\p{L}\s.\'\x{2018}\x{2019}-]+$/u', $userName)) {
                 http_response_code(422);
                 echo json_encode(['success' => false, 'error' => 'Name can only contain letters, spaces, periods, hyphens, and apostrophes.']);
                 exit;
