@@ -114,7 +114,7 @@
       modal = document.createElement('div');
       modal.id = 'logoutConfirmModal';
       modal.className = 'modal-backdrop';
-      modal.style.cssText = 'position:fixed;inset:0;background:rgba(20,33,61,0.65);backdrop-filter:blur(4px);display:none;align-items:center;justify-content:center;z-index:9999;padding:20px;';
+      modal.style.cssText = 'position:fixed;inset:0;width:100vw;height:100dvh;background:rgba(15,23,42,0.62);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);display:none;align-items:center;justify-content:center;z-index:10050;padding:20px;box-sizing:border-box;';
       modal.setAttribute('role', 'dialog');
       modal.setAttribute('aria-modal', 'true');
       modal.setAttribute('aria-labelledby', 'logoutModalTitle');
@@ -141,21 +141,35 @@
       `;
       document.body.appendChild(modal);
 
+      let lastTrigger = null;
+      let savedScrollY = 0;
+
       function closeModal() {
         modal.classList.remove('open');
         modal.style.display = 'none';
         modal.style.opacity = '0';
         modal.style.visibility = 'hidden';
+        document.documentElement.style.overflow = '';
         document.body.style.overflow = '';
+        window.scrollTo(0, savedScrollY);
+        if (lastTrigger && typeof lastTrigger.focus === 'function') {
+          try { lastTrigger.focus(); } catch (err) {}
+        }
       }
 
       function openModal(e) {
         if (e) e.preventDefault();
+        lastTrigger = (e && e.currentTarget) || document.activeElement;
+        savedScrollY = window.scrollY || window.pageYOffset || 0;
+        if (modal.parentNode !== document.body) document.body.appendChild(modal);
         modal.classList.add('open');
         modal.style.display = 'flex';
         modal.style.opacity = '1';
         modal.style.visibility = 'visible';
+        document.documentElement.style.overflow = 'hidden';
         document.body.style.overflow = 'hidden';
+        const cancelBtn = modal.querySelector('#logoutModalCancelBtn');
+        if (cancelBtn) setTimeout(() => cancelBtn.focus(), 20);
       }
 
       modal.querySelector('#logoutModalCancelBtn').addEventListener('click', closeModal);
@@ -1348,9 +1362,55 @@
       setupTopbarUser();
       initLogoutModal();
       initUserSidebarDrawerUX();
+      (function initUserSidebarScrollUX() {
+        const nav = document.querySelector('.user-sidebar .sidebar-nav');
+        if (!nav || nav.dataset.scrollBound) return;
+        nav.dataset.scrollBound = '1';
+        const KEY = 'icd_user_sidebar_scroll';
+        function updateFades() {
+          const canScroll = nav.scrollHeight > nav.clientHeight + 2;
+          nav.classList.toggle('has-scroll-top', canScroll && nav.scrollTop > 4);
+          nav.classList.toggle('has-scroll-bottom', canScroll && (nav.scrollTop + nav.clientHeight < nav.scrollHeight - 4));
+        }
+        try {
+          const saved = parseInt(sessionStorage.getItem(KEY) || '0', 10);
+          if (Number.isFinite(saved) && saved > 0) nav.scrollTop = saved;
+        } catch (e) {}
+        const active = nav.querySelector('.sidebar-link.active');
+        if (active) {
+          const navRect = nav.getBoundingClientRect();
+          const actRect = active.getBoundingClientRect();
+          if (actRect.top < navRect.top || actRect.bottom > navRect.bottom) {
+            active.scrollIntoView({ block: 'nearest' });
+          }
+        }
+        nav.addEventListener('scroll', function () {
+          updateFades();
+          try { sessionStorage.setItem(KEY, String(Math.round(nav.scrollTop))); } catch (e) {}
+        }, { passive: true });
+        window.addEventListener('resize', updateFades, { passive: true });
+        updateFades();
+      })();
 
       // Automatically sync unread notification badge across all pages
       refreshSidebarNotifBadge();
+      (function hydrateUserTopbarAvatar() {
+        try {
+          const tok = localStorage.getItem('icd_token');
+          if (!tok) return;
+          const base = icd_actionsBase();
+          fetch(base + '/actions/user_avatar.php', { credentials: 'include', headers: { 'Accept': 'application/json', 'Authorization': 'Bearer ' + tok } })
+            .then(r => r.json())
+            .then(d => {
+              if (d && d.success && d.has_avatar && d.data_uri) {
+                document.querySelectorAll('#topbarUserInitials, .user-avatar-circle').forEach(el => {
+                  el.style.overflow = 'hidden';
+                  el.innerHTML = `<img src="${d.data_uri}" alt="" style="width:100%;height:100%;object-fit:cover;border-radius:50%;">`;
+                });
+              }
+            }).catch(() => {});
+        } catch (e) {}
+      })();
 
       // Automatically trigger loader if on dashboard, notifications, or donations page
       if (document.getElementById('recentActivityContainer')) {

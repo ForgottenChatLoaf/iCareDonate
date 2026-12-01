@@ -32,6 +32,19 @@ $headRoles = ['admin', 'head_admin', 'superadmin'];
 $allAdminRoles = ['admin', 'head_admin', 'superadmin', 'donation_admin', 'campaign_admin', 'moderator', 'support_admin'];
 $isHeadAdmin = in_array($admin['role'], $headRoles, true);
 
+/**
+ * Authority hierarchy tier based on backend permissions:
+ *   Tier 3: Head / Super Administrators (platform-wide authority)
+ *   Tier 2: Specialized Administrators (domain-scoped authority)
+ *   Tier 1: Community Members (donor / requester)
+ */
+$getAuthorityTier = static function (string $role) use ($headRoles, $allAdminRoles): int {
+    $r = strtolower(trim($role));
+    if (in_array($r, $headRoles, true)) return 3;
+    if (in_array($r, $allAdminRoles, true)) return 2;
+    return 1;
+};
+
 // ─────────────────────────────────────────────────────────────
 // POST: Account Provisioning, Editing, Password Reset & Moderation
 // ─────────────────────────────────────────────────────────────
@@ -427,16 +440,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             exit;
         }
 
-        // 5. Moderation actions (cannot moderate self or admin accounts unless Head Admin)
-        if ($targetId === $admin['id']) {
-            http_response_code(400);
-            echo json_encode(['success' => false, 'message' => 'You cannot moderate your own account.']);
+        // 5. Moderation actions: enforce self-moderation & authority hierarchy server-side
+        if ($targetId === (int)$admin['id']) {
+            http_response_code(403);
+            echo json_encode(['success' => false, 'code' => 'SELF_MODERATION_FORBIDDEN', 'message' => 'You cannot moderate your own account.']);
             exit;
         }
 
-        if ($targetIsAdmin && !$isHeadAdmin) {
+        $actorTier  = $getAuthorityTier((string)$admin['role']);
+        $targetTier = $getAuthorityTier((string)$target['role']);
+        if ($actorTier <= $targetTier) {
             http_response_code(403);
-            echo json_encode(['success' => false, 'message' => 'Forbidden. Moderators cannot moderate administrator accounts.']);
+            echo json_encode(['success' => false, 'code' => 'INSUFFICIENT_AUTHORITY', 'message' => 'Forbidden. You cannot moderate an account with equal or higher authority.']);
             exit;
         }
 
@@ -453,26 +468,56 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $targetName = $target['name'];
 
         switch ($action) {
-            case 'suspend':
-                if ($reason === '') {
-                    $reason = 'Account suspended pending community policy review.';
+            case 'warn':
+                if ($reason === '' || mb_strlen($reason) < 5) {
+                    http_response_code(422);
+                    echo json_encode(['success' => false, 'field' => 'reason', 'message' => 'Please enter a formal warning reason (at least 5 characters).']);
+                    exit;
                 }
+                logAdminAction($pdo, 'USER_WARNED', $admin['id'], $admin['name'], 'user', $targetId, "Issued warning to {$targetName}", $reason);
+                try {
+                    $pdo->prepare("
+                        INSERT INTO notifications (user_id, title, message, type, is_read, created_at)
+                        VALUES (:uid, 'Account Warning Notice', :msg, 'warning', 0, NOW())
+                    ")->execute([':uid' => $targetId, ':msg' => 'Administrator warning: ' . $reason]);
+                } catch (PDOException $e) {}
+                echo json_encode(['success' => true, 'message' => "Formal warning issued to {$targetName}."]);
+                exit;
+
+            case 'suspend':
+                if ($reason === '' || mb_strlen($reason) < 5) {
+                    http_response_code(422);
+                    echo json_encode(['success' => false, 'field' => 'reason', 'message' => 'A documented suspension reason (at least 5 characters) is required.']);
+                    exit;
+                }
+                $pdo->beginTransaction();
                 $pdo->prepare("UPDATE users SET status = 'suspended', status_reason = :reason, updated_at = NOW() WHERE id = :id")
                     ->execute([':reason' => $reason, ':id' => $targetId]);
+                $archStmt = $pdo->prepare("UPDATE donations SET status = 'archived', updated_at = NOW() WHERE donor_id = :id AND status IN ('approved', 'pending')");
+                $archStmt->execute([':id' => $targetId]);
+                $archivedCount = $archStmt->rowCount();
                 icd_invalidate_user_sessions($pdo, $targetId, null);
-                logAdminAction($pdo, 'USER_SUSPENDED', $admin['id'], $admin['name'], 'user', $targetId, "Suspended {$targetName}", $reason);
-                echo json_encode(['success' => true, 'message' => "Account #{$targetId} ({$targetName}) has been suspended.", 'status' => 'suspended']);
+                $pdo->commit();
+                logAdminAction($pdo, 'USER_SUSPENDED', $admin['id'], $admin['name'], 'user', $targetId, "Suspended {$targetName}; archived {$archivedCount} active/pending donation(s)", $reason);
+                echo json_encode(['success' => true, 'message' => "Account #{$targetId} ({$targetName}) has been suspended and {$archivedCount} active donation(s) archived.", 'status' => 'suspended', 'archived_donations' => $archivedCount]);
                 exit;
 
             case 'ban':
-                if ($reason === '') {
-                    $reason = 'Permanent exclusion for repeat policy violation.';
+                if ($reason === '' || mb_strlen($reason) < 5) {
+                    http_response_code(422);
+                    echo json_encode(['success' => false, 'field' => 'reason', 'message' => 'A documented ban reason (at least 5 characters) is required.']);
+                    exit;
                 }
+                $pdo->beginTransaction();
                 $pdo->prepare("UPDATE users SET status = 'banned', status_reason = :reason, updated_at = NOW() WHERE id = :id")
                     ->execute([':reason' => $reason, ':id' => $targetId]);
+                $archStmt = $pdo->prepare("UPDATE donations SET status = 'archived', updated_at = NOW() WHERE donor_id = :id AND status IN ('approved', 'pending')");
+                $archStmt->execute([':id' => $targetId]);
+                $archivedCount = $archStmt->rowCount();
                 icd_invalidate_user_sessions($pdo, $targetId, null);
-                logAdminAction($pdo, 'USER_BANNED', $admin['id'], $admin['name'], 'user', $targetId, "Banned {$targetName}", $reason);
-                echo json_encode(['success' => true, 'message' => "Account #{$targetId} ({$targetName}) has been banned.", 'status' => 'banned']);
+                $pdo->commit();
+                logAdminAction($pdo, 'USER_BANNED', $admin['id'], $admin['name'], 'user', $targetId, "Banned {$targetName}; archived {$archivedCount} active/pending donation(s)", $reason);
+                echo json_encode(['success' => true, 'message' => "Account #{$targetId} ({$targetName}) has been permanently banned and {$archivedCount} active donation(s) archived.", 'status' => 'banned', 'archived_donations' => $archivedCount]);
                 exit;
 
             case 'activate':
@@ -556,16 +601,27 @@ try {
             $userRequests = $stmtReq->fetchAll();
         } catch (PDOException $e) {}
 
+        $actorTier  = $getAuthorityTier((string)$admin['role']);
+        $targetTier = $getAuthorityTier((string)$user['role']);
+        $isSelf     = ((int)$user['id'] === (int)$admin['id']);
+        $canMod     = !$isSelf && ($actorTier > $targetTier);
+        $user['is_self'] = $isSelf;
+        $user['can_moderate'] = $canMod;
+        $user['is_test_account'] = str_ends_with(strtolower((string)$user['email']), '@icaredonate.test');
+
         echo json_encode([
-            'success'   => true,
-            'user'      => $user,
-            'data'      => $user,
-            'donations' => $userDonations,
-            'requests'  => $userRequests,
+            'success'          => true,
+            'user'             => $user,
+            'data'             => $user,
+            'donations'        => $userDonations,
+            'requests'         => $userRequests,
+            'current_admin_id' => (int)$admin['id'],
+            'can_moderate'     => $canMod,
         ]);
         exit;
     }
 
+    $includeTest = (isset($_GET['include_test']) && $_GET['include_test'] === '1');
     $sql = "
         SELECT u.id, u.name, u.first_name, u.last_name, u.email, u.role,
                COALESCE(u.phone, '') AS phone,
@@ -576,6 +632,9 @@ try {
         FROM users u
         WHERE 1=1
     ";
+    if (!$includeTest) {
+        $sql .= " AND LOWER(u.email) NOT LIKE '%@icaredonate.test'";
+    }
     $params = [];
 
     if ($roleExact !== '') {
@@ -605,6 +664,15 @@ try {
     $stmt = $pdo->prepare($sql);
     $stmt->execute($params);
     $users = $stmt->fetchAll();
+    $actorTier = $getAuthorityTier((string)$admin['role']);
+    foreach ($users as &$uRow) {
+        $isSelf = ((int)$uRow['id'] === (int)$admin['id']);
+        $targetTier = $getAuthorityTier((string)($uRow['role'] ?? 'donor'));
+        $uRow['is_self'] = $isSelf;
+        $uRow['can_moderate'] = !$isSelf && ($actorTier > $targetTier);
+        $uRow['is_test_account'] = str_ends_with(strtolower((string)($uRow['email'] ?? '')), '@icaredonate.test');
+    }
+    unset($uRow);
 
     $counts = [
         'all'                  => 0,
@@ -614,6 +682,7 @@ try {
         'banned'               => 0,
     ];
     try {
+        $whereCounts = $includeTest ? '1=1' : "LOWER(email) NOT LIKE '%@icaredonate.test'";
         $cStmt = $pdo->query("
             SELECT
                 COUNT(*) AS total,
@@ -622,6 +691,7 @@ try {
                 SUM(CASE WHEN status = 'suspended' THEN 1 ELSE 0 END) AS suspended_cnt,
                 SUM(CASE WHEN status = 'banned' THEN 1 ELSE 0 END) AS banned_cnt
             FROM users
+            WHERE {$whereCounts}
         ");
         $cRow = $cStmt->fetch();
         if ($cRow) {
@@ -634,9 +704,10 @@ try {
     } catch (PDOException $e) {}
 
     echo json_encode([
-        'success' => true,
-        'users'   => $users,
-        'counts'  => $counts,
+        'success'          => true,
+        'users'            => $users,
+        'counts'           => $counts,
+        'current_admin_id' => (int)$admin['id'],
     ]);
 } catch (Throwable $e) {
     error_log('admin_users GET error: ' . $e->getMessage());

@@ -187,46 +187,51 @@
       </div>
 
       <!-- Upper Grid: Account Details & Moderation Actions -->
-      <div class="grid grid--2col" style="gap:24px;margin-bottom:28px;align-items:start;">
+      <style>
+        .user-detail-grid { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 24px; margin-bottom: 28px; align-items: start; }
+        .user-detail-grid > * { min-width: 0; }
+        @media (max-width: 980px) { .user-detail-grid { grid-template-columns: minmax(0, 1fr) !important; } }
+      </style>
+      <div class="user-detail-grid">
 
         <!-- Left: Account Information -->
-        <div class="card" style="padding:24px;border:1px solid var(--color-border);border-radius:var(--radius-lg);background:#fff;">
+        <div class="card" style="padding:24px;border:1px solid var(--color-border);border-radius:var(--radius-lg);background:#fff;min-width:0;">
           <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;gap:8px;flex-wrap:wrap;">
             <h2 style="font-size:16px;font-weight:700;margin:0;color:var(--color-primary);">Account Information</h2>
-            <div style="display:flex;gap:8px;">
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
               <button type="button" class="btn btn-outline" onclick="openEditUserModal()" style="font-size:12px;padding:5px 12px;">Edit Details</button>
               <button type="button" id="btn-reset-user-pw" class="btn btn-outline" onclick="initiateUserReset()" style="font-size:12px;padding:5px 12px;display:none;">Reset Password</button>
             </div>
           </div>
 
-          <table style="width:100%;font-size:13.5px;border-collapse:collapse;">
+          <table style="width:100%;font-size:13.5px;border-collapse:collapse;table-layout:fixed;">
             <tr style="border-bottom:1px solid var(--color-border-light);">
-              <td style="padding:8px 0;color:var(--color-text-muted);width:140px;">Full Name</td>
-              <td id="u-name" style="padding:8px 0;font-weight:700;">—</td>
+              <td style="padding:10px 12px 10px 0;color:var(--color-text-muted);width:145px;vertical-align:top;">Full Name</td>
+              <td id="u-name" style="padding:10px 0;font-weight:700;overflow-wrap:anywhere;">—</td>
             </tr>
             <tr style="border-bottom:1px solid var(--color-border-light);">
-              <td style="padding:8px 0;color:var(--color-text-muted);">Email Address</td>
-              <td id="u-email" style="padding:8px 0;">—</td>
+              <td style="padding:10px 12px 10px 0;color:var(--color-text-muted);vertical-align:top;">Email Address</td>
+              <td id="u-email" style="padding:10px 0;overflow-wrap:anywhere;">—</td>
             </tr>
             <tr style="border-bottom:1px solid var(--color-border-light);">
-              <td style="padding:8px 0;color:var(--color-text-muted);">Phone Number</td>
-              <td id="u-phone" style="padding:8px 0;">—</td>
+              <td style="padding:10px 12px 10px 0;color:var(--color-text-muted);vertical-align:top;">Phone Number</td>
+              <td id="u-phone" style="padding:10px 0;overflow-wrap:anywhere;">—</td>
             </tr>
             <tr style="border-bottom:1px solid var(--color-border-light);">
-              <td style="padding:8px 0;color:var(--color-text-muted);">Location</td>
-              <td id="u-location" style="padding:8px 0;">—</td>
+              <td style="padding:10px 12px 10px 0;color:var(--color-text-muted);vertical-align:top;">Location</td>
+              <td id="u-location" style="padding:10px 0;overflow-wrap:anywhere;">—</td>
             </tr>
             <tr style="border-bottom:1px solid var(--color-border-light);">
-              <td style="padding:8px 0;color:var(--color-text-muted);">System Role</td>
-              <td id="u-role" style="padding:8px 0;"><span class="badge badge-neutral">—</span></td>
+              <td style="padding:10px 12px 10px 0;color:var(--color-text-muted);vertical-align:top;">System Role</td>
+              <td id="u-role" style="padding:10px 0;"><span class="badge badge-neutral">—</span></td>
             </tr>
             <tr style="border-bottom:1px solid var(--color-border-light);">
-              <td style="padding:8px 0;color:var(--color-text-muted);">Joined Date</td>
-              <td id="u-joined" style="padding:8px 0;">—</td>
+              <td style="padding:10px 12px 10px 0;color:var(--color-text-muted);vertical-align:top;">Joined Date</td>
+              <td id="u-joined" style="padding:10px 0;">—</td>
             </tr>
             <tr>
-              <td style="padding:8px 0;color:var(--color-text-muted);">Verification Status</td>
-              <td style="padding:8px 0;"><span class="badge badge-success">Email Verified</span></td>
+              <td style="padding:10px 12px 10px 0;color:var(--color-text-muted);vertical-align:top;">Verification Status</td>
+              <td style="padding:10px 0;"><span id="u-account-verif-pill" class="badge badge-neutral">Unverified</span></td>
             </tr>
           </table>
 
@@ -236,65 +241,90 @@
           </div>
         </div>
 
-        <!-- Right: Moderation Actions & Stats -->
-        <div style="display:flex;flex-direction:column;gap:20px;">
+        <!-- Right: Stats, Moderation Actions & Verification -->
+        <div style="display:flex;flex-direction:column;gap:20px;min-width:0;">
 
           <!-- Summary Counters -->
-          <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:12px;">
-            <div class="card" style="padding:14px;text-align:center;border:1px solid var(--color-border);border-radius:var(--radius-md);background:#fff;">
+          <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;">
+            <div class="card" style="padding:14px 10px;text-align:center;border:1px solid var(--color-border);border-radius:var(--radius-md);background:#fff;">
               <div id="cnt-donations" style="font-family:var(--font-brand);font-size:24px;font-weight:700;color:var(--color-primary);">0</div>
-              <div style="font-size:11.5px;color:var(--color-text-muted);">Donations</div>
+              <div style="font-size:11.5px;color:var(--color-text-muted);white-space:nowrap;">Donations</div>
             </div>
-            <div class="card" style="padding:14px;text-align:center;border:1px solid var(--color-border);border-radius:var(--radius-md);background:#fff;">
+            <div class="card" style="padding:14px 10px;text-align:center;border:1px solid var(--color-border);border-radius:var(--radius-md);background:#fff;">
               <div id="cnt-requests" style="font-family:var(--font-brand);font-size:24px;font-weight:700;color:var(--color-primary);">0</div>
-              <div style="font-size:11.5px;color:var(--color-text-muted);">Requests</div>
+              <div style="font-size:11.5px;color:var(--color-text-muted);white-space:nowrap;">Requests</div>
             </div>
-            <div class="card" style="padding:14px;text-align:center;border:1px solid var(--color-border);border-radius:var(--radius-md);background:#fff;">
+            <div class="card" style="padding:14px 10px;text-align:center;border:1px solid var(--color-border);border-radius:var(--radius-md);background:#fff;">
               <div id="cnt-total-activity" style="font-family:var(--font-brand);font-size:24px;font-weight:700;color:#16A34A;">0</div>
-              <div style="font-size:11.5px;color:var(--color-text-muted);">Total Activity</div>
+              <div style="font-size:11.5px;color:var(--color-text-muted);white-space:nowrap;">Total Activity</div>
             </div>
           </div>
 
-          <!-- Moderation Controls Card -->
-          <div class="card" style="padding:24px;border:1px solid var(--color-border);border-radius:var(--radius-lg);background:#F8FAFC;">
-            <h2 style="font-size:16px;font-weight:700;margin:0 0 8px;color:var(--color-text);">Account Moderation Actions</h2>
-            <p style="font-size:13px;color:var(--color-text-muted);margin:0 0 16px;">
-              Apply administrative enforcement, warnings, suspension, or reactivation.
+          <!-- Account Moderation Controls Card -->
+          <div class="card" style="padding:22px;border:1px solid var(--color-border);border-radius:var(--radius-lg);background:#fff;">
+            <h2 style="font-size:16px;font-weight:700;margin:0 0 6px;color:var(--color-text);">Account Moderation</h2>
+            <p style="font-size:13px;color:var(--color-text-muted);margin:0 0 16px;line-height:1.45;">
+              Apply formal warnings or manage account access.
             </p>
 
-            <!-- Warning Form -->
-            <form onsubmit="handleIssueWarning(event)" style="margin-bottom:18px;">
-              <div style="display:flex;gap:8px;">
-                <input type="text" id="warning-input" placeholder="Issue formal warning message..." class="form-input" style="font-size:12.5px;height:36px;" required>
-                <button type="submit" class="btn btn-outline" style="font-size:12px;padding:0 14px;color:#92400E;border-color:#FCD34D;white-space:nowrap;">
+            <!-- Self / Authority Blocked Notice -->
+            <div id="moderation-blocked-notice" style="display:none;padding:12px 14px;background:#F8FAFC;border:1px solid #CBD5E1;border-radius:8px;font-size:12.5px;color:#475569;line-height:1.5;margin-bottom:12px;"></div>
+
+            <div id="moderation-interactive-wrap">
+              <!-- Full-Width Warning Form -->
+              <form id="warning-form" onsubmit="handleIssueWarning(event)" novalidate style="margin-bottom:18px;">
+                <label for="warning-input" style="display:block;font-size:12.5px;font-weight:600;color:#1E293B;margin-bottom:6px;">
+                  Formal Warning Reason <span style="color:#DC2626;">*</span>
+                </label>
+                <textarea id="warning-input" class="form-input" rows="2" maxlength="400" placeholder="Describe the policy warning clearly (min 5 characters)..." style="width:100%;font-size:13px;padding:8px 12px;box-sizing:border-box;" required></textarea>
+                <span class="admin-field-help">Sent as an official warning notice and recorded in the audit log.</span>
+                <div id="warning-err" class="admin-field-error" role="alert"></div>
+                <button type="submit" id="btn-issue-warning" class="btn btn-outline" style="margin-top:10px;width:100%;font-size:12.5px;padding:8px 14px;color:#92400E;border-color:#FCD34D;background:#FFFBEB;">
                   Issue Warning
                 </button>
+              </form>
+
+              <!-- Danger Zone -->
+              <div id="active-moderation-actions" style="padding:14px;border:1px solid #FECACA;border-radius:10px;background:#FEF2F2;">
+                <div style="font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:0.04em;color:#991B1B;margin-bottom:6px;">Danger Zone</div>
+                <p style="font-size:12px;color:#7F1D1D;margin:0 0 12px;line-height:1.45;">
+                  Suspending or banning this account will archive all of its active donations. Reactivating the account does not republish them.
+                </p>
+                <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+                  <button type="button" class="btn btn-outline" style="font-size:12.5px;padding:8px 10px;color:#DC2626;border-color:#FCA5A5;background:#fff;" onclick="openSuspendModal()">
+                    Suspend Account
+                  </button>
+                  <button type="button" class="btn" style="font-size:12.5px;padding:8px 10px;background:#1E293B;color:#fff;border:1px solid #1E293B;" onclick="openBanModal()">
+                    Permanent Ban
+                  </button>
+                </div>
               </div>
-            </form>
 
-            <!-- Status Buttons -->
-            <div id="active-moderation-actions" style="display:flex;gap:10px;flex-wrap:wrap;">
-              <button type="button" class="btn btn-outline" style="font-size:12.5px;padding:7px 16px;color:#DC2626;border-color:#FCA5A5;" onclick="openSuspendModal()">
-                Suspend Account
-              </button>
-              <button type="button" class="btn btn-outline" style="font-size:12.5px;padding:7px 16px;background:#1E293B;color:#fff;border-color:#1E293B;" onclick="openBanModal()">
-                Permanent Ban
-              </button>
-              <a href="interviews.html?user_id=12" class="btn btn-outline" style="font-size:12.5px;padding:7px 16px;">
-                Schedule Interview
-              </a>
+              <!-- Reactivation action (visible when suspended or banned) -->
+              <div id="reactivate-moderation-actions" style="display:none;padding:14px;border:1px solid #BBF7D0;border-radius:10px;background:#F0FDF4;">
+                <button type="button" class="btn btn-primary" style="width:100%;font-size:13px;padding:9px 16px;background:#15803D;color:#fff;" onclick="handleReactivateUser()">
+                  Reactivate Account
+                </button>
+                <p style="font-size:12px;color:#166534;margin:8px 0 0;line-height:1.45;">
+                  Reactivating restores login access. Previously archived donations remain archived.
+                </p>
+              </div>
             </div>
+          </div>
 
-            <!-- Reactivation action (visible when suspended or banned) -->
-            <div id="reactivate-moderation-actions" style="display:none;margin-top:10px;">
-              <button type="button" class="btn btn-primary" style="font-size:13px;padding:8px 20px;background:#15803D;color:#fff;" onclick="handleReactivateUser()">
-                Reactivate Account
-              </button>
-            </div>
+          <!-- Beneficiary Follow-up (Separate from Enforcement) -->
+          <div class="card" style="padding:20px 22px;border:1px solid var(--color-border);border-radius:var(--radius-lg);background:#fff;">
+            <h2 style="font-size:15px;font-weight:700;margin:0 0 6px;color:var(--color-text);">Beneficiary Follow-up</h2>
+            <p style="font-size:12.5px;color:var(--color-text-muted);margin:0 0 12px;line-height:1.45;">
+              Coordinate verification interviews separately from account enforcement.
+            </p>
+            <a id="btn-schedule-interview" href="interviews.html" class="btn btn-outline" style="width:100%;justify-content:center;font-size:12.5px;padding:8px 14px;box-sizing:border-box;">
+              Schedule Interview
+            </a>
           </div>
 
           <!-- Account Verification Review Card -->
-          <div class="card" style="padding:24px;border:1px solid var(--color-border);border-radius:var(--radius-lg);background:#fff;">
+          <div class="card" style="padding:22px;border:1px solid var(--color-border);border-radius:var(--radius-lg);background:#fff;">
             <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:8px;flex-wrap:wrap;">
               <h2 style="font-size:16px;font-weight:700;margin:0;color:var(--color-text);">Account Verification Status</h2>
               <span id="u-verif-badge" class="badge badge-neutral">Unverified</span>
@@ -303,7 +333,7 @@
               Independent of donation/request counts. Only verified accounts receive the Verified Donor / Requester badge.
             </p>
             <div style="margin-bottom:12px;">
-              <input type="text" id="verif-reason-input" class="form-input" placeholder="Verification note or rejection reason..." style="font-size:12.5px;height:36px;">
+              <input type="text" id="verif-reason-input" class="form-input" placeholder="Verification note or rejection reason..." style="font-size:12.5px;height:36px;width:100%;box-sizing:border-box;">
             </div>
             <div style="display:flex;gap:8px;flex-wrap:wrap;">
               <button type="button" class="btn btn-primary" style="font-size:12px;padding:6px 14px;" onclick="updateAccountVerification('verified')">Verify Account</button>
@@ -311,14 +341,6 @@
               <button type="button" class="btn btn-outline" style="font-size:12px;padding:6px 14px;color:#DC2626;border-color:#FCA5A5;" onclick="updateAccountVerification('rejected')">Reject Verification</button>
               <button type="button" class="btn btn-outline" style="font-size:12px;padding:6px 14px;" onclick="updateAccountVerification('unverified')">Reset Unverified</button>
             </div>
-          </div>
-                Reactivate / Unban Account
-              </button>
-              <p style="font-size:12px;color:var(--color-text-muted);margin:8px 0 0;">
-                Note: Reactivation restores user login capabilities. Associated donations remain archived and require separate manual review.
-              </p>
-            </div>
-
           </div>
 
         </div>
@@ -379,15 +401,20 @@
       <span><strong>Cascade Notice:</strong> Banning this account permanently archives all associated donations immediately.</span>
     </div>
 
-    <form onsubmit="handleBanSubmit(event)">
-      <div style="margin-bottom:20px;">
+    <form onsubmit="handleBanSubmit(event)" novalidate>
+      <div style="margin-bottom:14px;">
         <label for="ban-reason" style="display:block;font-size:13px;font-weight:600;margin-bottom:6px;">Reason for Ban <span style="color:#DC2626;">*</span></label>
-        <textarea id="ban-reason" class="form-input" rows="3" placeholder="State violation of community terms..." style="width:100%;font-size:13px;" required></textarea>
+        <textarea id="ban-reason" class="form-input" rows="3" placeholder="State violation of community terms (min 5 characters)..." style="width:100%;font-size:13px;" required></textarea>
+      </div>
+      <div style="margin-bottom:18px;">
+        <label for="ban-confirm-name" style="display:block;font-size:13px;font-weight:600;margin-bottom:6px;">Type <strong id="ban-target-name-hint">the account name</strong> to confirm <span style="color:#DC2626;">*</span></label>
+        <input type="text" id="ban-confirm-name" class="form-input" autocomplete="off" placeholder="Enter exact account name..." style="width:100%;font-size:13px;" required>
+        <div id="ban-modal-err" class="admin-field-error" role="alert"></div>
       </div>
 
       <div style="display:flex;justify-content:flex-end;gap:10px;">
         <button type="button" class="btn btn-outline" onclick="document.getElementById('ban-dialog').close()" style="font-size:13px;padding:8px 18px;">Cancel</button>
-        <button type="submit" class="btn" style="font-size:13px;padding:8px 20px;background:#111827;color:#fff;">Confirm Permanent Ban</button>
+        <button type="submit" id="btn-confirm-ban" class="btn" style="font-size:13px;padding:8px 20px;background:#111827;color:#fff;">Confirm Permanent Ban</button>
       </div>
     </form>
   </div>
@@ -447,6 +474,33 @@
     }
   }
 
+  function formatAdminRoleLabel(role) {
+    const map = {
+      head_admin:     'Head Admin',
+      superadmin:     'Super Admin',
+      admin:          'Administrator',
+      donation_admin: 'Donation Admin',
+      campaign_admin: 'Campaign Admin',
+      moderator:      'Moderator',
+      support_admin:  'Support Admin',
+      donor:          'Donor',
+      requester:      'Requester'
+    };
+    const k = String(role || 'donor').toLowerCase().trim();
+    return map[k] || k.replace(/[_-]+/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
+  }
+
+  function formatDisplayDate(raw) {
+    if (!raw) return '—';
+    const dStr = String(raw).split(' ')[0];
+    const m = dStr.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    if (m) {
+      const dt = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+      return dt.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+    }
+    return dStr;
+  }
+
   function renderUserDetails() {
     if (!targetUser) return;
 
@@ -459,11 +513,44 @@
 
     const locParts = [targetUser.barangay, targetUser.city].filter(Boolean);
     document.getElementById('u-location').textContent = locParts.length ? locParts.join(', ') : 'Metro Manila';
-    document.getElementById('u-joined').textContent = (targetUser.created_at || 'Recently').split(' ')[0];
+    document.getElementById('u-joined').textContent = formatDisplayDate(targetUser.created_at);
 
     const roleElem = document.getElementById('u-role');
     if (roleElem) {
-      roleElem.innerHTML = `<span class="badge badge-info">${escapeHtml(targetUser.role || 'user')}</span>`;
+      roleElem.innerHTML = `<span class="badge badge-info">${escapeHtml(formatAdminRoleLabel(targetUser.role))}</span>`;
+    }
+
+    const verifPill = document.getElementById('u-account-verif-pill');
+    if (verifPill) {
+      const vs = String(targetUser.verification_status || 'unverified').toLowerCase();
+      const vMap = {
+        verified:       { cls: 'badge badge-success', lbl: 'Verified' },
+        pending_review: { cls: 'badge badge-warning', lbl: 'Pending Review' },
+        rejected:       { cls: 'badge badge-danger',  lbl: 'Rejected' },
+        unverified:     { cls: 'badge badge-neutral', lbl: 'Unverified' }
+      };
+      const vm = vMap[vs] || vMap.unverified;
+      verifPill.className = vm.cls;
+      verifPill.textContent = vm.lbl;
+    }
+
+    const ivLink = document.getElementById('btn-schedule-interview');
+    if (ivLink) ivLink.href = `interviews.html?user_id=${encodeURIComponent(targetUser.id)}`;
+
+    // Enforce self-moderation & authority hierarchy in UI (backed by server-side 403)
+    const modNotice = document.getElementById('moderation-blocked-notice');
+    const modWrap   = document.getElementById('moderation-interactive-wrap');
+    if (targetUser.can_moderate === false) {
+      if (modWrap) modWrap.style.display = 'none';
+      if (modNotice) {
+        modNotice.style.display = 'block';
+        modNotice.textContent = targetUser.is_self
+          ? 'You cannot moderate your own account.'
+          : 'Forbidden: You cannot moderate an account with equal or higher administrative authority.';
+      }
+    } else {
+      if (modWrap) modWrap.style.display = 'block';
+      if (modNotice) modNotice.style.display = 'none';
     }
 
     renderUserStatus();
@@ -557,12 +644,39 @@
     }).join('');
   }
 
-  function handleIssueWarning(e) {
+  async function handleIssueWarning(e) {
     e.preventDefault();
-    const reason = document.getElementById('warning-input').value.trim();
-    if (!reason || !targetUser) return;
-    document.getElementById('warning-input').value = '';
-    window.showAdminFlash('info', `Official warning noted for ${targetUser.name || 'user'}: "${reason}"`);
+    const inp = document.getElementById('warning-input');
+    const errEl = document.getElementById('warning-err');
+    const btn = document.getElementById('btn-issue-warning');
+    const reason = (inp.value || '').trim();
+    inp.classList.remove('is-invalid');
+    if (errEl) { errEl.textContent = ''; errEl.classList.remove('is-visible'); }
+
+    if (!reason || reason.length < 5) {
+      inp.classList.add('is-invalid');
+      if (errEl) {
+        errEl.textContent = 'Formal Warning Reason is required (at least 5 characters).';
+        errEl.classList.add('is-visible');
+      }
+      inp.focus();
+      return;
+    }
+    if (!targetUser) return;
+    if (btn) { btn.disabled = true; btn.textContent = 'Sending Warning...'; }
+    try {
+      const res = await window.AdminAPI.updateUser(targetUser.id, 'warn', reason);
+      if (res && res.success) {
+        inp.value = '';
+        window.showAdminFlash('success', res.message || `Official warning issued to ${targetUser.name || 'user'}.`);
+      } else {
+        if (errEl) { errEl.textContent = (res && res.message) || 'Failed to issue warning.'; errEl.classList.add('is-visible'); }
+      }
+    } catch (err) {
+      if (errEl) { errEl.textContent = err.message || 'Failed to issue warning.'; errEl.classList.add('is-visible'); }
+    } finally {
+      if (btn) { btn.disabled = false; btn.textContent = 'Issue Warning'; }
+    }
   }
 
   function openSuspendModal() {
@@ -572,8 +686,13 @@
   async function handleSuspendSubmit(e) {
     e.preventDefault();
     const reason = document.getElementById('suspend-reason').value.trim();
-    if (!reason || !targetUser) return;
+    if (!reason || reason.length < 5 || !targetUser) {
+      window.showAdminFlash('error', 'Please enter a suspension reason (at least 5 characters).');
+      return;
+    }
 
+    const submitBtn = e.target.querySelector('button[type="submit"]');
+    if (submitBtn) { submitBtn.disabled = true; submitBtn.textContent = 'Suspending...'; }
     try {
       const res = await window.AdminAPI.updateUser(targetUser.id, 'suspend', reason);
       document.getElementById('suspend-dialog').close();
@@ -582,25 +701,47 @@
         targetUser.status_reason = reason;
         window.showAdminFlash('success', res.message || 'User suspended successfully.');
         renderUserStatus();
-    if (typeof renderVerificationBadge === 'function') renderVerificationBadge();
+        if (typeof renderVerificationBadge === 'function') renderVerificationBadge();
         loadUserProfile();
       } else {
-        alert((res && res.message) || 'Failed to suspend user.');
+        window.showAdminFlash('error', (res && res.message) || 'Failed to suspend user.');
       }
     } catch (err) {
-      alert(`Error suspending user: ${err.message}`);
+      window.showAdminFlash('error', `Error suspending user: ${err.message}`);
+    } finally {
+      if (submitBtn) { submitBtn.disabled = false; submitBtn.textContent = 'Confirm Suspension'; }
     }
   }
 
   function openBanModal() {
+    const hint = document.getElementById('ban-target-name-hint');
+    if (hint && targetUser) hint.textContent = targetUser.name || 'the account name';
+    const cInp = document.getElementById('ban-confirm-name');
+    if (cInp) cInp.value = '';
+    const errEl = document.getElementById('ban-modal-err');
+    if (errEl) { errEl.textContent = ''; errEl.classList.remove('is-visible'); }
     document.getElementById('ban-dialog').showModal();
   }
 
   async function handleBanSubmit(e) {
     e.preventDefault();
     const reason = document.getElementById('ban-reason').value.trim();
-    if (!reason || !targetUser) return;
+    const confirmName = (document.getElementById('ban-confirm-name')?.value || '').trim();
+    const errEl = document.getElementById('ban-modal-err');
+    const btn = document.getElementById('btn-confirm-ban');
+    if (errEl) { errEl.textContent = ''; errEl.classList.remove('is-visible'); }
+    if (!targetUser) return;
 
+    if (!reason || reason.length < 5) {
+      if (errEl) { errEl.textContent = 'Ban reason is required (at least 5 characters).'; errEl.classList.add('is-visible'); }
+      return;
+    }
+    if (confirmName.toLowerCase() !== String(targetUser.name || '').trim().toLowerCase()) {
+      if (errEl) { errEl.textContent = `Please type "${targetUser.name}" exactly to confirm permanent ban.`; errEl.classList.add('is-visible'); }
+      return;
+    }
+
+    if (btn) { btn.disabled = true; btn.textContent = 'Banning...'; }
     try {
       const res = await window.AdminAPI.updateUser(targetUser.id, 'ban', reason);
       document.getElementById('ban-dialog').close();

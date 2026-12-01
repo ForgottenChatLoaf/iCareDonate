@@ -182,9 +182,15 @@
 
           <!-- Identity Card -->
           <div class="card" style="padding:24px;border-radius:12px;border:1px solid var(--border, #E2E8F0);background:#fff;text-align:center;">
-            <div style="width:72px;height:72px;border-radius:50%;background:linear-gradient(135deg,#1F4FA3 0%,#14213D 100%);color:#fff;font-size:24px;font-weight:700;display:flex;align-items:center;justify-content:center;margin:0 auto 14px;box-shadow:0 4px 10px rgba(31,79,163,0.25);" id="avatar-initials">
+            <div style="width:76px;height:76px;border-radius:50%;background:linear-gradient(135deg,#1F4FA3 0%,#14213D 100%);color:#fff;font-size:24px;font-weight:700;display:flex;align-items:center;justify-content:center;margin:0 auto 12px;box-shadow:0 4px 10px rgba(31,79,163,0.25);overflow:hidden;" id="avatar-initials">
               HA
             </div>
+            <div style="display:flex;justify-content:center;gap:8px;margin-bottom:12px;flex-wrap:wrap;">
+              <input type="file" id="adminAvatarInput" accept="image/jpeg,image/png,image/webp" style="display:none;">
+              <button type="button" id="btnUploadAdminAvatar" class="btn btn-outline btn-sm" style="font-size:11.5px;padding:4px 10px;" onclick="document.getElementById('adminAvatarInput').click()">Upload Photo</button>
+              <button type="button" id="btnRemoveAdminAvatar" class="btn btn-outline btn-sm" style="font-size:11.5px;padding:4px 10px;color:#DC2626;border-color:#FCA5A5;display:none;" onclick="removeAdminAvatar()">Remove</button>
+            </div>
+            <div style="font-size:11px;color:#64748B;margin-bottom:12px;">Optional &bull; Private to Admin Portal</div>
             <h2 id="display-name" style="font-size:18px;font-weight:700;color:var(--text, #1E293B);margin:0 0 4px;">&nbsp;</h2>
             <div id="display-email" style="font-size:13px;color:var(--text-muted, #64748B);margin-bottom:14px;">admin@icaredonate.ph</div>
 
@@ -605,6 +611,122 @@ document.addEventListener('DOMContentLoaded', async function() {
     }
   }
 });
+</script>
+
+<script>
+  (function initAdminAvatarManager() {
+    const actionsBase = (typeof window.icd_actionsBase === 'function' ? window.icd_actionsBase() : '');
+    const bigEl   = document.getElementById('avatar-initials');
+    const rmBtn   = document.getElementById('btnRemoveAdminAvatar');
+    const upBtn   = document.getElementById('btnUploadAdminAvatar');
+    const fileInp = document.getElementById('adminAvatarInput');
+
+    function renderAdminAvatar(dataUri) {
+      if (!bigEl) return;
+      if (dataUri) {
+        bigEl.innerHTML = `<img src="${dataUri}" alt="Admin photo" style="width:100%;height:100%;object-fit:cover;">`;
+        if (rmBtn) rmBtn.style.display = 'inline-flex';
+        if (upBtn) upBtn.textContent = 'Replace Photo';
+      } else {
+        const u = JSON.parse(localStorage.getItem('icd_user') || '{}');
+        const ini = ((u.first_name?.[0] || '') + (u.last_name?.[0] || '')).toUpperCase() || 'AD';
+        bigEl.textContent = ini;
+        if (rmBtn) rmBtn.style.display = 'none';
+        if (upBtn) upBtn.textContent = 'Upload Photo';
+      }
+      document.querySelectorAll('#topbarUserInitials').forEach(el => {
+        if (dataUri) el.innerHTML = `<img src="${dataUri}" alt="" style="width:100%;height:100%;object-fit:cover;border-radius:50%;">`;
+      });
+    }
+
+    async function authHeaders(extra = {}) {
+      const h = { 'Accept': 'application/json', ...extra };
+      try { const tok = localStorage.getItem('icd_token'); if (tok) h['Authorization'] = 'Bearer ' + tok; } catch (e) {}
+      try {
+        const csrf = window.AdminAPI ? await window.AdminAPI.ensureCsrfToken() : null;
+        if (csrf) h['X-CSRF-Token'] = csrf;
+      } catch (e) {}
+      return h;
+    }
+
+    async function loadAdminAvatar() {
+      try {
+        const res = await fetch(actionsBase + '/actions/user_avatar.php', { credentials: 'include', headers: await authHeaders() });
+        const d = await res.json().catch(() => null);
+        if (d && d.success && d.has_avatar && d.data_uri) renderAdminAvatar(d.data_uri);
+      } catch (e) {}
+    }
+
+    function cropSquareToBlob(file) {
+      return new Promise((resolve, reject) => {
+        const img = new Image();
+        const url = URL.createObjectURL(file);
+        img.onload = () => {
+          URL.revokeObjectURL(url);
+          const side = Math.min(img.width, img.height);
+          const sx = Math.floor((img.width - side) / 2);
+          const sy = Math.floor((img.height - side) / 2);
+          const canvas = document.createElement('canvas');
+          canvas.width = 256; canvas.height = 256;
+          canvas.getContext('2d').drawImage(img, sx, sy, side, side, 0, 0, 256, 256);
+          canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error('Image processing failed.')), 'image/jpeg', 0.88);
+        };
+        img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('Invalid image file.')); };
+        img.src = url;
+      });
+    }
+
+    if (fileInp) {
+      fileInp.addEventListener('change', async function () {
+        const f = this.files && this.files[0];
+        if (!f) return;
+        if (!['image/jpeg', 'image/png', 'image/webp'].includes(f.type)) {
+          if (window.showAdminFlash) window.showAdminFlash('error', 'Unsupported format. Please choose a JPEG, PNG, or WebP image.');
+          this.value = ''; return;
+        }
+        if (f.size > 5 * 1024 * 1024) {
+          if (window.showAdminFlash) window.showAdminFlash('error', 'Profile photo must be 5 MB or smaller.');
+          this.value = ''; return;
+        }
+        if (upBtn) { upBtn.disabled = true; upBtn.textContent = 'Uploading...'; }
+        try {
+          const cropped = await cropSquareToBlob(f);
+          const fd = new FormData();
+          fd.append('action', 'upload');
+          fd.append('avatar', cropped, 'avatar.jpg');
+          const res = await fetch(actionsBase + '/actions/user_avatar.php', {
+            method: 'POST', credentials: 'include', headers: await authHeaders(), body: fd
+          });
+          const d = await res.json().catch(() => null);
+          if (!res.ok || !d || !d.success) throw new Error((d && d.message) || 'Upload failed.');
+          renderAdminAvatar(d.data_uri);
+          if (window.showAdminFlash) window.showAdminFlash('success', d.message);
+        } catch (err) {
+          if (window.showAdminFlash) window.showAdminFlash('error', err.message || 'Could not upload photo.');
+        } finally {
+          this.value = '';
+          if (upBtn) upBtn.disabled = false;
+        }
+      });
+    }
+
+    window.removeAdminAvatar = async function () {
+      try {
+        const res = await fetch(actionsBase + '/actions/user_avatar.php', {
+          method: 'POST', credentials: 'include', headers: await authHeaders({ 'Content-Type': 'application/json' }),
+          body: JSON.stringify({ action: 'remove' })
+        });
+        const d = await res.json().catch(() => null);
+        if (!res.ok || !d || !d.success) throw new Error((d && d.message) || 'Failed to remove photo.');
+        renderAdminAvatar(null);
+        if (window.showAdminFlash) window.showAdminFlash('success', 'Profile photo removed.');
+      } catch (err) {
+        if (window.showAdminFlash) window.showAdminFlash('error', err.message);
+      }
+    };
+
+    document.addEventListener('DOMContentLoaded', loadAdminAvatar);
+  })();
 </script>
 
 <!-- Mobile sidebar toggle JS -->

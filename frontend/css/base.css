@@ -345,40 +345,64 @@ html.js-enabled .reveal-on-scroll:not(.is-visible) {
 /* @view-transition { navigation: auto; } */
 
 /* ============================================================
-   CUSTOM SCROLLBAR — Global (Chrome/Edge/Safari + Firefox)
+   CUSTOM SCROLLBAR — Global Standardization (Update 2.5)
    ============================================================ */
 
-/* Firefox */
-* {
-  scrollbar-width: thin;
-  scrollbar-color: var(--cobalt, #1F4FA3) transparent;
+html {
+  scrollbar-gutter: stable;
 }
 
-/* Chrome, Edge, Safari */
+/* Chrome, Edge, Safari (WebKit) */
 ::-webkit-scrollbar {
-  width: 8px;
-  height: 8px;
+  width: 10px;
+  height: 10px;
+}
+
+::-webkit-scrollbar-button {
+  display: none;
+  width: 0;
+  height: 0;
 }
 
 ::-webkit-scrollbar-track {
-  background: transparent;
+  background: #F1F5F9;
 }
 
 ::-webkit-scrollbar-thumb {
-  background: var(--cobalt, #1F4FA3);
+  background: #64748B;
   border-radius: 999px;
-  border: 2px solid transparent;
-  background-clip: padding-box;
-  transition: background 0.2s ease;
+  border: 2px solid #F1F5F9;
+  min-height: 40px;
+  min-width: 40px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: var(--coral, #E8533A);
-  background-clip: padding-box;
+  background: #475569;
+}
+
+::-webkit-scrollbar-thumb:active {
+  background: #1F4FA3;
 }
 
 ::-webkit-scrollbar-corner {
-  background: transparent;
+  background: #F1F5F9;
+}
+
+/* Firefox-only fallback (isolated via @supports so Chrome/Edge 121+ keep WebKit rules) */
+@supports (-moz-appearance: none) {
+  * {
+    scrollbar-width: auto;
+    scrollbar-color: #64748B #F1F5F9;
+  }
+}
+
+/* Prevent scroll chaining on nested scroll regions */
+.sidebar-nav,
+dialog,
+.icd-datepicker-backdrop,
+.topbar-dropdown,
+.admin-modal-body {
+  overscroll-behavior: contain;
 }
 
 /* Subtle, smooth, zero-layout-jump page entry */

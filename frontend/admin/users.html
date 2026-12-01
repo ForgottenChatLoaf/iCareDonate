@@ -178,47 +178,53 @@
         </span>
       </div>
 
-      <!-- User Toolbar: Filter tabs + Search bar aligned together -->
+      <!-- User Toolbar: Filter tabs + Role/Search/Export aligned cleanly -->
       <div class="card" style="padding:16px 20px;margin-bottom:20px;border-radius:var(--radius-lg);border:1px solid var(--color-border);background:#fff;">
-        <div style="display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;">
-          <!-- Filter tabs -->
-          <div style="display:flex;gap:8px;flex-wrap:wrap;" id="user-filter-tabs">
-            <button type="button" class="btn btn-primary" data-status="all" onclick="setUserFilter('all')">
-              All <span>(<span id="user-cnt-all">0</span>)</span>
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:12px;">
+          <!-- Compact Filter tabs -->
+          <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;" id="user-filter-tabs">
+            <button type="button" class="btn btn-primary btn-sm" style="height:34px;font-size:12.5px;padding:0 12px;" data-status="all" onclick="setUserFilter('all')">
+              All (<span id="user-cnt-all">0</span>)
             </button>
-            <button type="button" class="btn btn-outline" data-status="active" onclick="setUserFilter('active')">
-              Active <span>(<span id="user-cnt-active">0</span>)</span>
+            <button type="button" class="btn btn-outline btn-sm" style="height:34px;font-size:12.5px;padding:0 12px;" data-status="active" onclick="setUserFilter('active')">
+              Active (<span id="user-cnt-active">0</span>)
             </button>
-            <button type="button" class="btn btn-outline" data-status="pending_verification" onclick="setUserFilter('pending_verification')">
-              Pending <span>(<span id="user-cnt-pending">0</span>)</span>
+            <button type="button" class="btn btn-outline btn-sm" style="height:34px;font-size:12.5px;padding:0 12px;" data-status="pending_verification" onclick="setUserFilter('pending_verification')">
+              Pending (<span id="user-cnt-pending">0</span>)
             </button>
-            <button type="button" class="btn btn-outline" data-status="suspended" onclick="setUserFilter('suspended')">
-              Suspended <span>(<span id="user-cnt-suspended">0</span>)</span>
+            <button type="button" class="btn btn-outline btn-sm" style="height:34px;font-size:12.5px;padding:0 12px;" data-status="suspended" onclick="setUserFilter('suspended')">
+              Suspended (<span id="user-cnt-suspended">0</span>)
             </button>
-            <button type="button" class="btn btn-outline" data-status="banned" onclick="setUserFilter('banned')">
-              Banned <span>(<span id="user-cnt-banned">0</span>)</span>
+            <button type="button" class="btn btn-outline btn-sm" style="height:34px;font-size:12.5px;padding:0 12px;" data-status="banned" onclick="setUserFilter('banned')">
+              Banned (<span id="user-cnt-banned">0</span>)
             </button>
           </div>
 
-          <!-- Search and Export toolbar -->
-          <div style="display:flex;gap:10px;align-items:center;flex:1;max-width:560px;flex-wrap:wrap;">
-            <select id="userRoleFilter" class="form-input" style="height:38px;font-size:13px;width:150px;" onchange="fetchAndRenderUsers()">
-              <option value="">All Roles</option>
-              <option value="donor">Donors</option>
-              <option value="requester">Requesters</option>
-              <option value="admin">Administrators</option>
-            </select>
-            <input type="text" id="userSearchInput" class="form-input" placeholder="Search name, email, city..." style="height:38px;font-size:13px;flex:1;min-width:160px;" oninput="fetchAndRenderUsers()">
-            <button type="button" class="btn btn-outline" onclick="handleExportUsers()" style="height:38px;font-size:12.5px;padding:0 14px;white-space:nowrap;display:inline-flex;align-items:center;gap:6px;">
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg>
-              Export CSV
-            </button>
-          </div>
+          <label style="display:inline-flex;align-items:center;gap:6px;font-size:12.5px;color:#475569;cursor:pointer;white-space:nowrap;">
+            <input type="checkbox" id="toggleTestAccounts" onchange="fetchAndRenderUsers()" style="accent-color:#1F4FA3;">
+            <span>Show Test Accounts</span>
+          </label>
+        </div>
+
+        <!-- Account Group, Role, Search and Export toolbar -->
+        <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
+          <select id="userRoleFilter" class="form-input" style="height:36px;font-size:13px;min-width:190px;" onchange="fetchAndRenderUsers()">
+            <option value="">All Accounts (Community &amp; Staff)</option>
+            <option value="regular">Community Members (Donors &amp; Requesters)</option>
+            <option value="admin">Staff Accounts (Administrators)</option>
+            <option value="donor">Role: Donor</option>
+            <option value="requester">Role: Requester</option>
+          </select>
+          <input type="text" id="userSearchInput" class="form-input" placeholder="Search users" style="height:36px;font-size:13px;flex:1;min-width:180px;" oninput="fetchAndRenderUsers()">
+          <button type="button" class="btn btn-outline" onclick="handleExportUsers()" style="height:36px;font-size:12.5px;padding:0 14px;white-space:nowrap;display:inline-flex;align-items:center;gap:6px;">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg>
+            Export CSV
+          </button>
         </div>
       </div>
 
       <!-- Table Container -->
-      <div class="card" style="padding:0;overflow:hidden;border:1px solid var(--color-border);border-radius:var(--radius-lg);">
+      <div class="card" style="padding:0;overflow-x:auto;border:1px solid var(--color-border);border-radius:var(--radius-lg);">
         <table class="table" style="width:100%;margin:0;border-collapse:collapse;font-size:13.5px;">
           <thead style="background:#F8FAFC;border-bottom:1px solid var(--color-border);">
             <tr>
@@ -251,12 +257,44 @@
     activeUserFilter = status;
     document.querySelectorAll('#user-filter-tabs button').forEach(btn => {
       if (btn.getAttribute('data-status') === status) {
-        btn.className = 'btn btn-primary';
+        btn.className = 'btn btn-primary btn-sm';
       } else {
-        btn.className = 'btn btn-outline';
+        btn.className = 'btn btn-outline btn-sm';
       }
     });
     fetchAndRenderUsers();
+  }
+
+  function formatAdminRoleLabel(role) {
+    const map = {
+      head_admin:     'Head Admin',
+      superadmin:     'Super Admin',
+      admin:          'Administrator',
+      donation_admin: 'Donation Admin',
+      campaign_admin: 'Campaign Admin',
+      moderator:      'Moderator',
+      support_admin:  'Support Admin',
+      donor:          'Donor',
+      requester:      'Requester'
+    };
+    const k = String(role || 'donor').toLowerCase().trim();
+    return map[k] || k.replace(/[_-]+/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
+  }
+
+  function formatDisplayDate(raw) {
+    if (!raw) return '—';
+    const dStr = String(raw).split(' ')[0];
+    const m = dStr.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    if (m) {
+      const dt = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+      return dt.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+    }
+    return dStr;
+  }
+
+  function formatUserLocation(u) {
+    const parts = [u.barangay, u.city].map(s => String(s || '').trim()).filter(Boolean);
+    return parts.length ? parts.join(', ') : 'Metro Manila';
   }
 
   async function fetchAndRenderUsers() {
@@ -273,6 +311,7 @@
 
     const q = (document.getElementById('userSearchInput').value || '').trim();
     const roleFilter = (document.getElementById('userRoleFilter') ? document.getElementById('userRoleFilter').value : '');
+    const includeTest = Boolean(document.getElementById('toggleTestAccounts')?.checked);
 
     try {
       const params = {
@@ -280,6 +319,7 @@
         q: q
       };
       if (roleFilter) params.role = roleFilter;
+      if (includeTest) params.include_test = '1';
       const res = await window.AdminAPI.getUsers(params);
 
       if (res && res.counts) {
@@ -332,24 +372,31 @@
       const badgeClass = uStatus === 'active' ? 'badge-success' : uStatus === 'suspended' ? 'badge-warning' : uStatus === 'banned' ? 'badge-danger' : 'badge-neutral';
       const statusText = uStatus === 'active' ? 'Active' : uStatus === 'suspended' ? 'Suspended' : uStatus === 'banned' ? 'Banned' : 'Pending Verification';
       const displayName = u.name || `${u.firstName || ''} ${u.lastName || ''}`.trim() || 'Community Member';
-      const registeredDate = (u.created_at || u.joined || u.registered || '').split(' ')[0] || 'Recently';
+      const registeredDate = formatDisplayDate(u.created_at || u.joined || u.registered);
+      const roleLabel = formatAdminRoleLabel(u.role);
+      const isStaff = ['head_admin', 'superadmin', 'admin', 'donation_admin', 'campaign_admin', 'moderator', 'support_admin'].includes(String(u.role || '').toLowerCase());
+      const roleBadgeCls = isStaff ? 'badge-info' : 'badge-neutral';
+      const locLabel = formatUserLocation(u);
+      const actionLabel = u.can_moderate ? 'Manage' : 'View';
 
       return `
         <tr style="border-bottom:1px solid var(--color-border-light);">
-          <td style="padding:14px 16px;font-weight:600;color:var(--color-text-muted);">#${u.id}</td>
+          <td style="padding:14px 16px;font-weight:600;color:var(--color-text-muted);white-space:nowrap;">#${u.id}</td>
           <td style="padding:14px 16px;">
             <a href="user-detail.html?id=${u.id}" style="font-weight:700;color:var(--color-primary);text-decoration:none;">
               ${escapeHtml(displayName)}
             </a>
+            ${u.is_test_account ? '<span class="badge badge-warning" style="font-size:10px;margin-left:6px;">Test</span>' : ''}
+            ${u.is_self ? '<span class="badge badge-neutral" style="font-size:10px;margin-left:6px;">You</span>' : ''}
           </td>
-          <td style="padding:14px 16px;color:var(--color-text);">${escapeHtml(u.email || '')}</td>
-          <td style="padding:14px 16px;color:var(--color-text);">${escapeHtml(u.city || 'Metro Manila')}</td>
-          <td style="padding:14px 16px;"><span class="badge badge-info" style="font-size:11px;">${escapeHtml(u.role || 'user')}</span></td>
-          <td style="padding:14px 16px;"><span class="badge ${badgeClass}" style="font-size:11px;">${statusText}</span></td>
-          <td style="padding:14px 16px;color:var(--color-text-muted);font-size:12.5px;">${registeredDate}</td>
+          <td style="padding:14px 16px;color:var(--color-text);overflow-wrap:anywhere;">${escapeHtml(u.email || '')}</td>
+          <td style="padding:14px 16px;color:var(--color-text);">${escapeHtml(locLabel)}</td>
+          <td style="padding:14px 16px;white-space:nowrap;"><span class="badge ${roleBadgeCls}" style="font-size:11px;">${escapeHtml(roleLabel)}</span></td>
+          <td style="padding:14px 16px;white-space:nowrap;"><span class="badge ${badgeClass}" style="font-size:11px;">${statusText}</span></td>
+          <td style="padding:14px 16px;color:var(--color-text-muted);font-size:12.5px;white-space:nowrap;">${registeredDate}</td>
           <td style="padding:14px 16px;text-align:right;white-space:nowrap;">
-            <a href="user-detail.html?id=${u.id}" class="btn btn-outline" style="font-size:12px;padding:4px 10px;">
-              Manage &bull; Moderate
+            <a href="user-detail.html?id=${u.id}" class="btn btn-outline" style="font-size:12px;padding:4px 12px;" title="${u.can_moderate ? 'View & moderate account' : 'View account details (moderation restricted)'}">
+              ${actionLabel}
             </a>
           </td>
         </tr>

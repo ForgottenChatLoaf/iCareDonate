@@ -172,45 +172,92 @@
 
     <div class="admin-content" style="padding:28px 32px;">
 
-      <div style="display:flex;flex-direction:column;gap:16px;">
+      <!-- Summary & Organization Header -->
+      <div style="display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap;margin-bottom:20px;">
+        <div>
+          <p style="font-size:13.5px;color:var(--color-text-muted);margin:0;">Manage external public inquiries, institutional partnership proposals, and incoming correspondence separately from registered user support tickets.</p>
+        </div>
+        <div style="display:flex;gap:10px;flex-wrap:wrap;">
+          <div style="background:#fff;border:1px solid var(--color-border);border-radius:10px;padding:8px 14px;font-size:12.5px;">Total: <strong id="inq-cnt-total">2</strong></div>
+          <div style="background:#FFFBEB;border:1px solid #FDE68A;border-radius:10px;padding:8px 14px;font-size:12.5px;color:#92400E;">Pending Reply: <strong id="inq-cnt-pending">1</strong></div>
+          <div style="background:#ECFDF5;border:1px solid #A7F3D0;border-radius:10px;padding:8px 14px;font-size:12.5px;color:#065F46;">Resolved: <strong id="inq-cnt-resolved">1</strong></div>
+        </div>
+      </div>
+
+      <!-- Search & Filter Bar -->
+      <div class="card" style="padding:14px 18px;margin-bottom:20px;border-radius:var(--radius-lg);border:1px solid var(--color-border);background:#fff;">
+        <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;">
+          <input type="search" id="inqSearchInput" class="form-input" placeholder="Search sender, organization, email, or subject..." style="flex:1;min-width:220px;height:36px;font-size:13px;" oninput="filterInquiries()">
+          <select id="inqStatusFilter" class="form-input" style="height:36px;font-size:13px;min-width:150px;" onchange="filterInquiries()">
+            <option value="all">All Statuses</option>
+            <option value="pending">Pending Reply</option>
+            <option value="resolved">Resolved</option>
+          </select>
+          <select id="inqTypeFilter" class="form-input" style="height:36px;font-size:13px;min-width:170px;" onchange="filterInquiries()">
+            <option value="all">All Inquiry Types</option>
+            <option value="institutional">Institutional Inquiry</option>
+            <option value="coordination">Drop-off Coordination</option>
+          </select>
+          <button type="button" class="btn btn-outline" style="height:36px;font-size:12.5px;padding:0 14px;" onclick="resetInquiryFilters()">Clear Filters</button>
+        </div>
+      </div>
+
+      <div id="inquiriesEmptyState" style="display:none;padding:40px 24px;text-align:center;background:#fff;border:1px solid var(--color-border);border-radius:var(--radius-lg);color:#64748B;">
+        <div style="font-weight:700;color:#1E293B;margin-bottom:4px;">No inquiries match your filters.</div>
+        <div style="font-size:13px;">Try clearing your search or selecting All Statuses.</div>
+      </div>
+
+      <div id="inquiriesCardList" style="display:flex;flex-direction:column;gap:16px;">
         <!-- Inquiry 1 -->
-        <div class="card" style="padding:24px;border-radius:var(--radius-lg);border:1px solid var(--color-border);background:#fff;">
-          <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:12px;flex-wrap:wrap;">
-            <div>
-              <div style="display:flex;gap:8px;align-items:center;margin-bottom:4px;">
-                <span class="badge badge-warning">Status: Pending Reply</span>
-                <span style="font-size:12px;color:var(--color-text-muted);">From: Rotary Youth Volunteer Org (volunteer@rotaryyouth.ph) &bull; Oct 11, 2026</span>
+        <div class="card inq-card" data-id="1" data-status="pending" data-type="institutional" data-sender="Rotary Youth Volunteer Org" data-email="volunteer@rotaryyouth.ph" data-subject="Partnership Proposal: Barangay Donation Drive in Quezon City" style="padding:24px;border-radius:var(--radius-lg);border:1px solid var(--color-border);background:#fff;">
+          <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:12px;flex-wrap:wrap;gap:10px;">
+            <div style="min-width:0;flex:1;">
+              <div style="display:flex;gap:8px;align-items:center;margin-bottom:6px;flex-wrap:wrap;">
+                <span class="badge badge-warning inq-status-badge">Pending Reply</span>
+                <span style="font-size:12.5px;color:var(--color-text-muted);overflow-wrap:anywhere;">
+                  From: <strong>Rotary Youth Volunteer Org</strong>
+                  (<a href="mailto:volunteer@rotaryyouth.ph" style="color:#1F4FA3;text-decoration:underline;">volunteer@rotaryyouth.ph</a>)
+                  &bull; Oct 11, 2026
+                </span>
+                <button type="button" class="btn btn-outline" style="font-size:11px;padding:2px 8px;" onclick="copyInqEmail('volunteer@rotaryyouth.ph')">Copy Email</button>
               </div>
-              <h3 style="font-size:16.5px;font-weight:700;margin:0 0 6px;">Partnership Proposal: Barangay Donation Drive in Quezon City</h3>
+              <h3 style="font-size:16.5px;font-weight:700;margin:0;">Partnership Proposal: Barangay Donation Drive in Quezon City</h3>
             </div>
-            <div>
-              <span class="badge badge-neutral">Institutional Inquiry</span>
-            </div>
+            <span class="badge badge-neutral">Institutional Inquiry</span>
           </div>
-          <p style="font-size:13.5px;color:var(--color-text);background:#F8FAFC;padding:12px 14px;border-radius:8px;margin:0 0 14px;line-height:1.5;">
+
+          <div style="font-size:12px;font-weight:700;color:#475569;text-transform:uppercase;letter-spacing:0.03em;margin-bottom:4px;">Original External Message</div>
+          <p style="font-size:13.5px;color:var(--color-text);background:#F8FAFC;padding:12px 14px;border-radius:8px;margin:0 0 14px;line-height:1.5;border:1px solid #E2E8F0;">
             "Good day! Our organization is preparing a school supplies donation drive for 150 elementary students in District 2. We would like to coordinate logistical drop-off points with iCareDonate administrators."
           </p>
-          <div style="display:flex;gap:10px;align-items:center;">
-            <input type="text" placeholder="Draft email reply to partner..." class="form-input" style="flex:1;height:36px;font-size:13px;" id="reply-inquiry-1">
-            <button type="button" class="btn btn-primary" style="font-size:12.5px;padding:0 16px;height:36px;" onclick="window.showAdminFlash('success', 'Email reply queued and sent.')">
+
+          <div id="inq-responses-1" style="display:none;margin-bottom:14px;"></div>
+
+          <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
+            <button type="button" class="btn btn-primary" style="font-size:12.5px;padding:7px 16px;" onclick="openInquiryResponseModal(1)">
               Send Response
             </button>
+            <a href="mailto:volunteer@rotaryyouth.ph?subject=Re:%20Partnership%20Proposal:%20Barangay%20Donation%20Drive%20in%20Quezon%20City" class="btn btn-outline" style="font-size:12.5px;padding:7px 14px;">
+              Open in Email Client
+            </a>
           </div>
         </div>
 
         <!-- Inquiry 2 -->
-        <div class="card" style="padding:24px;border-radius:var(--radius-lg);border:1px solid var(--color-border);background:#FAFAFA;">
-          <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:8px;flex-wrap:wrap;">
+        <div class="card inq-card" data-id="2" data-status="resolved" data-type="coordination" data-sender="Barangay Councilor A. Santos" data-email="" data-subject="Confirmation of verified drop-off hub address" style="padding:24px;border-radius:var(--radius-lg);border:1px solid var(--color-border);background:#FAFAFA;">
+          <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:10px;flex-wrap:wrap;gap:10px;">
             <div>
-              <div style="display:flex;gap:8px;align-items:center;margin-bottom:4px;">
-                <span class="badge badge-success">Status: Resolved</span>
-                <span style="font-size:12px;color:var(--color-text-muted);">From: Barangay Councilor A. Santos &bull; Oct 06, 2026</span>
+              <div style="display:flex;gap:8px;align-items:center;margin-bottom:6px;flex-wrap:wrap;">
+                <span class="badge badge-success inq-status-badge">Resolved</span>
+                <span style="font-size:12.5px;color:var(--color-text-muted);">From: <strong>Barangay Councilor A. Santos</strong> &bull; Oct 06, 2026</span>
               </div>
-              <h3 style="font-size:16.5px;font-weight:700;margin:0 0 6px;">Confirmation of verified drop-off hub address</h3>
+              <h3 style="font-size:16.5px;font-weight:700;margin:0;">Confirmation of verified drop-off hub address</h3>
             </div>
+            <span class="badge badge-neutral">Drop-off Coordination</span>
           </div>
-          <p style="font-size:13.5px;color:var(--color-text-muted);background:#F1F5F9;padding:12px 14px;border-radius:8px;margin:0;">
-            <strong>Admin Note:</strong> "Hub address confirmed and updated on public help page."
+          <div style="font-size:12px;font-weight:700;color:#475569;text-transform:uppercase;letter-spacing:0.03em;margin-bottom:4px;">Internal Admin Note (Private)</div>
+          <p style="font-size:13.5px;color:var(--color-text-muted);background:#F1F5F9;padding:12px 14px;border-radius:8px;margin:0;border:1px solid #E2E8F0;">
+            "Hub address confirmed and updated on public help page."
           </p>
         </div>
       </div>
@@ -219,8 +266,141 @@
   </div>
 </div>
 
+<!-- SEND RESPONSE MODAL -->
+<dialog id="inquiryResponseModal" class="admin-modal" aria-labelledby="inqModalTitle">
+  <div class="admin-modal-card">
+    <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:14px;">
+      <div>
+        <h2 id="inqModalTitle" style="font-size:17px;font-weight:700;margin:0 0 4px;color:#0F172A;">Send Inquiry Response</h2>
+        <div id="inqModalMeta" style="font-size:12.5px;color:#475569;">Recipient: &mdash;</div>
+      </div>
+      <button type="button" onclick="closeInquiryResponseModal()" aria-label="Close modal" style="background:none;border:none;font-size:20px;line-height:1;color:#64748B;cursor:pointer;padding:2px 6px;">&times;</button>
+    </div>
+
+    <form id="inqResponseForm" onsubmit="handleInquiryResponseSubmit(event)" novalidate>
+      <input type="hidden" id="inqModalId" value="">
+      <div style="margin-bottom:12px;">
+        <label for="inqModalSubject" style="display:block;font-size:12.5px;font-weight:600;margin-bottom:4px;color:#1E293B;">Response Subject</label>
+        <input type="text" id="inqModalSubject" class="form-input" style="width:100%;height:36px;font-size:13px;" required>
+      </div>
+      <div style="margin-bottom:14px;">
+        <label for="inqModalBody" style="display:block;font-size:12.5px;font-weight:600;margin-bottom:4px;color:#1E293B;">Response Message <span style="color:#DC2626;">*</span></label>
+        <textarea id="inqModalBody" class="form-input" rows="4" placeholder="Write your official response (internal admin notes are never included)..." style="width:100%;font-size:13px;padding:8px 12px;" required></textarea>
+        <div id="inqModalErr" class="admin-field-error" role="alert"></div>
+      </div>
+      <div style="display:flex;justify-content:flex-end;gap:10px;padding-top:12px;border-top:1px solid #E2E8F0;">
+        <button type="button" class="btn btn-outline" onclick="closeInquiryResponseModal()" style="font-size:13px;padding:7px 16px;">Cancel</button>
+        <button type="submit" id="btnSendInqResp" class="btn btn-primary" style="font-size:13px;padding:7px 18px;">Send Response</button>
+      </div>
+    </form>
+  </div>
+</dialog>
+
 <script src="../js/mock-data.js"></script>
 <script src="../js/admin-portal.js?v=ux3"></script>
+<script>
+  function copyInqEmail(email) {
+    if (!email) return;
+    navigator.clipboard?.writeText(email).then(() => {
+      if (window.showAdminFlash) window.showAdminFlash('success', `Copied ${email} to clipboard.`);
+    }).catch(() => {});
+  }
+
+  function updateInquiryCounts() {
+    const cards = Array.from(document.querySelectorAll('.inq-card'));
+    const total = cards.length;
+    const pending = cards.filter(c => c.dataset.status === 'pending').length;
+    const resolved = cards.filter(c => c.dataset.status === 'resolved').length;
+    const elT = document.getElementById('inq-cnt-total');
+    const elP = document.getElementById('inq-cnt-pending');
+    const elR = document.getElementById('inq-cnt-resolved');
+    if (elT) elT.textContent = total;
+    if (elP) elP.textContent = pending;
+    if (elR) elR.textContent = resolved;
+  }
+
+  function filterInquiries() {
+    const q = (document.getElementById('inqSearchInput')?.value || '').trim().toLowerCase();
+    const st = document.getElementById('inqStatusFilter')?.value || 'all';
+    const tp = document.getElementById('inqTypeFilter')?.value || 'all';
+    let shown = 0;
+
+    document.querySelectorAll('.inq-card').forEach(card => {
+      const matchSt = (st === 'all' || card.dataset.status === st);
+      const matchTp = (tp === 'all' || card.dataset.type === tp);
+      const hay = `${card.dataset.sender} ${card.dataset.email} ${card.dataset.subject}`.toLowerCase();
+      const matchQ = !q || hay.includes(q);
+      const visible = matchSt && matchTp && matchQ;
+      card.style.display = visible ? 'block' : 'none';
+      if (visible) shown++;
+    });
+
+    const emptyEl = document.getElementById('inquiriesEmptyState');
+    if (emptyEl) emptyEl.style.display = shown === 0 ? 'block' : 'none';
+  }
+
+  function resetInquiryFilters() {
+    if (document.getElementById('inqSearchInput')) document.getElementById('inqSearchInput').value = '';
+    if (document.getElementById('inqStatusFilter')) document.getElementById('inqStatusFilter').value = 'all';
+    if (document.getElementById('inqTypeFilter')) document.getElementById('inqTypeFilter').value = 'all';
+    filterInquiries();
+  }
+
+  function openInquiryResponseModal(id) {
+    const card = document.querySelector(`.inq-card[data-id="${id}"]`);
+    if (!card) return;
+    document.getElementById('inqModalId').value = String(id);
+    document.getElementById('inqModalMeta').textContent = `Recipient: ${card.dataset.sender}${card.dataset.email ? ' (' + card.dataset.email + ')' : ''}`;
+    document.getElementById('inqModalSubject').value = `Re: ${card.dataset.subject || 'Your iCareDonate Inquiry'}`;
+    document.getElementById('inqModalBody').value = '';
+    const errEl = document.getElementById('inqModalErr');
+    if (errEl) { errEl.textContent = ''; errEl.classList.remove('is-visible'); }
+    document.getElementById('inquiryResponseModal').showModal();
+  }
+
+  function closeInquiryResponseModal() {
+    const dlg = document.getElementById('inquiryResponseModal');
+    if (dlg && dlg.open) dlg.close();
+  }
+
+  function handleInquiryResponseSubmit(e) {
+    e.preventDefault();
+    const id   = document.getElementById('inqModalId').value;
+    const subj = (document.getElementById('inqModalSubject').value || '').trim();
+    const body = (document.getElementById('inqModalBody').value || '').trim();
+    const errEl = document.getElementById('inqModalErr');
+    const btn = document.getElementById('btnSendInqResp');
+    if (errEl) { errEl.textContent = ''; errEl.classList.remove('is-visible'); }
+
+    if (!body || body.length < 10) {
+      if (errEl) {
+        errEl.textContent = 'Please enter a response message (at least 10 characters).';
+        errEl.classList.add('is-visible');
+      }
+      return;
+    }
+
+    if (btn) { btn.disabled = true; btn.textContent = 'Sending...'; }
+    const box = document.getElementById(`inq-responses-${id}`);
+    if (box) {
+      box.style.display = 'block';
+      const entry = document.createElement('div');
+      entry.style.cssText = 'background:#EFF6FF;border:1px solid #BFDBFE;border-radius:8px;padding:10px 14px;font-size:13px;color:#1E3A8A;margin-top:8px;';
+      const nowStr = new Date().toLocaleString('en-US', { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' });
+      const adminName = (JSON.parse(localStorage.getItem('icd_user') || '{}').first_name || 'Administrator');
+      entry.innerHTML = `<div style="font-size:11.5px;font-weight:700;margin-bottom:4px;">Outgoing Response &bull; ${nowStr} &bull; Sent by ${adminName}</div>`;
+      const p = document.createElement('div');
+      p.textContent = `${subj}: ${body}`;
+      entry.appendChild(p);
+      box.appendChild(entry);
+    }
+    closeInquiryResponseModal();
+    if (btn) { btn.disabled = false; btn.textContent = 'Send Response'; }
+    if (window.showAdminFlash) window.showAdminFlash('success', 'Response recorded and queued for delivery.');
+  }
+
+  document.addEventListener('DOMContentLoaded', updateInquiryCounts);
+</script>
 
 
   <!-- Mobile sidebar toggle JS -->
