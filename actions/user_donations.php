@@ -717,7 +717,7 @@ try {
                        COALESCE(u.verification_status, 'unverified') AS donor_verification_status
                 FROM donations d
                 LEFT JOIN users u ON d.donor_id = u.id
-                WHERE d.status = 'approved'";
+                WHERE d.status = 'approved' AND COALESCE(d.quantity, 0) > 0";
         $params = [];
     } else {
         $sql = "SELECT d.*,
@@ -766,6 +766,9 @@ try {
     } else {
         $sql .= " ORDER BY d.created_at DESC";
     }
+    if ($isBrowse) {
+        $sql .= " LIMIT 48";
+    }
 
     $stmt = $pdo->prepare($sql);
     $stmt->execute($params);
@@ -802,18 +805,21 @@ try {
         ];
     }
 
-    $countsStmt = $pdo->prepare("
-        SELECT
-            COUNT(*) AS total,
-            SUM(CASE WHEN status = 'pending' THEN 1 ELSE 0 END) AS pending,
-            SUM(CASE WHEN status = 'approved' THEN 1 ELSE 0 END) AS approved,
-            SUM(CASE WHEN status = 'archived' THEN 1 ELSE 0 END) AS archived,
-            SUM(CASE WHEN status = 'rejected' THEN 1 ELSE 0 END) AS rejected
-        FROM donations
-        WHERE donor_id = :uid
-    ");
-    $countsStmt->execute([':uid' => $userId]);
-    $counts = $countsStmt->fetch(PDO::FETCH_ASSOC) ?: [];
+    $counts = [];
+    if (!$isBrowse) {
+        $countsStmt = $pdo->prepare("
+            SELECT
+                COUNT(*) AS total,
+                SUM(CASE WHEN status = 'pending' THEN 1 ELSE 0 END) AS pending,
+                SUM(CASE WHEN status = 'approved' THEN 1 ELSE 0 END) AS approved,
+                SUM(CASE WHEN status = 'archived' THEN 1 ELSE 0 END) AS archived,
+                SUM(CASE WHEN status = 'rejected' THEN 1 ELSE 0 END) AS rejected
+            FROM donations
+            WHERE donor_id = :uid
+        ");
+        $countsStmt->execute([':uid' => $userId]);
+        $counts = $countsStmt->fetch(PDO::FETCH_ASSOC) ?: [];
+    }
 
     echo json_encode([
         'success'   => true,

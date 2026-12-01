@@ -247,7 +247,7 @@
     const adminRoles = ['admin', 'head_admin', 'superadmin', 'donation_admin', 'campaign_admin', 'moderator', 'support_admin'];
     if (!adminRoles.includes(user.role)) {
       const isSubdir = window.location.pathname.includes('/user') || window.location.pathname.includes('/admin');
-      window.location.href = isSubdir ? '../user/dashboard.html' : 'user-dashboard.html';
+      window.location.href = isSubdir ? '../403.html' : '403.html';
       return false;
     }
 

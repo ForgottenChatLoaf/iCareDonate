@@ -376,9 +376,13 @@
 
     container.innerHTML = `
       <div style="grid-column: 1 / -1; padding: 48px 24px; text-align: center; color: var(--color-text-muted, #64748B);">
-        <div style="font-size: 14px; font-weight: 600;">Loading verified community donations from database...</div>
+        <div style="width: 28px; height: 28px; border: 3px solid #E2E8F0; border-top-color: #1F4FA3; border-radius: 50%; margin: 0 auto 12px; animation: spin 0.8s linear infinite;"></div>
+        <div style="font-size: 14px; font-weight: 600;">Loading verified community donations...</div>
       </div>
     `;
+
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 15000);
 
     try {
       const actionsBase = (typeof window.icd_actionsBase === 'function' ? window.icd_actionsBase() : '');
@@ -393,15 +397,17 @@
 
       let res;
       if (typeof window.fetchWithAuth === 'function') {
-        res = await window.fetchWithAuth(`/actions/user_donations.php?${params.toString()}`);
+        res = await window.fetchWithAuth(`/actions/user_donations.php?${params.toString()}`, { signal: controller.signal });
       } else {
         const headers = { 'Accept': 'application/json' };
         try { const tok = localStorage.getItem('icd_token'); if (tok) headers['Authorization'] = 'Bearer ' + tok; } catch (e) {}
         res = await fetch(`${actionsBase}/actions/user_donations.php?${params.toString()}`, {
           credentials: 'include',
-          headers
+          headers,
+          signal: controller.signal
         });
       }
+      clearTimeout(timeoutId);
 
       const data = await res.json().catch(() => null);
       if (!res.ok || !data || data.success !== true) {
@@ -434,7 +440,7 @@
       container.innerHTML = items.map(item => `
         <div class="card" style="border-radius:12px;overflow:hidden;border:1px solid var(--border, #E2E8F0);display:flex;flex-direction:column;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,0.05);">
           <div style="height:170px;background:#F1F5F9;position:relative;overflow:hidden;cursor:pointer;" onclick="window.location.href='view-item.html?id=${item.id}'">
-            <img src="${escapeHtml(resolveItemImage(item.image_url || item.primary_image))}" alt="${escapeHtml(item.title)}" style="width:100%;height:100%;object-fit:cover;" onerror="this.onerror=null;this.src='../assets/images/placeholder.svg';">
+            <img src="${escapeHtml(resolveItemImage(item.image_url || item.primary_image))}" alt="${escapeHtml(item.title)}" loading="lazy" style="width:100%;height:100%;object-fit:cover;" onerror="this.onerror=null;this.src='../assets/images/placeholder.svg';">
             <span class="badge badge-neutral" style="position:absolute;top:12px;left:12px;background:rgba(255,255,255,0.95);box-shadow:0 2px 4px rgba(0,0,0,0.1);font-weight:600;font-size:11px;">
               ${escapeHtml(item.category_name || item.category || 'Goods')}
             </span>
@@ -473,12 +479,16 @@
       `).join('');
 
     } catch (err) {
+      clearTimeout(timeoutId);
+      const isTimeout = err && err.name === 'AbortError';
       const isAuth = err && (err.status === 401 || /session expired|unauthorized/i.test(String(err.message || '')));
-      const isNet = err && /network|failed to fetch/i.test(String(err.message || ''));
-      const title = isAuth ? 'Session expired' : (isNet ? 'Network connection error' : 'Unable to load donations');
+      const isNet = !isTimeout && err && /network|failed to fetch/i.test(String(err.message || ''));
+      const title = isAuth ? 'Session expired' : (isTimeout ? 'Request timed out' : (isNet ? 'Network connection error' : 'Unable to load donations'));
       const detail = isAuth
         ? 'Your session has expired. Please log in again to browse donations.'
-        : (isNet ? 'Could not reach the server. Check your connection and try again.' : (err.message || 'The server could not retrieve donations right now. Please try again.'));
+        : (isTimeout
+          ? 'The server took too long to respond. Please click Retry to load community donations.'
+          : (isNet ? 'Could not reach the server. Check your connection and try again.' : (err.message || 'The server could not retrieve donations right now. Please try again.')));
       container.innerHTML = `
         <div style="grid-column: 1 / -1; background: #FEF2F2; padding: 36px 24px; text-align: center; border-radius: 12px; border: 1px solid #FECACA;">
           <h3 style="font-size: 16px; font-weight: 700; color: #DC2626; margin: 0 0 6px;">${escapeHtml(title)}</h3>

@@ -5,6 +5,10 @@
 
 Options -Indexes
 
+# ── Custom Error Pages ────────────────────────────────────────────────────────
+ErrorDocument 403 /frontend/403.html
+ErrorDocument 404 /frontend/404.html
+
 # ── Enable mod_rewrite ────────────────────────────────────────────────────────
 <IfModule mod_rewrite.c>
   RewriteEngine On

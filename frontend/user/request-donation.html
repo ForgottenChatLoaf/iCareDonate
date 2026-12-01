@@ -185,16 +185,33 @@
         </div>
       </div>
 
-      <!-- Item Preview Card -->
-      <div class="card" id="req-item-preview" style="padding:20px;border-radius:12px;border:1px solid var(--border, #E2E8F0);background:#fff;margin-bottom:24px;display:flex;gap:20px;align-items:center;">
+      <!-- General Assistance Request Banner (shown when no specific donation ?id= is selected) -->
+      <div class="card" id="general-request-banner" style="display:none;padding:20px 24px;border-radius:12px;border:1px solid #BFDBFE;background:#EFF6FF;margin-bottom:24px;">
+        <div style="display:flex;gap:14px;align-items:flex-start;">
+          <div style="width:42px;height:42px;border-radius:10px;background:#DBEAFE;color:#1F4FA3;display:flex;align-items:center;justify-content:center;flex-shrink:0;">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 5v14"/><path d="M5 12h14"/></svg>
+          </div>
+          <div>
+            <span class="badge badge-info" style="font-size:11px;margin-bottom:6px;display:inline-block;">General Assistance Request</span>
+            <h2 style="font-size:18px;font-weight:700;color:var(--text, #1E293B);margin:0 0 4px;">Request Specific Items You Need</h2>
+            <p style="font-size:13px;color:#475569;margin:0;line-height:1.5;">
+              Describe the items or support you need below. Coordinators will review your request and match it with available community donations.
+              Want to pick from existing listings instead? <a href="browse-donations.html" style="color:#1F4FA3;font-weight:600;text-decoration:underline;">Browse Donations &rarr;</a>
+            </p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Item Preview Card (shown only when ?id=... is provided) -->
+      <div class="card" id="req-item-preview" style="display:none;padding:20px;border-radius:12px;border:1px solid var(--border, #E2E8F0);background:#fff;margin-bottom:24px;gap:20px;align-items:center;">
         <div style="width:110px;height:90px;border-radius:8px;overflow:hidden;background:#F1F5F9;flex-shrink:0;">
-          <img id="preview-item-image" src="../assets/images/categories/food-groceries.jpg" alt="Item" style="width:100%;height:100%;object-fit:cover;">
+          <img id="preview-item-image" src="../assets/images/placeholder.svg" alt="Item" style="width:100%;height:100%;object-fit:cover;">
         </div>
         <div style="flex:1;">
-          <span class="badge badge-neutral" id="preview-item-category" style="font-size:11px;margin-bottom:4px;display:inline-block;">Food &amp; Groceries</span>
-          <h2 style="font-size:18px;font-weight:700;color:var(--text, #1E293B);margin:0 0 4px;" id="preview-item-title">Family Rice &amp; Canned Goods Care Packs</h2>
+          <span class="badge badge-neutral" id="preview-item-category" style="font-size:11px;margin-bottom:4px;display:inline-block;">Community Donation</span>
+          <h2 style="font-size:18px;font-weight:700;color:var(--text, #1E293B);margin:0 0 4px;" id="preview-item-title">Loading item details...</h2>
           <div style="font-size:13px;color:#64748B;" id="preview-item-meta">
-            Donor: <strong id="preview-donor-name">David Tan</strong> &middot; Available: <strong style="color:var(--color-primary, #1F4FA3);" id="preview-avail-qty">4 packs</strong> &middot; Location: <strong id="preview-donor-location">Pasig City</strong>
+            Donor: <strong id="preview-donor-name">&mdash;</strong> &middot; Available: <strong style="color:var(--color-primary, #1F4FA3);" id="preview-avail-qty">&mdash;</strong> &middot; Location: <strong id="preview-donor-location">&mdash;</strong>
           </div>
         </div>
       </div>
@@ -202,9 +219,9 @@
       <!-- Request Submission Form -->
       <div class="card" style="padding:32px;border-radius:12px;border:1px solid var(--border, #E2E8F0);background:#fff;box-shadow:0 1px 3px rgba(0,0,0,0.05);">
         
-        <form id="assistance-request-form">
+        <form id="assistance-request-form" novalidate>
           <input type="text" name="website_url" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px;width:1px;height:1px;opacity:0;">
-          <input type="hidden" id="req-donation-id" value="2">
+          <input type="hidden" id="req-donation-id" value="">
           
           <!-- 1. Resource Request Details -->
           <div style="margin-bottom:24px;">
@@ -212,10 +229,44 @@
               1. Resource Request Details
             </h3>
 
+            <!-- General Request Fields (shown when no donation ?id= is selected) -->
+            <div id="general-request-fields" style="display:none;">
+              <div class="form-group" style="margin-bottom:18px;">
+                <label class="form-label" for="req-item-title">Item / Assistance Needed <span style="color:var(--coral, #E0553D);">*</span></label>
+                <input type="text" id="req-item-title" name="item_title" class="form-input" maxlength="150" placeholder="e.g. Rice &amp; Canned Goods, School Supplies for 2 Kids">
+              </div>
+
+              <div style="display:grid;grid-template-columns:1.2fr 1fr;gap:16px;margin-bottom:18px;">
+                <div class="form-group">
+                  <label class="form-label" for="req-category">Category <span style="color:var(--coral, #E0553D);">*</span></label>
+                  <select id="req-category" name="category" class="form-input">
+                    <option value="">Select Category</option>
+                    <option value="food-groceries">Food &amp; Groceries</option>
+                    <option value="school-supplies">School Supplies</option>
+                    <option value="clothing-shoes">Clothing &amp; Shoes</option>
+                    <option value="medical-first-aid">Medical &amp; First Aid</option>
+                    <option value="household-goods">Household Essentials</option>
+                    <option value="books-educational">Books &amp; Educational</option>
+                    <option value="electronics-gadgets">Electronics &amp; Devices</option>
+                    <option value="other-essentials">Other Essentials</option>
+                  </select>
+                </div>
+                <div class="form-group">
+                  <label class="form-label" for="req-unit">Unit <span style="color:var(--coral, #E0553D);">*</span></label>
+                  <select id="req-unit" name="unit" class="form-input">
+                    <option value="packs">packs</option>
+                    <option value="pcs">pcs</option>
+                    <option value="sets">sets</option>
+                    <option value="kg">kg</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+
             <div class="form-group" style="margin-bottom:18px;">
               <label class="form-label" for="req-quantity">Requested Quantity <span style="color:var(--coral, #E0553D);">*</span></label>
-             <input type="number" id="req-quantity" name="quantity" class="form-input" inputmode="numeric" required min="1" max="4" value="1" onkeydown="if(['e','E','+','-','.'].includes(event.key)) event.preventDefault();">
-              <span style="font-size:12px;color:#64748B;margin-top:4px;display:block;" id="quantity-hint">Maximum allowed based on available stock: 4 packs</span>
+              <input type="number" id="req-quantity" name="quantity" class="form-input" inputmode="numeric" required min="1" max="1000" value="1" onkeydown="if(['e','E','+','-','.'].includes(event.key)) event.preventDefault();">
+              <span style="font-size:12px;color:#64748B;margin-top:4px;display:block;" id="quantity-hint">Enter the quantity you need.</span>
             </div>
 
             <div class="form-group" style="margin-bottom:18px;">
@@ -354,11 +405,19 @@
     } catch(e) {}
   }
 
-  // 2. Resolve donation details from query param (?id=...) from live database
+  // 2. Resolve donation details from query param (?id=...) or enable General Assistance Request mode
+  let selectedItemUnit = 'packs';
   async function initItemPreview() {
     const params = new URLSearchParams(window.location.search);
     const donationId = params.get('id') || params.get('donation_id');
+    const previewCard = document.getElementById('req-item-preview');
+    const generalBanner = document.getElementById('general-request-banner');
+    const generalFields = document.getElementById('general-request-fields');
+
     if (donationId) {
+      if (previewCard) previewCard.style.display = 'flex';
+      if (generalBanner) generalBanner.style.display = 'none';
+      if (generalFields) generalFields.style.display = 'none';
       document.getElementById('req-donation-id').value = donationId;
       const actionsBase = (typeof window.icd_actionsBase === 'function' ? window.icd_actionsBase() : '');
       try {
@@ -377,25 +436,40 @@
           const msg = (data && data.message) || 'This donation listing is no longer available or eligible for requests.';
           document.getElementById('preview-item-title').textContent = item ? item.title : 'Unavailable Donation';
           document.getElementById('preview-avail-qty').textContent = '0 available';
-          const submitBtn = document.querySelector('#request-form button[type="submit"], form button[type="submit"]');
+          const submitBtn = document.querySelector('#assistance-request-form button[type="submit"]');
           if (submitBtn) submitBtn.disabled = true;
           if (window.showPortalFlash) window.showPortalFlash('error', msg);
           return;
         }
 
+        selectedItemUnit = item.unit || 'items';
+        const imgEl = document.getElementById('preview-item-image');
+        if (imgEl && item.image_url) {
+          imgEl.src = item.image_url.startsWith('http') || item.image_url.startsWith('../') ? item.image_url : '../' + item.image_url;
+        }
         document.getElementById('preview-item-title').textContent = item.title;
         document.getElementById('preview-item-category').textContent = item.category || item.category_name || 'Surplus Item';
         document.getElementById('preview-donor-name').textContent = item.donor_name || 'Community Donor';
-        document.getElementById('preview-avail-qty').textContent = avail + ' ' + (item.unit || 'items');
+        document.getElementById('preview-avail-qty').textContent = avail + ' ' + selectedItemUnit;
         document.getElementById('preview-donor-location').textContent = (item.pickup_barangay ? item.pickup_barangay + ', ' : '') + (item.pickup_city || 'Metro Manila');
         const maxQ = Math.max(1, avail);
         const qInput = document.getElementById('req-quantity');
         if (qInput) qInput.max = maxQ;
         const qHint = document.getElementById('quantity-hint');
-        if (qHint) qHint.textContent = 'Maximum allowed based on available stock: ' + maxQ + ' ' + (item.unit || 'items');
+        if (qHint) qHint.textContent = 'Maximum allowed based on available stock: ' + maxQ + ' ' + selectedItemUnit;
       } catch (e) {
         console.warn('Could not load donation preview from database:', e);
       }
+    } else {
+      // General Assistance Request mode (no donation preselected)
+      document.getElementById('req-donation-id').value = '';
+      if (previewCard) previewCard.style.display = 'none';
+      if (generalBanner) generalBanner.style.display = 'block';
+      if (generalFields) generalFields.style.display = 'block';
+      const qInput = document.getElementById('req-quantity');
+      if (qInput) qInput.max = '1000';
+      const qHint = document.getElementById('quantity-hint');
+      if (qHint) qHint.textContent = 'Enter the quantity you need.';
     }
   }
 
@@ -422,9 +496,11 @@
     const actionsBase = (window.icd_actionsBase ? window.icd_actionsBase() : '');
 
     // Check server endpoint
+    const chkHeaders = { 'Accept': 'application/json' };
+    try { const tok = localStorage.getItem('icd_token'); if (tok) chkHeaders['Authorization'] = 'Bearer ' + tok; } catch (e) {}
     fetch(actionsBase + '/actions/check_pending_submission.php', {
-      headers: { 'Accept': 'application/json' },
-      credentials: 'same-origin'
+      headers: chkHeaders,
+      credentials: 'include'
     })
     .then(res => res.json())
     .then(data => {
@@ -432,16 +508,7 @@
         applyPendingRestriction(data.message || 'You already have a submission awaiting admin review. Please wait for the review to finish before submitting another donation or resource request.');
       }
     })
-    .catch(() => {
-      // Offline fallback: check localStorage for any pending requests/donations
-      try {
-        const localReqs = JSON.parse(localStorage.getItem('icd_user_requests') || '[]');
-        const pending = localReqs.find(r => r.status === 'pending' || r.status === 'under_review');
-        if (pending) {
-          applyPendingRestriction('You already have an assistance request ("' + pending.item_title + '") awaiting admin review. Please wait for the review to finish before submitting another donation or resource request.');
-        }
-      } catch(e) {}
-    });
+    .catch(() => {});
 
     function applyPendingRestriction(msg) {
       if (banner) {
@@ -458,55 +525,127 @@
     }
   }
 
-  // 5. Form submission with validation and server POST
+  // 5. Form submission with accessible field-level validation and server POST
   const form = document.getElementById('assistance-request-form');
   if (form) {
+    function setReqFieldError(el, msg) {
+      if (!el) return;
+      el.classList.add('is-invalid');
+      el.setAttribute('aria-invalid', 'true');
+      let err = el.parentElement.querySelector('.form-error');
+      if (!err) {
+        err = document.createElement('div');
+        err.className = 'form-error';
+        el.parentElement.appendChild(err);
+      }
+      if (!err.id && el.id) err.id = el.id + '-error';
+      if (err.id) el.setAttribute('aria-describedby', err.id);
+      err.textContent = msg;
+      err.style.display = 'block';
+    }
+
+    function clearReqFieldError(el) {
+      if (!el) return;
+      el.classList.remove('is-invalid');
+      el.removeAttribute('aria-invalid');
+      el.removeAttribute('aria-describedby');
+      const err = el.parentElement.querySelector('.form-error');
+      if (err) err.remove();
+    }
+
+    form.querySelectorAll('input, select, textarea').forEach(el => {
+      el.addEventListener('input', () => clearReqFieldError(el));
+      el.addEventListener('change', () => clearReqFieldError(el));
+    });
+
     form.addEventListener('submit', function(e) {
       e.preventDefault();
+      form.querySelectorAll('.is-invalid').forEach(clearReqFieldError);
 
-      const fullName = document.getElementById('req-fullname').value.trim();
-      const contact = document.getElementById('req-contact').value.trim();
-      const city = document.getElementById('req-city').value.trim();
-      const barangay = document.getElementById('req-barangay').value.trim();
-      const address = document.getElementById('req-address').value.trim();
-      const reason = document.getElementById('req-reason').value.trim();
-      const quantity = parseInt(document.getElementById('req-quantity').value, 10) || 1;
-      const proofType = document.getElementById('req-proof-type').value;
-      const donationId = document.getElementById('req-donation-id').value;
-      const itemTitle = document.getElementById('preview-item-title').textContent.trim();
+      const donationIdEl  = document.getElementById('req-donation-id');
+      const itemTitleEl   = document.getElementById('req-item-title');
+      const categoryEl    = document.getElementById('req-category');
+      const unitEl        = document.getElementById('req-unit');
+      const qtyEl         = document.getElementById('req-quantity');
+      const reasonEl      = document.getElementById('req-reason');
+      const proofTypeEl   = document.getElementById('req-proof-type');
+      const fullNameEl    = document.getElementById('req-fullname');
+      const contactEl     = document.getElementById('req-contact');
+      const cityEl        = document.getElementById('req-city');
+      const barangayEl    = document.getElementById('req-barangay');
+      const addressEl     = document.getElementById('req-address');
 
-               // Client-side Validation
-          const rawQty = document.getElementById('req-quantity').value.trim();
-          if (!/^[1-9]\d*$/.test(rawQty)) {
-            if (window.showPortalFlash) window.showPortalFlash('error', 'Requested quantity must be a valid whole number (1 or greater).');
-            return;
-          }
+      const donationId = donationIdEl ? donationIdEl.value.trim() : '';
+      const isGeneral  = !donationId;
+      const itemTitle  = isGeneral
+        ? (itemTitleEl ? itemTitleEl.value.trim() : '')
+        : document.getElementById('preview-item-title').textContent.trim();
+      const category   = isGeneral && categoryEl ? categoryEl.value : '';
+      const unit       = isGeneral && unitEl ? unitEl.value : selectedItemUnit;
+      const rawQty     = qtyEl ? qtyEl.value.trim() : '';
+      const quantity   = parseInt(rawQty, 10) || 1;
+      const reason     = reasonEl ? reasonEl.value.trim() : '';
+      const proofType  = proofTypeEl ? proofTypeEl.value : '';
+      const fullName   = fullNameEl ? fullNameEl.value.trim() : '';
+      const contact    = contactEl ? contactEl.value.trim() : '';
+      const city       = cityEl ? cityEl.value.trim() : '';
+      const barangay   = barangayEl ? barangayEl.value.trim() : '';
+      const address    = addressEl ? addressEl.value.trim() : '';
 
-          const namePattern = /^[\p{L}\s.'-]+$/u;
-          const cityPattern = /^[\p{L}\p{N}\s.,'-]+$/u;
-          if (!fullName || !namePattern.test(fullName)) {
-            if (window.showPortalFlash) window.showPortalFlash('error', 'Full legal name can only contain letters, spaces, periods, hyphens, and apostrophes.');
-            return;
-          }
+      const errors = [];
+      const addErr = (el, label, msg) => {
+        setReqFieldError(el, msg);
+        errors.push({ el, label, msg });
+      };
 
-          if (!contact || !/^09\d{2}-\d{3}-\d{4}$/.test(contact)) {
-            if (window.showPortalFlash) window.showPortalFlash('error', 'Please enter a valid 11-digit mobile contact number (e.g. 0960-213-2833).');
-            return;
-          }
+      if (isGeneral) {
+        if (!itemTitle || itemTitle.length < 3) {
+          addErr(itemTitleEl, 'Item / Assistance Needed', 'Please describe the item or assistance you need (at least 3 characters).');
+        }
+        if (!category) {
+          addErr(categoryEl, 'Category', 'Please select a category for your request.');
+        }
+      }
 
-          if (!city || !cityPattern.test(city)) {
-            if (window.showPortalFlash) window.showPortalFlash('error', 'City / Municipality contains invalid characters.');
-            return;
-          }
-
-          if (!barangay || !address) {
-            if (window.showPortalFlash) window.showPortalFlash('error', 'Please complete your barangay and complete address for distribution.');
-            return;
-          }
-
+      if (!/^[1-9]\d*$/.test(rawQty)) {
+        addErr(qtyEl, 'Requested Quantity', 'Requested quantity must be a valid whole number (1 or greater).');
+      }
 
       if (!reason || reason.length < 10) {
-        if (window.showPortalFlash) window.showPortalFlash('error', 'Please describe the reason for your request (minimum 10 characters).');
+        addErr(reasonEl, 'Reason & Purpose', 'Please describe the reason for your request (minimum 10 characters).');
+      }
+
+      const namePattern = /^[\p{L}\s.'-]+$/u;
+      const cityPattern = /^[\p{L}\p{N}\s.,'-]+$/u;
+      if (!fullName || !namePattern.test(fullName)) {
+        addErr(fullNameEl, 'Full Legal Name', 'Full legal name can only contain letters, spaces, periods, hyphens, and apostrophes.');
+      }
+
+      if (!contact || !/^09\d{2}-\d{3}-\d{4}$/.test(contact)) {
+        addErr(contactEl, 'Contact Number', 'Please enter a valid 11-digit mobile contact number (e.g. 0960-213-2833).');
+      }
+
+      if (!city || !cityPattern.test(city)) {
+        addErr(cityEl, 'City / Municipality', 'City / Municipality contains invalid characters.');
+      }
+
+      if (!barangay) {
+        addErr(barangayEl, 'Barangay', 'Please enter your barangay for coordination.');
+      }
+
+      if (!address || address.length < 5) {
+        addErr(addressEl, 'Complete Address', 'Please provide your complete residential or delivery address (at least 5 characters).');
+      }
+
+      if (errors.length > 0) {
+        const first = errors[0];
+        if (first.el) {
+          first.el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          first.el.focus({ preventScroll: true });
+        }
+        if (window.showPortalFlash) {
+          window.showPortalFlash('error', `${first.label}: ${first.msg}`);
+        }
         return;
       }
 
@@ -517,10 +656,11 @@
       }
 
       const payload = {
-        donation_id: donationId,
+        donation_id: donationId ? Number(donationId) : null,
         item_title: itemTitle,
+        category: category,
         quantity: quantity,
-        unit: 'packs',
+        unit: unit || 'packs',
         reason: reason,
         proof_type: proofType,
         requester_name: fullName,
@@ -541,7 +681,7 @@
       Promise.resolve(
         window.icd_ensureCsrfToken
           ? window.icd_ensureCsrfToken()
-          : fetch(actionsBase + '/actions/csrf_token.php', { credentials: 'same-origin' })
+          : fetch(actionsBase + '/actions/csrf_token.php', { credentials: 'include' })
               .then(r => r.json())
               .then(d => (d && d.csrf_token) ? d.csrf_token : null)
               .catch(() => null)
@@ -550,7 +690,7 @@
         return fetch(actionsBase + '/actions/submit_request.php', {
           method: 'POST',
           headers: reqHeaders,
-          credentials: 'same-origin',
+          credentials: 'include',
           body: JSON.stringify(payload)
         });
       })
@@ -604,30 +744,13 @@
         }, 1500);
       })
       .catch(err => {
-        // Fallback for mock/static server environments
-        try {
-          const reqList = JSON.parse(localStorage.getItem('icd_user_requests') || '[]');
-          reqList.unshift({
-            id: 500 + Math.floor(Math.random() * 500),
-            item_title: itemTitle,
-            quantity: quantity,
-            status: 'pending',
-            created_at: new Date().toISOString().split('T')[0],
-            requester_name: fullName,
-            contact_number: contact,
-            barangay: barangay,
-            city: city,
-            complete_address: address
-          });
-          localStorage.setItem('icd_user_requests', JSON.stringify(reqList));
-        } catch(e) {}
-
         if (window.showPortalFlash) {
-          window.showPortalFlash('success', 'Assistance request submitted successfully! Community moderators will review your verification.');
+          window.showPortalFlash('error', (err && err.message) || 'Network error: Unable to submit assistance request. Please check your connection and try again.');
         }
-        setTimeout(() => {
-          window.location.href = 'requests.html';
-        }, 1500);
+        if (submitBtn) {
+          submitBtn.disabled = false;
+          submitBtn.textContent = 'Submit Assistance Request';
+        }
       });
 
     });

@@ -279,6 +279,87 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             exit;
         }
 
+        if ($action === 'enable_requester') {
+            $stmtCur = $pdo->prepare("
+                SELECT id, role, status, phone, city, barangay
+                FROM users WHERE id = :uid LIMIT 1
+            ");
+            $stmtCur->execute([':uid' => $userId]);
+            $currentUser = $stmtCur->fetch();
+            if (!$currentUser) {
+                http_response_code(404);
+                echo json_encode(['success' => false, 'message' => 'User account not found.']);
+                exit;
+            }
+            $uStatus = strtolower((string)($currentUser['status'] ?? 'active'));
+            if (in_array($uStatus, ['suspended', 'banned'], true)) {
+                http_response_code(403);
+                echo json_encode(['success' => false, 'message' => 'Your account is currently ' . $uStatus . '.']);
+                exit;
+            }
+
+            // Never allow participation onboarding to alter administrative authorization roles
+            $adminRoles = ['admin', 'head_admin', 'superadmin', 'moderator', 'donation_admin', 'campaign_admin', 'support_admin'];
+            $currentRole = strtolower((string)($currentUser['role'] ?? 'donor'));
+            $isAdminUser = in_array($currentRole, $adminRoles, true);
+
+            $getScalar = static function (array $src, string $key): string {
+                $val = $src[$key] ?? '';
+                return is_scalar($val) ? trim((string)$val) : '';
+            };
+
+            $phoneRaw = $getScalar($payload, 'phone');
+            $city     = $getScalar($payload, 'city');
+            $barangay = $getScalar($payload, 'barangay');
+
+            $cityPattern = "/^[\p{L}\p{N}\s.,'-]+$/u";
+            $digits = preg_replace('/\D/', '', $phoneRaw);
+            $phone = preg_match('/^09\d{9}$/', $digits)
+                ? substr($digits, 0, 4) . '-' . substr($digits, 4, 3) . '-' . substr($digits, 7, 4)
+                : $phoneRaw;
+
+            if ($phone === '' || !preg_match('/^09\d{2}-\d{3}-\d{4}$/', $phone)) {
+                http_response_code(422);
+                echo json_encode(['success' => false, 'field' => 'phone', 'message' => 'Active PH mobile number (09XX-XXX-XXXX) is required for assistance handover coordination.']);
+                exit;
+            }
+            if ($city === '' || mb_strlen($city) > 100 || !preg_match($cityPattern, $city)) {
+                http_response_code(422);
+                echo json_encode(['success' => false, 'field' => 'city', 'message' => 'Please enter a valid City / Municipality (max 100 characters).']);
+                exit;
+            }
+            if ($barangay === '' || mb_strlen($barangay) > 100) {
+                http_response_code(422);
+                echo json_encode(['success' => false, 'field' => 'barangay', 'message' => 'Please enter your Barangay / Locality (max 100 characters).']);
+                exit;
+            }
+
+            $upd = $pdo->prepare("UPDATE users SET phone = :phone, city = :city, barangay = :brgy, updated_at = NOW() WHERE id = :uid");
+            $upd->execute([
+                ':phone' => $phone,
+                ':city'  => $city,
+                ':brgy'  => $barangay,
+                ':uid'   => $userId,
+            ]);
+
+            echo json_encode([
+                'success'      => true,
+                'message'      => 'Assistance requests enabled! You can now both offer donations and submit assistance requests.',
+                'role'         => $currentUser['role'],
+                'capabilities' => [
+                    'can_donate'  => true,
+                    'can_request' => true,
+                    'is_admin'    => $isAdminUser,
+                ],
+                'profile'      => [
+                    'phone'    => $phone,
+                    'city'     => $city,
+                    'barangay' => $barangay,
+                ],
+            ]);
+            exit;
+        }
+
         if ($action === 'deactivate_account') {
             $roleStmt = $pdo->prepare("SELECT role FROM users WHERE id = :uid LIMIT 1");
             $roleStmt->execute([':uid' => $userId]);
@@ -327,6 +408,13 @@ try {
         echo json_encode(['success' => false, 'message' => 'User not found.']);
         exit;
     }
+    $adminRoles = ['admin', 'head_admin', 'superadmin', 'moderator', 'donation_admin', 'campaign_admin', 'support_admin'];
+    $isAdminUser = in_array(strtolower((string)($profile['role'] ?? '')), $adminRoles, true);
+    $profile['capabilities'] = [
+        'can_donate'  => true,
+        'can_request' => true,
+        'is_admin'    => $isAdminUser,
+    ];
     echo json_encode(['success' => true, 'profile' => $profile]);
 } catch (Throwable $e) {
     http_response_code(500);
