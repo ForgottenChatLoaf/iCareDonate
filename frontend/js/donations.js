@@ -33,17 +33,30 @@
    */
   function createDonationCardHTML(item) {
     const available = getAvailableQty(item);
-    const categoryName = item.category_name || item.categoryName || 'General Aid';
-    const city = item.pickup_city || item.location || 'Pasig City';
+    const rawCategory = item.category_name || item.categoryName || 'General';
+    const categoryName = (typeof window.icd_formatCategoryLabel === 'function')
+      ? window.icd_formatCategoryLabel(rawCategory)
+      : rawCategory;
+    const city = item.pickup_city || item.location || 'Metro Manila';
     const img = item.image_url || item.image || FALLBACK_IMAGE;
     const title = item.title || 'Donation Item';
     const id = item.id;
+    const methodMap = { pickup: 'Pick-up only', delivery: 'Delivery available', meetup: 'Meetup available', both: 'Pick-up or Delivery' };
+    const methodLabel = methodMap[String(item.pickup_method || 'pickup').toLowerCase()] || 'Pick-up only';
+    const verifiedBadge = item.donor_verified
+      ? `<span style="display:inline-flex;align-items:center;gap:4px;font-size:11px;font-weight:600;background:var(--sky, #DCE8F7);color:var(--cobalt, #1F4FA3);padding:2px 8px;border-radius:999px;" title="Identity and proof reviewed by the iCareDonate admin team.">
+           <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>
+           Verified Donor
+         </span>`
+      : `<span style="display:inline-flex;align-items:center;gap:4px;font-size:11px;font-weight:600;background:#ECFDF5;color:#065F46;padding:2px 8px;border-radius:999px;" title="Listing approved by community coordinators.">
+           Approved Listing
+         </span>`;
 
     return `
       <div class="card reveal-on-scroll" data-id="${id}" style="border-radius: 20px; border: 1px solid var(--sky); background: var(--surface); overflow: hidden; display: flex; flex-direction: column; box-shadow: var(--shadow-sm); padding: 0; transition: transform 0.2s, box-shadow 0.2s;">
         <div style="height: 170px; position: relative; overflow: hidden; background: var(--surface-soft);">
           <img 
-            src="${img}" 
+            src="${escapeHtml(img)}" 
             alt="${escapeHtml(title)}" 
             style="width: 100%; height: 100%; object-fit: cover; display: block;" 
             loading="lazy" 
@@ -58,17 +71,12 @@
         </div>
         <div style="padding: 20px 22px 22px; flex: 1; display: flex; flex-direction: column; justify-content: space-between;">
           <div>
-            <div style="margin-bottom: 8px;">
-              <span style="display:inline-flex;align-items:center;gap:4px;font-size:11px;font-weight:600;background:var(--sky, #DCE8F7);color:var(--cobalt, #1F4FA3);padding:2px 8px;border-radius:999px;" title="Identity and proof reviewed by the iCareDonate admin team.">
-                <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>
-                Verified Donor
-              </span>
-            </div>
+            <div style="margin-bottom: 8px;">${verifiedBadge}</div>
             <h3 style="font-size: 18px; margin: 0 0 8px; color: var(--cobalt); font-weight: 700;">
               ${escapeHtml(title)}
             </h3>
             <p class="sm mut" style="font-size: 13.5px; color: var(--slate); margin: 0 0 16px;">
-              ${escapeHtml(categoryName)} &bull; Pick-up only &bull; ${escapeHtml(city)}
+              ${escapeHtml(categoryName)} &bull; ${escapeHtml(methodLabel)} &bull; ${escapeHtml(city)}
             </p>
           </div>
           <a href="donation-details.html?id=${id}" class="btn btn-outline" style="width: 100%; justify-content: center; font-size: 13.5px; padding: 10px 16px; text-decoration: none; display: inline-flex; border-radius: 999px;">
@@ -426,16 +434,29 @@
     `;
 
     let items = [];
+    let apiFailed = false;
     try {
       if (window.ICD_API && typeof window.ICD_API.fetchDonations === 'function') {
         items = await window.ICD_API.fetchDonations({ limit: 6 });
       }
     } catch (err) {
-      console.warn('Live preview fetch failed, using fallback:', err);
+      console.warn('Live preview fetch failed:', err);
+      apiFailed = true;
     }
 
-    if (!items || items.length === 0) {
-      items = (window.ICD_DATA && window.ICD_DATA.donations) ? window.ICD_DATA.donations.slice(0, 6) : [];
+    if (apiFailed) {
+      previewGrid.innerHTML = `
+        <div style="grid-column: 1 / -1; text-align: center; padding: 48px 24px; border-radius: 20px; border: 1px solid #FECACA; background: #FEF2F2;">
+          <h3 style="font-size: 18px; font-weight: 700; color: #991B1B; margin-bottom: 8px;">Unable to Load Recently Approved Donations</h3>
+          <p style="color: #7F1D1D; font-size: 14px; max-width: 460px; margin: 0 auto 18px; line-height: 1.55;">
+            We couldn't reach the donations service right now. Please try again.
+          </p>
+          <button type="button" onclick="window.location.reload()" class="btn btn-primary" style="border-radius: 999px; padding: 10px 24px; font-weight: 600;">
+            Retry
+          </button>
+        </div>
+      `;
+      return;
     }
 
     if (items.length === 0) {

@@ -251,7 +251,7 @@
               <div style="font-size:15px;font-weight:700;color:var(--color-text);">Platform Operations Velocity <span>(<span id="statsYearLabel">2026</span>)</span></div>
               <div style="font-size:12.5px;color:var(--color-text-muted);margin-top:2px;">Monthly comparison of donations listed vs assistance requests submitted</div>
             </div>
-            <div style="display:flex;align-items:center;gap:14px;font-size:12px;font-weight:600;">
+            <div id="statsChartLegend" style="display:flex;align-items:center;gap:14px;font-size:12px;font-weight:600;">
               <span style="display:inline-flex;align-items:center;gap:6px;">
                 <span style="width:10px;height:10px;border-radius:3px;background:var(--color-primary, #1F4FA3);display:inline-block;"></span>
                 <span>Donations</span>
@@ -275,38 +275,43 @@
               <div style="font-size:12px;">Monthly trends will render in real time as donations and requests are submitted.</div>
             </div>
             <div id="adminVelocityError" style="display:none;position:absolute;inset:0;align-items:center;justify-content:center;flex-direction:column;text-align:center;color:#991B1B;font-size:13px;background:#FEF2F2;border-radius:10px;padding:16px;">
-              <div style="font-weight:700;margin-bottom:4px;">Unable to load chart statistics</div>
+              <div style="font-weight:700;margin-bottom:4px;">Chart couldn't be loaded. Please try again.</div>
               <div id="adminVelocityErrorMsg" style="font-size:12px;margin-bottom:10px;">Please check your connection and try again.</div>
-              <button type="button" class="btn btn-primary btn-sm" onclick="loadAdminStatistics()" style="font-size:12px;padding:5px 14px;">Retry</button>
+              <button type="button" id="btnRetryVelocityChart" class="btn btn-primary btn-sm" onclick="retryChartLoad()" style="font-size:12px;padding:5px 14px;">Retry</button>
             </div>
           </div>
           <div id="admin-bar-chart-labels" style="display:none;"></div>
         </div>
 
         <!-- Breakdown by Role & Fulfillment -->
-        <div class="card" style="padding:22px;border:1px solid var(--color-border);border-radius:var(--radius-md);background:#fff;display:flex;flex-direction:column;justify-content:space-between;">
+        <div class="card" style="padding:22px;border:1px solid var(--color-border);border-radius:var(--radius-md);background:#fff;display:flex;flex-direction:column;gap:18px;">
           <div>
             <div style="font-size:14px;font-weight:700;margin-bottom:16px;">User Breakdown by Role</div>
-            <div style="display:flex;flex-direction:column;gap:12px;">
+            <div style="display:flex;flex-direction:column;gap:14px;">
               <div>
                 <div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:5px;"><span style="font-weight:600;">Donors</span><span style="font-weight:700;color:var(--color-primary);" id="stat-donors-count">0</span></div>
-                <div style="background:#E5E7EB;border-radius:4px;height:8px;"><div id="stat-donors-bar" style="width:0%;height:8px;background:var(--color-primary);border-radius:4px;transition:width 0.4s ease;"></div></div>
+                <div style="background:#E5E7EB;border-radius:4px;height:8px;overflow:hidden;"><div id="stat-donors-bar" style="width:0%;height:8px;background:#1F4FA3;border-radius:4px;transition:width 0.4s ease;"></div></div>
               </div>
               <div>
                 <div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:5px;"><span style="font-weight:600;">Beneficiaries</span><span style="font-weight:700;color:#F2B84B;" id="stat-beneficiaries-count">0</span></div>
-                <div style="background:#E5E7EB;border-radius:4px;height:8px;"><div id="stat-beneficiaries-bar" style="width:0%;height:8px;background:#F2B84B;border-radius:4px;transition:width 0.4s ease;"></div></div>
+                <div style="background:#E5E7EB;border-radius:4px;height:8px;overflow:hidden;"><div id="stat-beneficiaries-bar" style="width:0%;height:8px;background:#F2B84B;border-radius:4px;transition:width 0.4s ease;"></div></div>
               </div>
               <div>
                 <div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:5px;"><span style="font-weight:600;">Both Roles</span><span style="font-weight:700;color:#9333EA;" id="stat-both-count">0</span></div>
-                <div style="background:#E5E7EB;border-radius:4px;height:8px;"><div id="stat-both-bar" style="width:0%;height:8px;background:#9333EA;border-radius:4px;transition:width 0.4s ease;"></div></div>
+                <div style="background:#E5E7EB;border-radius:4px;height:8px;overflow:hidden;"><div id="stat-both-bar" style="width:0%;height:8px;background:#9333EA;border-radius:4px;transition:width 0.4s ease;"></div></div>
               </div>
             </div>
           </div>
 
-          <!-- Quick fulfillment stat pill footer -->
-          <div style="margin-top:20px;padding-top:12px;border-top:1px solid var(--color-border);display:flex;justify-content:space-between;align-items:center;font-size:12px;color:var(--color-text-muted);">
-            <span>Fulfillment Pipeline</span>
-            <span id="fulfillment-rate-label" style="font-weight:700;color:#16A34A;">Live Verified Status</span>
+          <!-- Quick fulfillment pipeline footer -->
+          <div style="padding-top:14px;border-top:1px solid var(--color-border);">
+            <div style="display:flex;justify-content:space-between;align-items:center;font-size:12.5px;color:var(--color-text-muted);margin-bottom:6px;gap:8px;flex-wrap:wrap;">
+              <span style="font-weight:600;">Fulfillment Pipeline</span>
+              <span id="fulfillment-rate-label" style="font-weight:700;color:#16A34A;">0% Handover Rate (0 of 0 eligible listings completed)</span>
+            </div>
+            <div style="background:#E5E7EB;border-radius:4px;height:8px;overflow:hidden;">
+              <div id="fulfillment-rate-bar" style="width:0%;height:8px;background:#16A34A;border-radius:4px;transition:width 0.4s ease;"></div>
+            </div>
           </div>
         </div>
 
@@ -441,14 +446,18 @@
     const donationsData = rows.map(t => Number(t.donations || 0));
     const requestsData = rows.map(t => Number(t.requests || 0));
 
+    const legendEl = document.getElementById('statsChartLegend');
     if (typeof window.Chart !== 'function') {
+      if (legendEl) legendEl.style.display = 'none';
       if (errEl) {
         errEl.style.display = 'flex';
         const msgEl = document.getElementById('adminVelocityErrorMsg');
-        if (msgEl) msgEl.textContent = 'Chart.js library failed to load from local assets.';
+        if (msgEl) msgEl.textContent = "Chart couldn't be loaded. Please try again.";
       }
+      console.warn('Chart.js library not available on window.Chart');
       return;
     }
+    if (legendEl) legendEl.style.display = 'flex';
 
     const wrap = document.getElementById('admin-bar-chart-wrap');
     const initChart = () => {
@@ -549,11 +558,45 @@
     }
   }
 
+  function clampPct(v) {
+    const n = Number(v);
+    if (!Number.isFinite(n)) return 0;
+    return Math.max(0, Math.min(100, Math.round(n)));
+  }
+
+  function retryChartLoad() {
+    const loadingEl = document.getElementById('adminVelocityLoading');
+    const errEl     = document.getElementById('adminVelocityError');
+    if (loadingEl) loadingEl.style.display = 'flex';
+    if (errEl)     errEl.style.display = 'none';
+
+    if (typeof window.Chart === 'function') {
+      loadAdminStatistics();
+      return;
+    }
+
+    const existing = document.getElementById('icd-chartjs-retry-script');
+    if (existing) existing.remove();
+    const s = document.createElement('script');
+    s.id = 'icd-chartjs-retry-script';
+    s.src = '../assets/vendor/chart.umd.min.js?retry=' + Date.now();
+    s.onload = () => loadAdminStatistics();
+    s.onerror = () => {
+      if (loadingEl) loadingEl.style.display = 'none';
+      if (errEl) errEl.style.display = 'flex';
+      const legendEl = document.getElementById('statsChartLegend');
+      if (legendEl) legendEl.style.display = 'none';
+      console.warn('Retry failed: could not load ../assets/vendor/chart.umd.min.js');
+    };
+    document.head.appendChild(s);
+  }
+
   // Hydrate with live database statistics
   function loadAdminStatistics() {
     const loadingEl = document.getElementById('adminVelocityLoading');
     const emptyEl   = document.getElementById('adminVelocityEmpty');
     const errEl     = document.getElementById('adminVelocityError');
+    const legendEl  = document.getElementById('statsChartLegend');
     if (loadingEl) loadingEl.style.display = 'flex';
     if (emptyEl)   emptyEl.style.display = 'none';
     if (errEl)     errEl.style.display = 'none';
@@ -561,6 +604,7 @@
     if (!window.AdminAPI) {
       if (loadingEl) loadingEl.style.display = 'none';
       if (errEl) errEl.style.display = 'flex';
+      if (legendEl) legendEl.style.display = 'none';
       return;
     }
 
@@ -569,8 +613,15 @@
         throw new Error((res && res.message) || 'Failed to retrieve dashboard statistics.');
       }
 
-      // 1. Render Monthly Trends
-      renderMonthlyTrends(res.monthly_trends || []);
+      // 1. Render Monthly Trends (isolated so chart errors never block KPIs/bars/tables)
+      try {
+        renderMonthlyTrends(res.monthly_trends || []);
+      } catch (chartErr) {
+        console.warn('Chart rendering error:', chartErr);
+        if (loadingEl) loadingEl.style.display = 'none';
+        if (errEl) errEl.style.display = 'flex';
+        if (legendEl) legendEl.style.display = 'none';
+      }
 
       // 2. Hydrate KPIs
       const fmt = (n) => Number(n ?? 0).toLocaleString('en-US');
@@ -602,20 +653,24 @@
       // 3. Hydrate User Breakdown by Role
       if (res.user_roles) {
         const ur = res.user_roles;
+        const dPct  = clampPct(ur.donors_pct);
+        const bPct  = clampPct(ur.beneficiaries_pct);
+        const boPct = clampPct(ur.both_pct);
+
         const dCount = document.getElementById('stat-donors-count');
         const dBar = document.getElementById('stat-donors-bar');
-        if (dCount) dCount.textContent = `${fmt(ur.donors_count)} (${ur.donors_pct ?? 0}%)`;
-        if (dBar) dBar.style.width = `${ur.donors_pct ?? 0}%`;
+        if (dCount) dCount.textContent = `${fmt(ur.donors_count)} (${dPct}%)`;
+        if (dBar) dBar.style.width = `${dPct}%`;
 
         const bCount = document.getElementById('stat-beneficiaries-count');
         const bBar = document.getElementById('stat-beneficiaries-bar');
-        if (bCount) bCount.textContent = `${fmt(ur.beneficiaries_count)} (${ur.beneficiaries_pct ?? 0}%)`;
-        if (bBar) bBar.style.width = `${ur.beneficiaries_pct ?? 0}%`;
+        if (bCount) bCount.textContent = `${fmt(ur.beneficiaries_count)} (${bPct}%)`;
+        if (bBar) bBar.style.width = `${bPct}%`;
 
         const boCount = document.getElementById('stat-both-count');
         const boBar = document.getElementById('stat-both-bar');
-        if (boCount) boCount.textContent = `${fmt(ur.both_count)} (${ur.both_pct ?? 0}%)`;
-        if (boBar) boBar.style.width = `${ur.both_pct ?? 0}%`;
+        if (boCount) boCount.textContent = `${fmt(ur.both_count)} (${boPct}%)`;
+        if (boBar) boBar.style.width = `${boPct}%`;
       }
 
       // 4. Hydrate Category Table Breakdown
@@ -631,20 +686,23 @@
             </tr>
           `;
         } else {
-          catTbody.innerHTML = catRows.map(r => `
+          catTbody.innerHTML = catRows.map(r => {
+            const sharePct = clampPct(r.share_pct);
+            return `
             <tr style="border-bottom:1px solid var(--color-border-light);">
               <td style="padding:13px 16px;font-weight:600;">${escapeHtml(r.name)}</td>
-              <td style="padding:13px 16px;text-align:center;font-weight:700;">${r.active}</td>
-              <td style="padding:13px 16px;text-align:center;">${r.fulfilled}</td>
-              <td style="padding:13px 16px;text-align:center;">${r.archived}</td>
+              <td style="padding:13px 16px;text-align:center;font-weight:700;">${Number(r.active || 0)}</td>
+              <td style="padding:13px 16px;text-align:center;">${Number(r.fulfilled || 0)}</td>
+              <td style="padding:13px 16px;text-align:center;">${Number(r.archived || 0)}</td>
               <td style="padding:13px 16px;">
-                <div style="background:#E5E7EB;border-radius:4px;height:8px;max-width:140px;display:inline-block;width:70%;vertical-align:middle;margin-right:8px;">
-                  <div style="width:${r.share_pct}%;height:8px;background:var(--color-primary);border-radius:4px;"></div>
+                <div style="background:#E5E7EB;border-radius:4px;height:8px;max-width:140px;display:inline-block;width:70%;vertical-align:middle;margin-right:8px;overflow:hidden;">
+                  <div style="width:${sharePct}%;height:8px;background:#1F4FA3;border-radius:4px;"></div>
                 </div>
-                <span style="font-size:12px;font-weight:700;color:var(--color-text-muted);">${r.share_pct}%</span>
+                <span style="font-size:12px;font-weight:700;color:var(--color-text-muted);">${sharePct}%</span>
               </td>
             </tr>
-          `).join('');
+          `;
+          }).join('');
         }
       }
 
@@ -652,18 +710,20 @@
       if (res.platform_health) {
         const ph = res.platform_health;
         const hFul = document.getElementById('stat-health-fulfillment');
-        if (hFul) hFul.textContent = `${ph.fulfillment_rate}%`;
+        if (hFul) hFul.textContent = `${clampPct(ph.fulfillment_rate)}%`;
         const hVer = document.getElementById('stat-health-verified');
-        if (hVer) hVer.textContent = `${ph.verified_donors_rate}%`;
+        if (hVer) hVer.textContent = `${clampPct(ph.verified_donors_rate)}%`;
       }
 
-      // 6. Fulfillment Rate Label in Card
+      // 6. Fulfillment Rate Label & Progress Bar in Card
       const rateLabel = document.getElementById('fulfillment-rate-label');
+      const rateBar   = document.getElementById('fulfillment-rate-bar');
       if (rateLabel && res.counts) {
-        const total = (res.counts.active_donations || 0) + (res.counts.fulfilled_transactions || 0);
-        const fulfilled = res.counts.fulfilled_transactions || 0;
-        const rate = total > 0 ? Math.round((fulfilled / total) * 100) : 0;
-        rateLabel.textContent = `${rate}% Handover Rate (${fulfilled}/${total} completed/active)`;
+        const total = Number(res.counts.active_donations || 0) + Number(res.counts.fulfilled_transactions || 0);
+        const fulfilled = Number(res.counts.fulfilled_transactions || 0);
+        const rate = total > 0 ? clampPct((fulfilled / total) * 100) : 0;
+        rateLabel.textContent = `${rate}% Handover Rate (${fulfilled} of ${total} eligible listings completed)`;
+        if (rateBar) rateBar.style.width = `${rate}%`;
       }
 
     }).catch(err => {

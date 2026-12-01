@@ -26,6 +26,41 @@ function icd_resolveActionsBase() {
 
 const ICD_API_BASE = icd_resolveActionsBase();
 
+// Shared human-readable label helpers (preserves raw DB slugs/enums)
+const ICD_CATEGORY_LABELS = {
+  'food-groceries':    'Food & Groceries',
+  'school-supplies':   'School Supplies',
+  'clothing-shoes':    'Clothing & Shoes',
+  'medical-first-aid': 'Medical & First Aid',
+  'household-goods':   'Household Goods',
+  'books-educational': 'Books & Educational',
+  'toys-games':        'Toys & Games',
+  'electronics-gadgets': 'Electronics & Gadgets',
+  'other-essentials':  'Other Essentials',
+};
+
+const ICD_CONDITION_LABELS = {
+  'new':      'New',
+  'like_new': 'Like New',
+  'good':     'Good',
+  'fair':     'Fair',
+  'poor':     'Poor',
+};
+
+window.icd_formatCategoryLabel = function (raw) {
+  if (!raw) return 'General';
+  const key = String(raw).trim().toLowerCase().replace(/[\s_]+/g, '-');
+  if (ICD_CATEGORY_LABELS[key]) return ICD_CATEGORY_LABELS[key];
+  return String(raw).trim().replace(/[-_]+/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
+};
+
+window.icd_formatConditionLabel = function (raw) {
+  if (!raw) return 'Good';
+  const key = String(raw).trim().toLowerCase().replace(/[\s-]+/g, '_');
+  if (ICD_CONDITION_LABELS[key]) return ICD_CONDITION_LABELS[key];
+  return String(raw).trim().replace(/[_-]+/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
+};
+
 // UI presentation metadata for categories
 const CATEGORY_META = {
   'food-groceries': {
@@ -400,9 +435,17 @@ window.ICD_API = {
       if (params.condition) url.searchParams.set('condition', params.condition);
       if (params.id) url.searchParams.set('id', params.id);
 
-      const response = await fetch(url.toString(), {
-        headers: { 'Accept': 'application/json' }
-      });
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 15000);
+      let response;
+      try {
+        response = await fetch(url.toString(), {
+          headers: { 'Accept': 'application/json' },
+          signal: controller.signal
+        });
+      } finally {
+        clearTimeout(timer);
+      }
       if (!response.ok) {
         const errType = response.status === 404 ? 'Endpoint not found (404)' :
                         response.status === 503 ? 'Database unavailable (503)' :

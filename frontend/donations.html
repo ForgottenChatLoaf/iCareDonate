@@ -359,8 +359,8 @@
         return `
           <div class="card" style="border-radius:20px;border:1px solid var(--sky);overflow:hidden;display:flex;flex-direction:column;box-shadow:var(--shadow-sm);padding:0;transition:transform 0.2s,box-shadow 0.2s;">
             <div style="height:190px;position:relative;overflow:hidden;background:var(--surface-soft);">
-              <img src="${img}" alt="${d.title}" style="width:100%;height:100%;object-fit:cover;display:block;" onerror="this.onerror=null; this.src='assets/images/placeholder.svg';">
-              <span style="position:absolute;top:12px;left:12px;background:rgba(20,33,61,0.85);color:#fff;font-size:11px;font-weight:600;padding:4px 10px;border-radius:999px;backdrop-filter:blur(4px);">${d.category_name || ''}</span>
+              <img src="${img}" alt="${d.title}" loading="lazy" style="width:100%;height:100%;object-fit:cover;display:block;" onerror="this.onerror=null; this.src='assets/images/placeholder.svg';">
+              <span style="position:absolute;top:12px;left:12px;background:rgba(20,33,61,0.85);color:#fff;font-size:11px;font-weight:600;padding:4px 10px;border-radius:999px;backdrop-filter:blur(4px);">${typeof window.icd_formatCategoryLabel === 'function' ? window.icd_formatCategoryLabel(d.category_name) : (d.category_name || '')}</span>
               <span style="position:absolute;bottom:12px;right:12px;background:var(--cobalt);color:#fff;font-size:11.5px;font-weight:700;padding:4px 12px;border-radius:999px;">${available} left</span>
             </div>
             <div style="padding:20px 22px 18px;flex:1;display:flex;flex-direction:column;">
@@ -418,8 +418,12 @@
       document.getElementById('donations-grid').innerHTML = '<div style="grid-column:1/-1;text-align:center;padding:40px;"><i data-lucide="loader" style="width:32px;height:32px;color:var(--cobalt);"></i></div>';
       if(window.lucide) lucide.createIcons();
 
-      fetch(`${ICD_ACTIONS_BASE}/actions/public_donations.php?${params.toString()}`)
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 15000);
+
+      fetch(`${ICD_ACTIONS_BASE}/actions/public_donations.php?${params.toString()}`, { signal: controller.signal })
         .then(async r => {
+          clearTimeout(timeoutId);
           const payload = await r.json().catch(() => null);
           if (!r.ok) {
             const err = new Error((payload && payload.message) || `Server returned HTTP ${r.status}`);
@@ -437,15 +441,18 @@
           renderDonations(data);
         })
         .catch((err) => {
+          clearTimeout(timeoutId);
           const countEl = document.getElementById('results-count');
           const pagEl = document.getElementById('pagination');
           if (countEl) countEl.textContent = 'Donations unavailable';
           if (pagEl) pagEl.innerHTML = '';
-          const msg = (err && err.kind === 'server')
-            ? 'The donations service is temporarily unavailable. Please try again shortly.'
-            : (err && err.kind === 'invalid')
-              ? 'We received an unexpected response from the server. Please try again.'
-              : 'Unable to connect to the donations service. Please check your connection and try again.';
+          const msg = (err && err.name === 'AbortError')
+            ? 'The request timed out while waiting for the donations service. Please click Retry.'
+            : (err && err.kind === 'server')
+              ? 'The donations service is temporarily unavailable. Please try again shortly.'
+              : (err && err.kind === 'invalid')
+                ? 'We received an unexpected response from the server. Please try again.'
+                : 'Unable to connect to the donations service. Please check your connection and try again.';
           document.getElementById('donations-grid').innerHTML = `
             <div id="donations-error-state" style="grid-column:1/-1;text-align:center;padding:60px 20px;border-radius:20px;border:1px solid #FECACA;background:#FEF2F2;">
               <div style="margin-bottom:14px;color:#DC2626;"><i data-lucide="alert-circle" style="width:48px;height:48px;"></i></div>

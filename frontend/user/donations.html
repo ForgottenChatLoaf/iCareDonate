@@ -22,7 +22,12 @@
           document.head.prepend(b);
         }
       }
-    })();
+      document.addEventListener('click', function(e) {
+      if (!e.target.closest('.icd-row-menu-wrap')) {
+        document.querySelectorAll('.icd-row-overflow').forEach(function(el) { el.style.display = 'none'; });
+      }
+    });
+  })();
   </script>
 
   <link rel="icon" type="image/svg+xml" href="../assets/images/logo.svg">
@@ -59,7 +64,7 @@
       <div class="sidebar-section-title" style="font-size:10.5px;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;color:var(--color-text-muted,#94A3B8);padding:10px 12px 4px;margin-top:2px;">Donations &amp; Requests</div>
 
       <!-- Prominent Primary Action: Post Donation -->
-      <a href="offer-donation.html" class="sidebar-link sidebar-link--accent" data-nav="offer-donation">
+      <a href="offer-donation.html" class="sidebar-link" data-nav="offer-donation">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" x2="12" y1="8" y2="16"/><line x1="8" x2="16" y1="12" y2="12"/></svg>
         <span>Post Donation</span>
       </a>
@@ -190,35 +195,37 @@
         </button>
       </div>
 
-      <!-- Filter Bar (Search + Sort + Category) -->
+      <!-- Filter Bar (Search | Category | Sort | Clear Filters) -->
       <div class="card" style="padding:14px 18px;margin-bottom:20px;background:#fff;border:1px solid var(--border, #E2E8F0);border-radius:var(--radius-lg, 12px);">
-        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;">
-          <div style="flex:1;min-width:240px;position:relative;">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#94A3B8" stroke-width="2" style="position:absolute;left:12px;top:50%;transform:translateY(-50%);pointer-events:none;"><circle cx="11" cy="11" r="8"/><line x1="21" x2="16.65" y1="21" y2="16.65"/></svg>
-            <input type="text" id="donationsSearchInput" placeholder="Search my listings by title, reference code, or category..." style="width:100%;padding:9px 12px 9px 36px;border:1px solid var(--border, #CBD5E1);border-radius:8px;font-size:13.5px;outline:none;background:#F8FAFC;">
+        <div style="display:grid;grid-template-columns:minmax(220px,1.5fr) minmax(160px,1fr) minmax(160px,1fr) auto;gap:10px;align-items:center;" class="donations-filter-grid">
+          <div style="position:relative;">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#94A3B8" stroke-width="2" style="position:absolute;left:12px;top:50%;transform:translateY(-50%);pointer-events:none;" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" x2="16.65" y1="21" y2="16.65"/></svg>
+            <input type="text" id="donationsSearchInput" placeholder="Search title, REF code, or category..." style="width:100%;height:38px;padding:0 12px 0 36px;border:1px solid var(--border, #CBD5E1);border-radius:8px;font-size:13px;outline:none;background:#F8FAFC;box-sizing:border-box;">
           </div>
-          <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;">
-            <select id="donationsCategorySelect" class="portal-select portal-filter-select" style="min-width:180px;">
-              <option value="all">All Categories</option>
-              <option value="School Supplies">School Supplies</option>
-              <option value="Clothing & Shoes">Clothing &amp; Shoes</option>
-              <option value="Food & Groceries">Food &amp; Groceries</option>
-              <option value="Medical & First Aid">Medical &amp; First Aid</option>
-              <option value="Household Essentials">Household Essentials</option>
-              <option value="Books & Educational">Books &amp; Educational</option>
-              <option value="Toys & Children">Toys &amp; Children</option>
-              <option value="Electronics & Devices">Electronics &amp; Devices</option>
-            </select>
-            <select id="donationsSortSelect" class="portal-select portal-filter-select" style="min-width:170px;">
-              <option value="newest">Sort: Date Added (Newest)</option>
-              <option value="oldest">Sort: Date Added (Oldest)</option>
-              <option value="quantity">Sort: Quantity (Highest)</option>
-            </select>
-            <button type="button" id="donationsResetBtn" class="btn btn-outline" style="height:38px;padding:0 14px;font-size:13px;" onclick="window.resetDonationFilters && window.resetDonationFilters()">
-              Clear Filters
-            </button>
-          </div>
+          <select id="donationsCategorySelect" class="portal-select portal-filter-select" style="width:100%;height:38px;">
+            <option value="all">All Categories</option>
+            <option value="School Supplies">School Supplies</option>
+            <option value="Clothing & Shoes">Clothing &amp; Shoes</option>
+            <option value="Food & Groceries">Food &amp; Groceries</option>
+            <option value="Medical & First Aid">Medical &amp; First Aid</option>
+            <option value="Household Goods">Household Goods</option>
+            <option value="Books & Educational">Books &amp; Educational</option>
+            <option value="Toys & Games">Toys &amp; Games</option>
+            <option value="Electronics & Gadgets">Electronics &amp; Gadgets</option>
+          </select>
+          <select id="donationsSortSelect" class="portal-select portal-filter-select" style="width:100%;height:38px;">
+            <option value="newest">Sort: Date Added (Newest)</option>
+            <option value="oldest">Sort: Date Added (Oldest)</option>
+            <option value="quantity">Sort: Quantity (Highest)</option>
+          </select>
+          <button type="button" id="donationsResetBtn" class="btn btn-outline" style="height:38px;padding:0 14px;font-size:13px;white-space:nowrap;" onclick="window.resetDonationFilters && window.resetDonationFilters()">
+            Clear Filters
+          </button>
         </div>
+        <style>
+          @media (max-width: 900px) { .donations-filter-grid { grid-template-columns: 1fr 1fr !important; } }
+          @media (max-width: 560px) { .donations-filter-grid { grid-template-columns: 1fr !important; } }
+        </style>
       </div>
 
       <!-- Listings Table / Container -->
@@ -257,6 +264,11 @@
     if(toggleBtn) toggleBtn.addEventListener('click', function() { sidebar && sidebar.classList.contains('sidebar-open') ? closeSidebar() : openSidebar(); });
     if(backdrop) backdrop.addEventListener('click', closeSidebar);
     document.addEventListener('keydown', function(e) { if(e.key==='Escape') closeSidebar(); });
+    document.addEventListener('click', function(e) {
+      if (!e.target.closest('.icd-row-menu-wrap')) {
+        document.querySelectorAll('.icd-row-overflow').forEach(function(el) { el.style.display = 'none'; });
+      }
+    });
   })();
   </script>
 </body>

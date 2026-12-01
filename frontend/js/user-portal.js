@@ -957,19 +957,45 @@
       }
 
       let rows = '';
+      const formatCat = (raw) => {
+        if (!raw) return 'General';
+        const map = {
+          'food-groceries': 'Food & Groceries',
+          'school-supplies': 'School Supplies',
+          'clothing-shoes': 'Clothing & Shoes',
+          'medical-first-aid': 'Medical & First Aid',
+          'household-goods': 'Household Goods',
+          'books-educational': 'Books & Educational',
+          'toys-games': 'Toys & Games',
+          'electronics-gadgets': 'Electronics & Gadgets',
+          'other-essentials': 'Other Essentials'
+        };
+        const k = String(raw).trim().toLowerCase().replace(/[\s_]+/g, '-');
+        return map[k] || String(raw).trim().replace(/[-_]+/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
+      };
+      const formatCond = (raw) => {
+        if (!raw) return 'Good';
+        const map = { new: 'New', like_new: 'Like New', good: 'Good', fair: 'Fair', poor: 'Poor' };
+        const k = String(raw).trim().toLowerCase().replace(/[\s-]+/g, '_');
+        return map[k] || String(raw).trim().replace(/[_-]+/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
+      };
+
       filtered.forEach(item => {
         let badgeHtml = '';
         const s = (item.status || '').toLowerCase();
+        const badgeBase = 'display:inline-flex;align-items:center;white-space:nowrap;font-size:11.5px;font-weight:600;padding:3px 10px;border-radius:999px;line-height:1.25;';
         if (s === 'approved' || s === 'active') {
-          badgeHtml = '<span class="status-badge status-badge--active" style="background:#ECFDF5;color:#065F46;border:1px solid #A7F3D0;font-size:11px;font-weight:600;padding:2px 8px;border-radius:12px;">Approved / Live</span>';
+          badgeHtml = `<span class="status-badge status-badge--active" style="${badgeBase}background:#ECFDF5;color:#065F46;border:1px solid #A7F3D0;">Approved</span>`;
         } else if (s === 'pending') {
-          badgeHtml = '<span class="status-badge status-badge--pending" style="background:#FFFBEB;color:#92400E;border:1px solid #FDE68A;font-size:11px;font-weight:600;padding:2px 8px;border-radius:12px;">Pending Review</span>';
+          badgeHtml = `<span class="status-badge status-badge--pending" style="${badgeBase}background:#FFFBEB;color:#92400E;border:1px solid #FDE68A;">Pending Review</span>`;
         } else if (s === 'matched') {
-          badgeHtml = '<span class="status-badge" style="background:#EFF6FF;color:#1E40AF;border:1px solid #BFDBFE;font-size:11px;font-weight:600;padding:2px 8px;border-radius:12px;">Claim Scheduled</span>';
+          badgeHtml = `<span class="status-badge" style="${badgeBase}background:#EFF6FF;color:#1E40AF;border:1px solid #BFDBFE;">Claim Scheduled</span>`;
         } else if (s === 'completed') {
-          badgeHtml = '<span class="status-badge" style="background:#F1F5F9;color:#475569;border:1px solid #CBD5E1;font-size:11px;font-weight:600;padding:2px 8px;border-radius:12px;">Completed</span>';
+          badgeHtml = `<span class="status-badge" style="${badgeBase}background:#F1F5F9;color:#475569;border:1px solid #CBD5E1;">Completed</span>`;
+        } else if (s === 'archived') {
+          badgeHtml = `<span class="status-badge" style="${badgeBase}background:#F1F5F9;color:#475569;border:1px solid #CBD5E1;">Archived</span>`;
         } else {
-          badgeHtml = '<span class="status-badge" style="background:#F8FAFC;color:#64748B;border:1px solid #E2E8F0;font-size:11px;font-weight:600;padding:2px 8px;border-radius:12px;">' + escapeHtml(item.status) + '</span>';
+          badgeHtml = `<span class="status-badge" style="${badgeBase}background:#F8FAFC;color:#475569;border:1px solid #E2E8F0;">${escapeHtml(item.status)}</span>`;
         }
 
         const rawImg = String(item.image_url || '').trim();
@@ -977,44 +1003,55 @@
           ? (rawImg.startsWith('http') || rawImg.startsWith('/') || rawImg.startsWith('../') ? rawImg : '../' + rawImg)
           : '../assets/images/placeholder.svg';
 
+        const catLabel = formatCat(item.category);
+        const condLabel = formatCond(item.item_condition);
+        const refLabel = item.ref_code || ('REF-' + String(item.id).padStart(5, '0'));
+
         rows += `
           <tr style="border-bottom: 1px solid var(--border, #E2E8F0); transition: background 0.15s ease;">
-            <td style="padding: 12px 16px; width: 68px;">
-              <div style="width: 48px; height: 48px; border-radius: 8px; overflow: hidden; background: #F1F5F9; display: flex; align-items: center; justify-content: center; border: 1px solid #E2E8F0;">
-                <img src="${escapeHtml(imgSrc)}" alt="" style="width: 100%; height: 100%; object-fit: cover;" onerror="this.onerror=null;this.src='../assets/images/categories/household-goods.jpg';">
+            <td style="padding: 14px 16px; width: 92px; vertical-align: middle;">
+              <div style="width: 72px; height: 72px; border-radius: 10px; overflow: hidden; background: #F1F5F9; display: flex; align-items: center; justify-content: center; border: 1px solid #E2E8F0;">
+                <img src="${escapeHtml(imgSrc)}" alt="${escapeHtml(item.title)}" loading="lazy" style="width: 100%; height: 100%; object-fit: cover;" onerror="this.onerror=null;this.src='../assets/images/placeholder.svg';">
               </div>
             </td>
-            <td style="padding: 12px 16px;">
-              <a href="view-item.html?id=${item.id}" style="font-weight: 600; color: var(--color-text, #1E293B); font-size: 14px; text-decoration: none; display: block;">
+            <td style="padding: 14px 16px; vertical-align: middle;">
+              <a href="view-item.html?id=${item.id}" style="font-weight: 600; color: var(--color-text, #1E293B); font-size: 14px; text-decoration: none; display: block; line-height: 1.35;">
                 ${escapeHtml(item.title)}
               </a>
-              <div style="font-size: 11.5px; color: var(--color-text-muted, #64748B); font-family: monospace; margin-top: 2px;">
-                ${escapeHtml(item.ref_code || 'REF-' + item.id)}
+              <div style="font-size: 12.5px; color: #334155; font-weight: 600; font-family: monospace; margin-top: 4px; letter-spacing: 0.02em;">
+                ${escapeHtml(refLabel)}
               </div>
             </td>
-            <td style="padding: 12px 16px; font-size: 13px; color: var(--color-text, #334155);">
-              <span class="badge badge-neutral" style="font-size: 11px; font-weight: 500; padding: 2px 8px; background: #F1F5F9; border-radius: 6px;">
-                ${escapeHtml(item.category)}
+            <td style="padding: 14px 16px; font-size: 13px; color: #334155; vertical-align: middle;">
+              <span class="badge badge-neutral" style="display: inline-block; white-space: nowrap; font-size: 11.5px; font-weight: 600; padding: 3px 10px; background: #F1F5F9; color: #334155; border-radius: 999px;">
+                ${escapeHtml(catLabel)}
               </span>
             </td>
-            <td style="padding: 12px 16px; font-size: 13px; color: var(--color-text, #1E293B); font-weight: 600;">
+            <td style="padding: 14px 16px; font-size: 13px; color: #1E293B; font-weight: 600; white-space: nowrap; vertical-align: middle;">
               ${escapeHtml(item.quantity + ' ' + (item.unit || 'units'))}
             </td>
-            <td style="padding: 12px 16px; font-size: 13px; color: var(--color-text, #475569);">
-              ${escapeHtml(item.item_condition || 'Good')}
+            <td style="padding: 14px 16px; font-size: 13px; color: #475569; white-space: nowrap; vertical-align: middle;">
+              ${escapeHtml(condLabel)}
             </td>
-            <td style="padding: 12px 16px;">
+            <td style="padding: 14px 16px; white-space: nowrap; vertical-align: middle;">
               ${badgeHtml}
             </td>
-            <td style="padding: 12px 16px; font-size: 12.5px; color: var(--color-text-muted, #64748B); white-space: nowrap;">
+            <td style="padding: 14px 16px; font-size: 12.5px; color: #475569; white-space: nowrap; vertical-align: middle;">
               ${escapeHtml(item.formatted_date || item.created_at || 'Recently')}
             </td>
-            <td style="padding: 12px 16px; text-align: right; white-space: nowrap;">
-              <div style="display: inline-flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end;">
-                <a href="view-item.html?id=${item.id}" class="btn btn-sm btn-outline" style="font-size: 12px; padding: 4px 10px; text-decoration: none;">View</a>
-                <a href="edit-donation.html?id=${item.id}" class="btn btn-sm btn-outline" style="font-size: 12px; padding: 4px 10px; text-decoration: none;">Edit</a>
-                <a href="support.html?donation_id=${item.id}" class="btn btn-sm btn-outline" style="font-size: 12px; padding: 4px 10px; text-decoration: none;">Support</a>
-                <button type="button" class="btn btn-sm btn-outline" style="font-size: 12px; padding: 4px 10px; color: #DC2626;" onclick="window.archiveUserDonation(${item.id})">Archive</button>
+            <td style="padding: 14px 16px; text-align: right; white-space: nowrap; vertical-align: middle;">
+              <div style="display: inline-flex; gap: 6px; align-items: center; justify-content: flex-end; position: relative;">
+                <a href="view-item.html?id=${item.id}" class="btn btn-sm btn-outline" style="font-size: 12px; padding: 5px 12px; text-decoration: none;">View</a>
+                <div class="icd-row-menu-wrap" style="position: relative; display: inline-block;">
+                  <button type="button" class="btn btn-sm btn-outline" aria-haspopup="true" aria-expanded="false" aria-label="More actions for ${escapeHtml(item.title)}" style="font-size: 14px; padding: 4px 9px; line-height: 1;" onclick="const m=this.nextElementSibling; const open=m.style.display==='block'; document.querySelectorAll('.icd-row-overflow').forEach(el=>el.style.display='none'); m.style.display=open?'none':'block'; this.setAttribute('aria-expanded', open?'false':'true');">
+                    &#8942;
+                  </button>
+                  <div class="icd-row-overflow" role="menu" style="display:none;position:absolute;right:0;top:calc(100% + 4px);min-width:140px;background:#fff;border:1px solid #E2E8F0;border-radius:10px;box-shadow:0 10px 25px rgba(15,23,42,0.12);z-index:50;padding:4px;text-align:left;">
+                    <a href="edit-donation.html?id=${item.id}" role="menuitem" style="display:block;padding:7px 10px;font-size:12.5px;color:#1E293B;text-decoration:none;border-radius:6px;">Edit Listing</a>
+                    <a href="support.html?donation_id=${item.id}" role="menuitem" style="display:block;padding:7px 10px;font-size:12.5px;color:#1E293B;text-decoration:none;border-radius:6px;">Contact Support</a>
+                    <button type="button" role="menuitem" style="display:block;width:100%;text-align:left;padding:7px 10px;font-size:12.5px;color:#DC2626;background:none;border:none;cursor:pointer;border-radius:6px;" onclick="this.closest('.icd-row-overflow').style.display='none'; if(confirm('Archive this donation listing?')) window.archiveUserDonation(${item.id});">Archive</button>
+                  </div>
+                </div>
               </div>
             </td>
           </tr>
@@ -1026,14 +1063,14 @@
           <table style="width: 100%; border-collapse: collapse; text-align: left;">
             <thead>
               <tr style="background: #F8FAFC; border-bottom: 1px solid var(--border, #E2E8F0); font-size: 12px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--color-text-muted, #64748B);">
-                <th style="padding: 12px 16px; width: 68px;">Image</th>
+                <th style="padding: 12px 16px; width: 92px;">Image</th>
                 <th style="padding: 12px 16px;">Item Reference &amp; Title</th>
-                <th style="padding: 12px 16px;">Category</th>
-                <th style="padding: 12px 16px;">Quantity</th>
-                <th style="padding: 12px 16px;">Condition</th>
-                <th style="padding: 12px 16px;">Status</th>
-                <th style="padding: 12px 16px;">Date Posted</th>
-                <th style="padding: 12px 16px; text-align: right;">Actions</th>
+                <th style="padding: 12px 16px; white-space: nowrap;">Category</th>
+                <th style="padding: 12px 16px; white-space: nowrap;">Quantity</th>
+                <th style="padding: 12px 16px; white-space: nowrap;">Condition</th>
+                <th style="padding: 12px 16px; white-space: nowrap;">Status</th>
+                <th style="padding: 12px 16px; white-space: nowrap;">Date Posted</th>
+                <th style="padding: 12px 16px; text-align: right; white-space: nowrap;">Actions</th>
               </tr>
             </thead>
             <tbody>

@@ -238,15 +238,16 @@ try {
         $totalDonationsCount = (int)$pdo->query("SELECT COUNT(*) FROM donations")->fetchColumn();
         $stmtCatTable = $pdo->query("
             SELECT
-                COALESCE(c.name, NULLIF(d.category, ''), 'General Goods') AS cat_name,
+                c.name AS cat_name,
                 SUM(CASE WHEN d.status = 'approved' THEN 1 ELSE 0 END) AS active_count,
                 SUM(CASE WHEN d.status IN ('claimed', 'completed') THEN 1 ELSE 0 END) AS fulfilled_count,
                 SUM(CASE WHEN d.status = 'archived' THEN 1 ELSE 0 END) AS archived_count,
-                COUNT(*) AS total_items
-            FROM donations d
-            LEFT JOIN categories c ON (d.category = c.slug OR d.category = c.name)
-            GROUP BY cat_name
-            ORDER BY total_items DESC
+                COUNT(d.id) AS total_items
+            FROM categories c
+            LEFT JOIN donations d ON (d.category = c.slug OR d.category = c.name)
+            WHERE c.is_active = 1
+            GROUP BY c.id, c.name, c.sort_order
+            ORDER BY total_items DESC, c.sort_order ASC, c.name ASC
         ");
         while ($catRow = $stmtCatTable->fetch()) {
             $catTotal = (int)$catRow['total_items'];

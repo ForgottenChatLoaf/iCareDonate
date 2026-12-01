@@ -62,7 +62,7 @@ sess_*
 
 # ── Dependencies ─────────────────────────────────────
 node_modules/
-vendor/
+/vendor/
 
 # ── Local Database Dumps & Backups ───────────────────
 # Exclude private data dumps and backups while preserving versioned schema definitions
