@@ -176,7 +176,8 @@ try {
         $stmtSess = $pdo->prepare('INSERT INTO user_sessions (user_id, token, expires_at) VALUES (:uid, :token, DATE_ADD(NOW(), INTERVAL 30 DAY))');
         $stmtSess->execute([':uid' => $newId, ':token' => $sessionTokenHash]);
     } catch (PDOException $e) {
-        // user_sessions table not yet created — session cookie still works same-origin.
+        // user_sessions table not yet created or DB error — session cookie still works same-origin.
+        error_log('user_sessions insert error in signup_process: ' . $e->getMessage());
         $sessionToken = null;
     }
 

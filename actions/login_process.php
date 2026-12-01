@@ -198,8 +198,9 @@ if ($pdo !== null) {
         $stmtSess = $pdo->prepare('INSERT INTO user_sessions (user_id, token, expires_at) VALUES (:uid, :token, DATE_ADD(NOW(), INTERVAL 30 DAY))');
         $stmtSess->execute([':uid' => $matched['id'], ':token' => $sessionTokenHash]);
     } catch (PDOException $e) {
-        // user_sessions table not yet created â€” token won't validate via Bearer;
+        // user_sessions table not yet created or DB error — token won't validate via Bearer;
         // PHP session cookie still works on same-origin requests.
+        error_log('user_sessions insert error in login_process: ' . $e->getMessage());
         $sessionToken = null;
     }
 }
