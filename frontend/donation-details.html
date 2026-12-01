@@ -248,12 +248,17 @@
   <script src="js/main.js"></script>
   <script>
     var ICD_ACTIONS_BASE = (function() {
+      if (typeof window.icd_actionsBase === 'function') return window.icd_actionsBase();
+      var h = window.location.hostname || '';
       var p = window.location.pathname || '';
-      var idx = p.indexOf('/frontend/');
-      if (idx !== -1) return window.location.origin + p.substring(0, idx);
-      idx = p.indexOf('/frontend');
-      if (idx !== -1) return window.location.origin + p.substring(0, idx);
-      return '';
+      if (h === 'localhost' || h === '127.0.0.1' || h === '::1' || h.endsWith('.local')) {
+        var idx = p.indexOf('/frontend/');
+        if (idx !== -1) return window.location.origin + p.substring(0, idx);
+        idx = p.indexOf('/frontend');
+        if (idx !== -1) return window.location.origin + p.substring(0, idx);
+        return '';
+      }
+      return 'https://icaredonate.onrender.com';
     })();
     var ICD_IMG_BASE = ICD_ACTIONS_BASE || window.location.origin;
 

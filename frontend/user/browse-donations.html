@@ -382,7 +382,7 @@
     `;
 
     const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 15000);
+    const timeoutId = setTimeout(() => controller.abort(), 30000);
 
     try {
       const actionsBase = (typeof window.icd_actionsBase === 'function' ? window.icd_actionsBase() : '');

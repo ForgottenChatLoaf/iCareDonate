@@ -436,7 +436,7 @@ window.ICD_API = {
       if (params.id) url.searchParams.set('id', params.id);
 
       const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), 15000);
+      const timer = setTimeout(() => controller.abort(), 30000);
       let response;
       try {
         response = await fetch(url.toString(), {

@@ -745,10 +745,34 @@ try {
         }
     }
 
-    if ($category !== '' && $category !== 'all') {
-        $sql .= " AND (d.category = :category OR d.category LIKE :category_like)";
-        $params[':category'] = $category;
-        $params[':category_like'] = '%' . $category . '%';
+    if ($category !== '' && $category !== 'all' && $category !== '0') {
+        $categoryIdMap = [
+            '1' => ['food-groceries', 'Food & Groceries'],
+            '2' => ['school-supplies', 'School Supplies'],
+            '3' => ['clothing-shoes', 'Clothing & Shoes'],
+            '4' => ['medical-first-aid', 'Medical & First Aid', 'medical-hygiene'],
+            '5' => ['household-goods', 'Household Goods', 'household-essentials'],
+            '6' => ['books-educational', 'Books & Educational'],
+            '7' => ['toys-games', 'Toys & Games'],
+            '8' => ['electronics-gadgets', 'Electronics & Gadgets', 'electronics-devices'],
+            '9' => ['other-essentials', 'Other Essentials'],
+        ];
+        if (isset($categoryIdMap[$category])) {
+            $mapped = $categoryIdMap[$category];
+            $catConds = [];
+            foreach ($mapped as $idx => $val) {
+                $k1 = ':cat_m_' . $idx;
+                $k2 = ':cat_ml_' . $idx;
+                $catConds[] = "d.category = {$k1} OR d.category LIKE {$k2}";
+                $params[$k1] = $val;
+                $params[$k2] = '%' . $val . '%';
+            }
+            $sql .= " AND (" . implode(' OR ', $catConds) . ")";
+        } else {
+            $sql .= " AND (d.category = :category OR d.category LIKE :category_like)";
+            $params[':category'] = $category;
+            $params[':category_like'] = '%' . $category . '%';
+        }
     }
 
     if ($search !== '') {
