@@ -364,6 +364,8 @@
 <script src="../js/user-portal.js?v=ux3"></script>
 <script>
   let activeBrowseItems = [];
+  let browseAbortController = null;
+  let browseDebounceTimer = null;
 
   async function renderBrowseDonations() {
     const query = (document.getElementById('browse-search')?.value || '').trim();
@@ -374,6 +376,10 @@
     const container = document.getElementById('browse-donations-grid');
     if (!container) return;
 
+    if (browseAbortController) {
+      try { browseAbortController.abort(); } catch (e) {}
+    }
+
     container.innerHTML = `
       <div style="grid-column: 1 / -1; padding: 48px 24px; text-align: center; color: var(--color-text-muted, #64748B);">
         <div style="width: 28px; height: 28px; border: 3px solid #E2E8F0; border-top-color: #1F4FA3; border-radius: 50%; margin: 0 auto 12px; animation: spin 0.8s linear infinite;"></div>
@@ -382,6 +388,7 @@
     `;
 
     const controller = new AbortController();
+    browseAbortController = controller;
     const timeoutId = setTimeout(() => controller.abort(), 30000);
 
     try {
@@ -484,6 +491,7 @@
 
     } catch (err) {
       clearTimeout(timeoutId);
+      if (browseAbortController !== controller) return;
       const isTimeout = err && err.name === 'AbortError';
       const isAuth = err && (err.status === 401 || /session expired|unauthorized/i.test(String(err.message || '')));
       const isNet = !isTimeout && err && /network|failed to fetch/i.test(String(err.message || ''));
@@ -540,14 +548,15 @@
 
   function resolveItemImage(rawImg) {
     if (!rawImg) return '../assets/images/placeholder.svg';
-    if (rawImg.startsWith('http://') || rawImg.startsWith('https://') || rawImg.startsWith('/')) {
+    if (rawImg.startsWith('http://') || rawImg.startsWith('https://') || rawImg.startsWith('data:')) {
       return rawImg;
     }
-    // Relative paths from user/ directory
-    if (rawImg.startsWith('../')) {
-      return rawImg;
+    const clean = rawImg.replace(/^(\.\.\/|\.\/|\/)+/, '');
+    if (clean.startsWith('uploads/')) {
+      const base = (typeof window.icd_actionsBase === 'function') ? window.icd_actionsBase() : '';
+      return base ? (base + '/' + clean) : ('../' + clean);
     }
-    return '../' + rawImg;
+    return '../' + clean;
   }
 
   function openItemModal(itemId) {
@@ -729,7 +738,12 @@
       });
     }
     const searchInput = document.getElementById('browse-search');
-    if (searchInput) searchInput.addEventListener('input', renderBrowseDonations);
+    if (searchInput) {
+      searchInput.addEventListener('input', function() {
+        clearTimeout(browseDebounceTimer);
+        browseDebounceTimer = setTimeout(renderBrowseDonations, 250);
+      });
+    }
     const catSelect = document.getElementById('browse-category');
     if (catSelect) catSelect.addEventListener('change', renderBrowseDonations);
     const condSelect = document.getElementById('browse-condition');

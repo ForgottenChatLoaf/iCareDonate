@@ -451,9 +451,28 @@
       document.getElementById('donor-profile-link').href = `user-detail.html?id=${encodeURIComponent(currentDonation.donor_id)}`;
     }
 
-    if (currentDonation.primary_image || currentDonation.image_path) {
-      const src = currentDonation.primary_image || currentDonation.image_path;
-      document.getElementById('primary-img').src = (src.startsWith('http') || src.startsWith('../') || src.startsWith('/')) ? src : ('../' + src);
+    const rawImg = currentDonation.primary_image || currentDonation.image_path || currentDonation.image_url || '';
+    const primaryImgEl = document.getElementById('primary-img');
+    if (primaryImgEl) {
+      primaryImgEl.onerror = function () {
+        this.onerror = null;
+        this.src = '../assets/images/placeholder.svg';
+      };
+      if (rawImg) {
+        if (rawImg.startsWith('http://') || rawImg.startsWith('https://') || rawImg.startsWith('data:')) {
+          primaryImgEl.src = rawImg;
+        } else {
+          const clean = rawImg.replace(/^(\.\.\/|\.\/|\/)+/, '');
+          if (clean.startsWith('uploads/')) {
+            const base = (typeof window.icd_actionsBase === 'function') ? window.icd_actionsBase() : '';
+            primaryImgEl.src = base ? (base + '/' + clean) : ('../' + clean);
+          } else {
+            primaryImgEl.src = '../' + clean;
+          }
+        }
+      } else {
+        primaryImgEl.src = '../assets/images/placeholder.svg';
+      }
     }
 
     renderStatus();

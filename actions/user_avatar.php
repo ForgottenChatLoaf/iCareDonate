@@ -33,6 +33,9 @@ if ($pdo === null) {
 }
 
 $viewerId = getAuthenticatedUserId();
+if ($_SERVER['REQUEST_METHOD'] === 'GET' && session_status() === PHP_SESSION_ACTIVE) {
+    session_write_close();
+}
 $adminRoles = ['admin', 'head_admin', 'superadmin', 'moderator', 'donation_admin', 'campaign_admin', 'support_admin'];
 
 if ($_SERVER['REQUEST_METHOD'] === 'GET') {

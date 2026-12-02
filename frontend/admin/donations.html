@@ -481,7 +481,17 @@
       const isApproved = d.status === 'approved' || d.status === 'available';
       const badgeClass = isApproved ? 'badge-success' : isArchived ? 'badge-danger' : 'badge-warning';
       const statusLabel = isApproved ? 'Approved' : isArchived ? 'Archived' : 'Pending Verification';
-      const imgPath = d.primary_image || d.image_path || '';
+      const imgRaw = d.primary_image || d.image_path || d.image_url || '';
+      const imgPath = (function (raw) {
+        if (!raw) return '';
+        if (raw.startsWith('http://') || raw.startsWith('https://') || raw.startsWith('data:')) return raw;
+        const clean = raw.replace(/^(\.\.\/|\.\/|\/)+/, '');
+        if (clean.startsWith('uploads/')) {
+          const base = (typeof window.icd_actionsBase === 'function') ? window.icd_actionsBase() : '';
+          return base ? (base + '/' + clean) : ('../' + clean);
+        }
+        return '../' + clean;
+      })(imgRaw);
 
       return `
         <div class="card" style="padding:22px;border-radius:var(--radius-lg);border:1px solid ${isArchived ? '#FCA5A5' : 'var(--color-border)'};${isArchived ? 'opacity:0.92;background:#FAFAFA;' : ''}">
@@ -489,7 +499,7 @@
             
             <!-- Thumbnail Image -->
             <div style="width:120px;height:100px;background:#F1F5F9;border-radius:var(--radius-md);overflow:hidden;display:flex;align-items:center;justify-content:center;">
-              ${imgPath ? `<img src="${(imgPath.startsWith('http') || imgPath.startsWith('../') || imgPath.startsWith('/')) ? imgPath : ('../' + imgPath)}" alt="" style="width:100%;height:100%;object-fit:cover;">` : `
+              ${imgPath ? `<img src="${escapeHtml(imgPath)}" alt="" style="width:100%;height:100%;object-fit:cover;" onerror="this.onerror=null;this.src='../assets/images/placeholder.svg';">` : `
                 <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#94A3B8" stroke-width="1.5"><polyline points="20 12 20 22 4 22 4 12"/><rect width="20" height="5" x="2" y="7"/><line x1="12" x2="12" y1="22" y2="7"/></svg>
               `}
             </div>

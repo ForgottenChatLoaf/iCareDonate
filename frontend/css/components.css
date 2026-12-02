@@ -1225,10 +1225,19 @@ html.portal-hydrated #admin-avatar-initials {
   opacity: 1;
 }
 
-.topbar-chevron {
+.topbar-chevron,
+.admin-user-btn > svg:last-of-type {
   transition: transform 0.2s ease;
   color: var(--text-muted, #64748B);
   flex-shrink: 0;
+}
+
+.admin-user-btn[aria-expanded="true"] .topbar-chevron,
+.admin-user-btn[aria-expanded="true"] > svg:last-of-type,
+.topbar-user-btn[aria-expanded="true"] .topbar-chevron,
+.dropdown-toggle[aria-expanded="true"] .dropdown-chevron,
+[data-dropdown-toggle][aria-expanded="true"] .dropdown-chevron {
+  transform: rotate(180deg);
 }
 
 .topbar-dropdown-wrap {

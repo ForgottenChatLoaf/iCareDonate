@@ -49,7 +49,7 @@
       dd.classList.remove('is-open');
       dd.style.display = 'none';
       btn.setAttribute('aria-expanded', 'false');
-      const chev = btn.querySelector('.topbar-chevron');
+      const chev = btn.querySelector('.topbar-chevron, svg:last-of-type');
       if (chev) chev.style.transform = '';
     }
 
@@ -57,7 +57,7 @@
       dd.classList.add('is-open');
       dd.style.display = 'flex';
       btn.setAttribute('aria-expanded', 'true');
-      const chev = btn.querySelector('.topbar-chevron');
+      const chev = btn.querySelector('.topbar-chevron, svg:last-of-type');
       if (chev) chev.style.transform = 'rotate(180deg)';
     }
 
@@ -1395,18 +1395,41 @@
       // Automatically sync unread notification badge across all pages
       refreshSidebarNotifBadge();
       (function hydrateUserTopbarAvatar() {
+        function applyAvatarUri(uri) {
+          document.querySelectorAll('#topbarUserInitials, .user-avatar-circle').forEach(el => {
+            el.style.overflow = 'hidden';
+            el.innerHTML = `<img src="${uri}" alt="" style="width:100%;height:100%;object-fit:cover;border-radius:50%;">`;
+          });
+        }
         try {
           const tok = localStorage.getItem('icd_token');
           if (!tok) return;
+          let uid = '';
+          try { const u = JSON.parse(localStorage.getItem('icd_user') || '{}'); uid = u.id ? String(u.id) : ''; } catch (e) {}
+          const cacheKey = uid ? ('icd_avatar_' + uid) : '';
+          window.icd_invalidateAvatarCache = function () {
+            try { if (cacheKey) sessionStorage.removeItem(cacheKey); } catch (e) {}
+          };
+          if (cacheKey) {
+            try {
+              const cached = JSON.parse(sessionStorage.getItem(cacheKey) || 'null');
+              if (cached && cached.uri && (Date.now() - cached.ts < 300000)) {
+                applyAvatarUri(cached.uri);
+                return;
+              }
+            } catch (e) {}
+          }
           const base = icd_actionsBase();
           fetch(base + '/actions/user_avatar.php', { credentials: 'include', headers: { 'Accept': 'application/json', 'Authorization': 'Bearer ' + tok } })
             .then(r => r.json())
             .then(d => {
               if (d && d.success && d.has_avatar && d.data_uri) {
-                document.querySelectorAll('#topbarUserInitials, .user-avatar-circle').forEach(el => {
-                  el.style.overflow = 'hidden';
-                  el.innerHTML = `<img src="${d.data_uri}" alt="" style="width:100%;height:100%;object-fit:cover;border-radius:50%;">`;
-                });
+                applyAvatarUri(d.data_uri);
+                if (cacheKey) {
+                  try { sessionStorage.setItem(cacheKey, JSON.stringify({ uri: d.data_uri, ts: Date.now() })); } catch (e) {}
+                }
+              } else if (d && d.success && !d.has_avatar && cacheKey) {
+                try { sessionStorage.removeItem(cacheKey); } catch (e) {}
               }
             }).catch(() => {});
         } catch (e) {}

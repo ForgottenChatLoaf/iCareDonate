@@ -27,6 +27,11 @@ if ($userId === null) {
     exit;
 }
 
+// Release PHP session file lock early on read-only GET requests so parallel portal fetches do not serialize
+if ($_SERVER['REQUEST_METHOD'] === 'GET' && session_status() === PHP_SESSION_ACTIVE) {
+    session_write_close();
+}
+
 $pdo = getDB();
 if ($pdo === null) {
     http_response_code(503);

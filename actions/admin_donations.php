@@ -178,6 +178,7 @@ try {
         $stmtSingle = $pdo->prepare("
             SELECT d.*, d.donor_id AS user_id, COALESCE(d.unit, 'items') AS unit,
                    d.condition AS condition_type, COALESCE(d.city, d.location, 'Metro Manila') AS pickup_city,
+                   COALESCE((SELECT di.file_path FROM donation_images di WHERE di.donation_id = d.id ORDER BY di.is_primary DESC, di.sort_order ASC, di.id ASC LIMIT 1), d.image_url) AS primary_image,
                    u.name AS donor_name, u.email AS donor_email
             FROM donations d
             LEFT JOIN users u ON d.donor_id = u.id
@@ -193,6 +194,14 @@ try {
             exit;
         }
 
+        try {
+            $imgStmt = $pdo->prepare("SELECT id, file_path, is_primary, sort_order FROM donation_images WHERE donation_id = :did ORDER BY is_primary DESC, sort_order ASC, id ASC");
+            $imgStmt->execute([':did' => $singleId]);
+            $row['images'] = $imgStmt->fetchAll(PDO::FETCH_ASSOC);
+        } catch (PDOException $e) {
+            $row['images'] = [];
+        }
+
         echo json_encode(['success' => true, 'donation' => $row, 'data' => $row]);
         exit;
     }
@@ -201,6 +210,7 @@ try {
     $sql = "
         SELECT d.*, d.donor_id AS user_id, COALESCE(d.unit, 'items') AS unit,
                d.condition AS condition_type, COALESCE(d.city, d.location, 'Metro Manila') AS pickup_city,
+               COALESCE((SELECT di.file_path FROM donation_images di WHERE di.donation_id = d.id ORDER BY di.is_primary DESC, di.sort_order ASC, di.id ASC LIMIT 1), d.image_url) AS primary_image,
                u.name AS donor_name, u.email AS donor_email
         FROM donations d
         LEFT JOIN users u ON d.donor_id = u.id
