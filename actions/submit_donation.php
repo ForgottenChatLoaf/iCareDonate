@@ -109,14 +109,30 @@ if ($title === '' || mb_strlen($title) < 3) {
     $errors[] = 'Please provide a clear item title for your donation (at least 3 characters).';
 } elseif (mb_strlen($title) > 150) {
     $errors[] = 'Item title must not exceed 150 characters.';
-} elseif (icd_has_excessive_repetition($title)) {
-    $errors[] = 'Item title contains invalid repeated characters.';
+} elseif (!icd_is_meaningful_text($title, 1)) {
+    $errors[] = 'Please enter a meaningful donation title (avoid symbol-only, digit-only, or random characters).';
 }
 
-if (mb_strlen($description) > 2000) {
+if (mb_strlen($description) < 10) {
+    $errors[] = 'Please provide a meaningful item description (at least 10 characters).';
+} elseif (mb_strlen($description) > 2000) {
     $errors[] = 'Description must not exceed 2,000 characters.';
-} elseif ($description !== '' && icd_has_excessive_repetition($description)) {
-    $errors[] = 'Description contains invalid repeated characters.';
+} elseif (!icd_is_meaningful_text($description, 2)) {
+    $errors[] = 'Please describe the donated item clearly in words (avoid keyboard-mash or repeated characters).';
+}
+
+$expirationDate = trim((string)($_POST['expiration_date'] ?? ($jsonBody['expiration_date'] ?? '')));
+$requiresExpiry = in_array(strtolower($category), ['food-groceries', 'medical-first-aid', 'medical-hygiene', '1', '4'], true);
+$todayPh = (new DateTimeImmutable('now', new DateTimeZone('Asia/Manila')))->format('Y-m-d');
+if ($requiresExpiry && $expirationDate === '') {
+    $errors[] = 'Expiration date is required for Food and Medical donations.';
+} elseif ($expirationDate !== '') {
+    $dtExp = DateTimeImmutable::createFromFormat('Y-m-d', $expirationDate);
+    if (!$dtExp || $dtExp->format('Y-m-d') !== $expirationDate) {
+        $errors[] = 'Expiration date must use a valid YYYY-MM-DD date.';
+    } elseif ($expirationDate < $todayPh) {
+        $errors[] = 'Expiration date cannot be in the past.';
+    }
 }
 
 if ($quantityRaw === '' || !ctype_digit($quantityRaw) || $quantity < 1 || $quantity > 10000) {
@@ -170,71 +186,95 @@ if (!empty($errors)) {
     exit;
 }
 
-// 3. Handle Optional Item Photo Upload
-$imageUrl = null;
-$uploadError = null;
-$uploadedFile = $_FILES['item_photo'] ?? ($_FILES['image'] ?? null);
+// 3. Handle Optional Multi-Photo Upload (E-01: up to 4 photos, backward-compatible with single item_photo)
+$uploadedPaths = [];
+$photoQueue = [];
 
-if ($uploadedFile && is_array($uploadedFile) && !empty($uploadedFile['name'])) {
-    if ($uploadedFile['error'] === UPLOAD_ERR_OK) {
-        // Size validation (Max 5MB)
-        $maxBytes = 5 * 1024 * 1024;
-        if ($uploadedFile['size'] > $maxBytes) {
-            http_response_code(422);
-            echo json_encode(['success' => false, 'message' => 'Uploaded photo exceeds the 5MB size limit.']);
-            exit;
+if (!empty($_FILES['item_photos']) && is_array($_FILES['item_photos'])) {
+    $f = $_FILES['item_photos'];
+    if (is_array($f['name'])) {
+        $cnt = count($f['name']);
+        for ($i = 0; $i < $cnt; $i++) {
+            if (!empty($f['name'][$i]) || (int)($f['error'][$i] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_NO_FILE) {
+                $photoQueue[] = [
+                    'name'     => $f['name'][$i] ?? '',
+                    'tmp_name' => $f['tmp_name'][$i] ?? '',
+                    'error'    => $f['error'][$i] ?? UPLOAD_ERR_NO_FILE,
+                    'size'     => $f['size'][$i] ?? 0,
+                ];
+            }
         }
-
-        if (preg_match('/\.(php|phtml|phar|exe|sh|bat|cmd|js|html?|svg)\./i', (string)$uploadedFile['name'])) {
-            http_response_code(422);
-            echo json_encode(['success' => false, 'message' => 'Invalid photo filename. Double extensions are not permitted.']);
-            exit;
-        }
-
-        // Verify MIME type using finfo (not extension alone)
-        $finfo = finfo_open(FILEINFO_MIME_TYPE);
-        $mime = finfo_file($finfo, $uploadedFile['tmp_name']);
-        finfo_close($finfo);
-
-        $allowedMimes = ['image/jpeg', 'image/png', 'image/webp'];
-        if (!in_array($mime, $allowedMimes, true)) {
-            http_response_code(422);
-            echo json_encode(['success' => false, 'message' => 'Invalid file format. Please upload a JPG, PNG, or WEBP image.']);
-            exit;
-        }
-
-        $imgInfo = @getimagesize($uploadedFile['tmp_name']);
-        if ($imgInfo === false || empty($imgInfo[0]) || empty($imgInfo[1]) || $imgInfo[0] > 8000 || $imgInfo[1] > 8000) {
-            http_response_code(422);
-            echo json_encode(['success' => false, 'message' => 'Uploaded image is invalid, corrupted, or exceeds 8000x8000px.']);
-            exit;
-        }
-
-        $ext = match($mime) {
-            'image/jpeg' => 'jpg',
-            'image/png'  => 'png',
-            'image/webp' => 'webp',
-            default      => 'jpg'
-        };
-
-        $uploadDir = __DIR__ . '/../uploads/donations';
-        if (!is_dir($uploadDir)) {
-            @mkdir($uploadDir, 0755, true);
-            @file_put_contents($uploadDir . '/.htaccess', "Options -ExecCGI\nphp_flag engine off\n<FilesMatch \"\.(php|phtml|php5|php7|php8)$\">\nOrder allow,deny\nDeny from all\n</FilesMatch>");
-        }
-
-        $safeFileName = 'don_' . $userId . '_' . bin2hex(random_bytes(8)) . '.' . $ext;
-        $targetPath = $uploadDir . '/' . $safeFileName;
-
-        if (move_uploaded_file($uploadedFile['tmp_name'], $targetPath)) {
-            $imageUrl = 'uploads/donations/' . $safeFileName;
-        }
-    } elseif ($uploadedFile['error'] !== UPLOAD_ERR_NO_FILE) {
-        http_response_code(422);
-        echo json_encode(['success' => false, 'message' => 'Photo upload failed. Please try again.']);
-        exit;
+    } elseif (!empty($f['name'])) {
+        $photoQueue[] = $f;
     }
 }
+$singleFallback = $_FILES['item_photo'] ?? ($_FILES['image'] ?? null);
+if ($singleFallback && is_array($singleFallback) && !empty($singleFallback['name'])) {
+    $photoQueue[] = $singleFallback;
+}
+
+if (count($photoQueue) > 4) {
+    http_response_code(422);
+    echo json_encode(['success' => false, 'message' => 'You may upload a maximum of 4 photographs per donation.']);
+    exit;
+}
+
+if (!empty($photoQueue)) {
+    $uploadDir = __DIR__ . '/../uploads/donations';
+    if (!is_dir($uploadDir)) {
+        @mkdir($uploadDir, 0755, true);
+    }
+    if (!is_file($uploadDir . '/.htaccess')) {
+        @file_put_contents($uploadDir . '/.htaccess', "Options -ExecCGI\nphp_flag engine off\n<FilesMatch \"\\.(php|phtml|php5|php7|php8|phar)$\">\n  Require all denied\n</FilesMatch>\n");
+    }
+
+    $maxBytes = 5 * 1024 * 1024;
+    $allowedMimes = ['image/jpeg' => 'jpg', 'image/png' => 'png', 'image/webp' => 'webp'];
+    $finfo = finfo_open(FILEINFO_MIME_TYPE);
+
+    foreach ($photoQueue as $pIdx => $pf) {
+        if ((int)($pf['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK) {
+            if ($finfo) finfo_close($finfo);
+            http_response_code(422);
+            echo json_encode(['success' => false, 'message' => 'Photo #' . ($pIdx + 1) . ' failed to upload. Please try again.']);
+            exit;
+        }
+        if ((int)($pf['size'] ?? 0) <= 0 || (int)($pf['size'] ?? 0) > $maxBytes) {
+            if ($finfo) finfo_close($finfo);
+            http_response_code(422);
+            echo json_encode(['success' => false, 'message' => 'Photo #' . ($pIdx + 1) . ' exceeds the 5 MB size limit.']);
+            exit;
+        }
+        if (preg_match('/\.(php|phtml|phar|exe|sh|bat|cmd|js|html?|svg)\./i', (string)($pf['name'] ?? ''))) {
+            if ($finfo) finfo_close($finfo);
+            http_response_code(422);
+            echo json_encode(['success' => false, 'message' => 'Invalid filename on photo #' . ($pIdx + 1) . '. Double extensions are not permitted.']);
+            exit;
+        }
+        $mime = $finfo ? (string)finfo_file($finfo, (string)$pf['tmp_name']) : '';
+        if (!isset($allowedMimes[$mime])) {
+            if ($finfo) finfo_close($finfo);
+            http_response_code(422);
+            echo json_encode(['success' => false, 'message' => 'Invalid file format on photo #' . ($pIdx + 1) . '. Please upload JPG, PNG, or WEBP.']);
+            exit;
+        }
+        $imgInfo = @getimagesize((string)$pf['tmp_name']);
+        if ($imgInfo === false || empty($imgInfo[0]) || empty($imgInfo[1]) || $imgInfo[0] > 8000 || $imgInfo[1] > 8000) {
+            if ($finfo) finfo_close($finfo);
+            http_response_code(422);
+            echo json_encode(['success' => false, 'message' => 'Photo #' . ($pIdx + 1) . ' is invalid, corrupted, or exceeds 8000x8000px.']);
+            exit;
+        }
+        $safeFileName = 'don_' . $userId . '_' . bin2hex(random_bytes(8)) . '.' . $allowedMimes[$mime];
+        $targetPath = $uploadDir . '/' . $safeFileName;
+        if (move_uploaded_file((string)$pf['tmp_name'], $targetPath)) {
+            $uploadedPaths[] = 'uploads/donations/' . $safeFileName;
+        }
+    }
+    if ($finfo) finfo_close($finfo);
+}
+
+$imageUrl = $uploadedPaths[0] ?? null;
 
 // 4. Enforce Business Rule: Pending Submission Restriction (Atomic Check)
 try {
@@ -326,6 +366,26 @@ try {
 
     $newDonationId = (int)$pdo->lastInsertId();
 
+    // Persist uploaded gallery images to donation_images (E-01)
+    if (!empty($uploadedPaths)) {
+        try {
+            $insImg = $pdo->prepare("
+                INSERT INTO donation_images (donation_id, file_path, is_primary, sort_order)
+                VALUES (:did, :fp, :prim, :so)
+            ");
+            foreach ($uploadedPaths as $idx => $fp) {
+                $insImg->execute([
+                    ':did'  => $newDonationId,
+                    ':fp'   => $fp,
+                    ':prim' => ($idx === 0) ? 1 : 0,
+                    ':so'   => $idx,
+                ]);
+            }
+        } catch (PDOException $e) {
+            error_log('donation_images insert error: ' . $e->getMessage());
+        }
+    }
+
     // 5. Generate Automated System Notification for Donor
     try {
         $stmtNotif = $pdo->prepare("
@@ -346,6 +406,8 @@ try {
         'success'     => true,
         'message'     => 'Donation listing submitted successfully! Community moderators will review and publish your listing.',
         'donation_id' => $newDonationId,
+        'image_url'   => $imageUrl,
+        'images'      => $uploadedPaths,
         'redirect'    => 'donations.html',
     ]);
     exit;

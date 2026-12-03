@@ -114,3 +114,29 @@ function icd_is_honeypot_triggered(array $payload): bool {
 function icd_has_excessive_repetition(string $text): bool {
     return (bool)preg_match('/(.)\1{9,}/u', $text);
 }
+
+/**
+ * Proportionate, language-safe meaningful-text check (supports English & Filipino).
+ * Rejects digit-only, symbol-only, keyboard-mash single tokens, and repeated-char spam.
+ */
+function icd_is_meaningful_text(string $text, int $minWords = 2): bool {
+    $trimmed = trim($text);
+    if ($trimmed === '' || !preg_match('/\p{L}/u', $trimmed)) {
+        return false;
+    }
+    $compact = preg_replace('/\s+/u', '', $trimmed);
+    if (preg_match('/^\d+$/', $compact) || preg_match('/(.)\1{5,}/u', $trimmed)) {
+        return false;
+    }
+    $words = preg_split('/\s+/u', $trimmed, -1, PREG_SPLIT_NO_EMPTY);
+    if (count($words) < $minWords && mb_strlen($trimmed) >= 12) {
+        return false;
+    }
+    if (preg_match('/\d{4,}\p{L}{4,}|\p{L}{3,}\d{3,}\p{L}+/u', $trimmed)) {
+        return false;
+    }
+    if (preg_match('/[bcdfghjklmnpqrstvwxyz]{8,}/iu', $trimmed)) {
+        return false;
+    }
+    return true;
+}

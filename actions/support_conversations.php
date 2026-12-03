@@ -288,12 +288,22 @@ if ($method === 'POST') {
 
             if ($subject === '' || mb_strlen($subject) < 5 || mb_strlen($subject) > 100) {
                 http_response_code(422);
-                echo json_encode(['success' => false, 'message' => 'Subject must be between 5 and 100 characters.']);
+                echo json_encode(['success' => false, 'field' => 'subject', 'message' => 'Subject must be between 5 and 100 characters.']);
+                exit;
+            }
+            if (!icd_is_meaningful_text($subject, 1)) {
+                http_response_code(422);
+                echo json_encode(['success' => false, 'field' => 'subject', 'message' => 'Please enter a meaningful subject (avoid random characters or digit-only text).']);
                 exit;
             }
             if ($message === '' || mb_strlen($message) < 20 || mb_strlen($message) > 1000) {
                 http_response_code(422);
-                echo json_encode(['success' => false, 'message' => 'Description must be between 20 and 1,000 characters.']);
+                echo json_encode(['success' => false, 'field' => 'message', 'message' => 'Description must be between 20 and 1,000 characters.']);
+                exit;
+            }
+            if (!icd_is_meaningful_text($message, 2)) {
+                http_response_code(422);
+                echo json_encode(['success' => false, 'field' => 'message', 'message' => 'Please describe your inquiry in clear words (avoid keyboard-mash or repeated characters).']);
                 exit;
             }
             if (!in_array($priority, ['low', 'medium', 'high', 'urgent'], true)) {

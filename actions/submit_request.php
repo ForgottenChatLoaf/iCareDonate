@@ -175,6 +175,8 @@ if ($itemTitle === '') {
     $itemTitle = 'Community Assistance Resource';
 } elseif (mb_strlen($itemTitle) < 5 || mb_strlen($itemTitle) > 100) {
     $errors[] = 'Item or assistance needed must be between 5 and 100 characters.';
+} elseif (!icd_is_meaningful_text($itemTitle, 1)) {
+    $errors[] = 'Please enter a meaningful item or assistance title.';
 }
 
 $allowedCategories = [
@@ -200,6 +202,8 @@ if ($quantityRaw === '' || !ctype_digit($quantityRaw) || $quantity < 1) {
 
 if ($reason === '' || mb_strlen($reason) < 20 || mb_strlen($reason) > 500) {
     $errors[] = 'Please describe the specific situation or purpose of your request (20 to 500 characters).';
+} elseif (!icd_is_meaningful_text($reason, 2)) {
+    $errors[] = 'Please describe your situation in clear words (avoid keyboard-mash or repeated characters).';
 }
 
 if (!empty($errors)) {
@@ -343,14 +347,35 @@ try {
         }
     }
 
-    // If donationId passed, verify it exists in donations table; otherwise null
+    // If donationId passed, verify it exists, is approved, and does NOT belong to the requester (F-04)
     $finalDonationId = null;
     if ($donationId !== null && $donationId > 0) {
-        $checkDid = $pdo->prepare('SELECT id FROM donations WHERE id = :id LIMIT 1');
+        $checkDid = $pdo->prepare('SELECT id, donor_id, status FROM donations WHERE id = :id LIMIT 1');
         $checkDid->execute([':id' => $donationId]);
-        if ($checkDid->fetchColumn()) {
-            $finalDonationId = $donationId;
+        $donTarget = $checkDid->fetch(PDO::FETCH_ASSOC);
+        if (!$donTarget) {
+            $pdo->rollBack();
+            http_response_code(404);
+            echo json_encode(['success' => false, 'message' => 'The referenced donation listing was not found.']);
+            exit;
         }
+        if ((int)$donTarget['donor_id'] === (int)$userId) {
+            $pdo->rollBack();
+            http_response_code(403);
+            echo json_encode([
+                'success' => false,
+                'code'    => 'SELF_CLAIM_FORBIDDEN',
+                'message' => 'You cannot submit an assistance request for your own donation listing.',
+            ]);
+            exit;
+        }
+        if (strtolower((string)$donTarget['status']) !== 'approved') {
+            $pdo->rollBack();
+            http_response_code(409);
+            echo json_encode(['success' => false, 'message' => 'This donation listing is not currently open for requests.']);
+            exit;
+        }
+        $finalDonationId = $donationId;
     }
 
     $compiledMessage = $reason;
