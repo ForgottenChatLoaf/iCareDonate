@@ -31,7 +31,7 @@ RUN { \
     echo '    Require all granted'; \
     echo '  </Directory>'; \
     echo '  # Block direct web access to sensitive directories'; \
-    echo '  <DirectoryMatch "^/var/www/html/(includes|config|database|archived|\.git)">'; \
+    echo '  <DirectoryMatch "^/var/www/html/(includes|config|database|archived|uploads/proofs|\.git)">'; \
     echo '    Require all denied'; \
     echo '  </DirectoryMatch>'; \
     echo '  # Block setup scripts in production'; \

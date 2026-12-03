@@ -15,7 +15,7 @@ ErrorDocument 404 /frontend/404.html
   RewriteBase /
 
   # Block direct access to sensitive directories via URL
-  RewriteRule ^(includes|config|database|archived|tests|dev_workspaces|\.git)(/|$) - [F,L]
+  RewriteRule ^(includes|config|database|archived|tests|dev_workspaces|uploads/proofs|\.git)(/|$) - [F,L]
 
   # Block setup_admin.php from web access (belt-and-suspenders with Dockerfile)
   RewriteRule ^setup_admin\.php$ - [F,L]

@@ -469,7 +469,7 @@
           primaryImgEl.src = rawImg;
         } else {
           const clean = rawImg.replace(/^(\.\.\/|\.\/|\/)+/, '');
-          if (clean.startsWith('uploads/')) {
+          if (clean.startsWith('uploads/') || clean.startsWith('actions/')) {
             const base = (typeof window.icd_actionsBase === 'function') ? window.icd_actionsBase() : '';
             primaryImgEl.src = base ? (base + '/' + clean) : ('../' + clean);
           } else {

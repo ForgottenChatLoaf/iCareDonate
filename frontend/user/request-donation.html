@@ -446,7 +446,18 @@
         selectedItemUnit = item.unit || 'items';
         const imgEl = document.getElementById('preview-item-image');
         if (imgEl && item.image_url) {
-          imgEl.src = item.image_url.startsWith('http') || item.image_url.startsWith('../') ? item.image_url : '../' + item.image_url;
+          const raw = String(item.image_url).trim();
+          if (raw.startsWith('http://') || raw.startsWith('https://') || raw.startsWith('data:')) {
+            imgEl.src = raw;
+          } else {
+            const clean = raw.replace(/^(\.\.\/|\.\/|\/)+/, '');
+            if (clean.startsWith('uploads/') || clean.startsWith('actions/')) {
+              const base = (typeof window.icd_actionsBase === 'function') ? window.icd_actionsBase() : '';
+              imgEl.src = base ? (base + '/' + clean) : ('../' + clean);
+            } else {
+              imgEl.src = '../' + clean;
+            }
+          }
         }
         document.getElementById('preview-item-title').textContent = item.title;
         document.getElementById('preview-item-category').textContent = item.category || item.category_name || 'Surplus Item';

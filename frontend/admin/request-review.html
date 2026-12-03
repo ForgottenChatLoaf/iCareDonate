@@ -308,11 +308,11 @@
     </div>
 
     <div class="admin-modal-body">
-      <div class="proof-preview-frame" style="margin-bottom:18px;">
+      <div class="proof-preview-frame" id="proof-preview-stage" style="margin-bottom:18px;min-height:220px;display:flex;align-items:center;justify-content:center;flex-direction:column;">
         <div style="text-align:center;padding:20px;">
           <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="var(--color-primary)" stroke-width="1.8" style="margin-bottom:10px;"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" x2="8" y1="13" y2="13"/><line x1="16" x2="8" y1="17" y2="17"/></svg>
-          <div style="font-weight:700;font-size:15px;color:var(--color-text);margin-bottom:4px;word-break:break-all;" id="modal-doc-filename">Barangay_Indigency_Certificate_Mendoza.pdf</div>
-          <div style="font-size:12.5px;color:var(--color-text-muted);" id="modal-doc-meta">Status: Signed &amp; Sealed &bull; Verified Jurisdiction</div>
+          <div style="font-weight:700;font-size:15px;color:var(--color-text);margin-bottom:4px;word-break:break-all;" id="modal-doc-filename">Supporting Proof Document</div>
+          <div style="font-size:12.5px;color:var(--color-text-muted);" id="modal-doc-meta">Select "Inspect Document" to load securely.</div>
         </div>
       </div>
       <div style="font-size:13px;color:var(--color-text-muted);line-height:1.5;background:#F8FAFC;padding:14px;border-radius:6px;border:1px solid var(--border, #E2E8F0);">
@@ -453,10 +453,144 @@
     }
   }
 
-  function openProofModal() {
+  let activeProofBlobUrl = null;
+  let activeProofFetchSeq = 0;
+
+  function revokeProofBlobUrl() {
+    if (activeProofBlobUrl) {
+      try { URL.revokeObjectURL(activeProofBlobUrl); } catch (e) {}
+      activeProofBlobUrl = null;
+    }
+  }
+
+  function resolveProofEndpointUrl(rawUrl) {
+    const raw = String(rawUrl || '').trim();
+    if (!raw) return '';
+    if (raw.startsWith('http://') || raw.startsWith('https://')) return raw;
+    const clean = raw.replace(/^(\.\.\/|\.\/|\/)+/, '');
+    const base = (typeof window.icd_actionsBase === 'function') ? window.icd_actionsBase() : '';
+    if (clean.startsWith('actions/') || clean.startsWith('uploads/')) {
+      return base ? (base + '/' + clean) : ('../' + clean);
+    }
+    return '../' + clean;
+  }
+
+  function renderProofStageMessage(title, detail, isError) {
+    const stage = document.getElementById('proof-preview-stage');
+    if (!stage) return;
+    const color = isError ? '#991B1B' : 'var(--color-text-muted)';
+    stage.innerHTML = `
+      <div style="text-align:center;padding:24px;max-width:420px;">
+        <div style="font-weight:700;font-size:15px;color:${isError ? '#DC2626' : 'var(--color-text)'};margin-bottom:6px;">${title}</div>
+        <div style="font-size:13px;color:${color};line-height:1.5;">${detail}</div>
+      </div>
+    `;
+  }
+
+  async function openProofModal() {
     const modal = document.getElementById('proof-modal');
-    if (modal && typeof modal.showModal === 'function') {
-      modal.showModal();
+    if (!modal || typeof modal.showModal !== 'function') return;
+
+    revokeProofBlobUrl();
+    const seq = ++activeProofFetchSeq;
+    modal.showModal();
+
+    if (!modal.dataset.icdBlobBound) {
+      modal.dataset.icdBlobBound = '1';
+      modal.addEventListener('close', revokeProofBlobUrl);
+      window.addEventListener('pagehide', revokeProofBlobUrl);
+    }
+
+    const rawProof = activeRequestData && activeRequestData.proof_document_url
+      ? String(activeRequestData.proof_document_url).trim()
+      : '';
+    if (!rawProof) {
+      renderProofStageMessage('No Proof File Attached', 'This assistance request does not have an uploaded proof document.', false);
+      return;
+    }
+
+    const proofUrl = resolveProofEndpointUrl(rawProof);
+    renderProofStageMessage('Loading Encrypted Proof Document...', 'Verifying administrator session and retrieving document securely.', false);
+
+    try {
+      const headers = {};
+      try {
+        const tok = localStorage.getItem('icd_token');
+        if (tok) headers['Authorization'] = 'Bearer ' + tok;
+      } catch (e) {}
+
+      const res = await fetch(proofUrl, { credentials: 'include', cache: 'no-store', headers });
+      if (seq !== activeProofFetchSeq) return;
+
+      if (res.status === 401) {
+        renderProofStageMessage('Session Expired', 'Your administrator session has expired. Please log in again to inspect private proof documents.', true);
+        return;
+      }
+      if (res.status === 403) {
+        renderProofStageMessage('Access Denied', 'You do not have administrator authorization to view this proof document.', true);
+        return;
+      }
+      if (res.status === 404) {
+        renderProofStageMessage('Document Unavailable', 'The proof document could not be found in storage.', true);
+        return;
+      }
+      if (!res.ok) {
+        renderProofStageMessage('Unable to Load Document', `Server returned HTTP ${res.status} while retrieving the proof document.`, true);
+        return;
+      }
+
+      const blob = await res.blob();
+      if (seq !== activeProofFetchSeq) return;
+
+      const mime = (blob.type || res.headers.get('content-type') || '').toLowerCase().split(';')[0].trim();
+      const stage = document.getElementById('proof-preview-stage');
+      if (!stage) return;
+
+      revokeProofBlobUrl();
+      activeProofBlobUrl = URL.createObjectURL(blob);
+
+      if (mime === 'image/jpeg' || mime === 'image/png' || mime === 'image/webp') {
+        stage.innerHTML = '';
+        const img = document.createElement('img');
+        img.src = activeProofBlobUrl;
+        img.alt = 'Beneficiary Supporting Proof Document';
+        img.className = 'proof-img-contain';
+        img.style.maxHeight = '420px';
+        img.style.width = '100%';
+        img.style.objectFit = 'contain';
+        stage.appendChild(img);
+      } else if (mime === 'application/pdf') {
+        stage.innerHTML = '';
+        const frame = document.createElement('iframe');
+        frame.src = activeProofBlobUrl;
+        frame.title = 'Beneficiary Supporting Proof PDF';
+        frame.style.cssText = 'width:100%;height:420px;border:none;border-radius:6px;background:#fff;';
+        const dlWrap = document.createElement('div');
+        dlWrap.style.cssText = 'margin-top:8px;text-align:right;width:100%;';
+        const dl = document.createElement('a');
+        dl.href = activeProofBlobUrl;
+        dl.download = `request-${activeRequestId}-proof.pdf`;
+        dl.className = 'btn btn-outline btn-sm';
+        dl.textContent = 'Download PDF';
+        dlWrap.appendChild(dl);
+        stage.appendChild(frame);
+        stage.appendChild(dlWrap);
+      } else {
+        stage.innerHTML = '';
+        const msg = document.createElement('div');
+        msg.style.cssText = 'text-align:center;padding:20px;';
+        msg.innerHTML = `<div style="font-weight:700;margin-bottom:6px;">Unsupported Preview Type</div><div style="font-size:12.5px;color:var(--color-text-muted);margin-bottom:12px;">Preview is unavailable for type: ${(mime || 'unknown').replace(/</g, '&lt;')}</div>`;
+        const dl = document.createElement('a');
+        dl.href = activeProofBlobUrl;
+        dl.download = `request-${activeRequestId}-proof`;
+        dl.className = 'btn btn-outline btn-sm';
+        dl.textContent = 'Download File';
+        msg.appendChild(dl);
+        stage.appendChild(msg);
+      }
+    } catch (err) {
+      if (seq !== activeProofFetchSeq) return;
+      renderProofStageMessage('Network Error', 'Could not connect to retrieve the proof document. Please try again.', true);
     }
   }
 

@@ -585,7 +585,7 @@
       if (!s) return '../assets/images/placeholder.svg';
       if (s.startsWith('http://') || s.startsWith('https://') || s.startsWith('data:')) return s;
       const clean = s.replace(/^(\.\.\/|\.\/|\/)+/, '');
-      if (clean.startsWith('uploads/')) {
+      if (clean.startsWith('uploads/') || clean.startsWith('actions/')) {
         const base = (typeof window.icd_actionsBase === 'function') ? window.icd_actionsBase() : '';
         return base ? (base + '/' + clean) : ('../' + clean);
       }

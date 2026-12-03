@@ -13,6 +13,7 @@ declare(strict_types=1);
 require_once __DIR__ . '/../includes/auth.php';
 require_once __DIR__ . '/../includes/database.php';
 require_once __DIR__ . '/../includes/rate_limiter.php';
+require_once __DIR__ . '/../includes/file_storage.php';
 
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store, no-cache, must-revalidate');
@@ -273,78 +274,19 @@ try {
         exit;
     }
 
-    // Handle optional proof file upload (size, MIME, and Apache 2.4 execution-blocking)
+    // Validate optional proof file BEFORE inserting request (stored in TiDB uploaded_files)
+    $validatedProof = null;
     $proofFilePath = null;
     $proofFile = $_FILES['proof_file'] ?? ($_FILES['proof'] ?? ($_FILES['proof_doc'] ?? null));
     if ($proofFile && is_array($proofFile) && !empty($proofFile['name'])) {
-        if ($proofFile['error'] !== UPLOAD_ERR_OK) {
+        $vProof = icd_validate_uploaded_proof($proofFile, 5 * 1024 * 1024);
+        if (empty($vProof['ok'])) {
             $pdo->rollBack();
             http_response_code(422);
-            echo json_encode(['success' => false, 'message' => 'Proof document upload failed. Please try again.']);
+            echo json_encode(['success' => false, 'message' => $vProof['error'] ?? 'Invalid proof document.']);
             exit;
         }
-        if (preg_match('/\.(php|phtml|phar|exe|sh|bat|cmd|js|html?|svg)\./i', (string)$proofFile['name'])) {
-            $pdo->rollBack();
-            http_response_code(422);
-            echo json_encode(['success' => false, 'message' => 'Invalid proof filename. Double extensions are not permitted.']);
-            exit;
-        }
-        $maxProofBytes = 5 * 1024 * 1024;
-        if ((int)($proofFile['size'] ?? 0) > $maxProofBytes) {
-            $pdo->rollBack();
-            http_response_code(422);
-            echo json_encode(['success' => false, 'message' => 'Proof document exceeds the 5MB size limit.']);
-            exit;
-        }
-
-        $finfo = finfo_open(FILEINFO_MIME_TYPE);
-        $mime = $finfo ? (string)finfo_file($finfo, $proofFile['tmp_name']) : '';
-        if ($finfo) {
-            finfo_close($finfo);
-        }
-
-        $allowedProofMimes = [
-            'application/pdf' => 'pdf',
-            'image/jpeg'      => 'jpg',
-            'image/png'       => 'png',
-            'image/webp'      => 'webp',
-        ];
-        if (!isset($allowedProofMimes[$mime])) {
-            $pdo->rollBack();
-            http_response_code(422);
-            echo json_encode(['success' => false, 'message' => 'Invalid proof file format. Allowed formats: PDF, JPG, PNG, or WEBP.']);
-            exit;
-        }
-        if ($mime === 'application/pdf') {
-            $pdfHead = @file_get_contents($proofFile['tmp_name'], false, null, 0, 5);
-            if ($pdfHead !== '%PDF-') {
-                $pdo->rollBack();
-                http_response_code(422);
-                echo json_encode(['success' => false, 'message' => 'Uploaded PDF document is invalid or corrupted.']);
-                exit;
-            }
-        } elseif (str_starts_with($mime, 'image/') && @getimagesize($proofFile['tmp_name']) === false) {
-            $pdo->rollBack();
-            http_response_code(422);
-            echo json_encode(['success' => false, 'message' => 'Uploaded proof image is invalid or corrupted.']);
-            exit;
-        }
-
-        $uploadDir = __DIR__ . '/../uploads/proofs';
-        if (!is_dir($uploadDir)) {
-            @mkdir($uploadDir, 0755, true);
-        }
-        if (!is_file($uploadDir . '/.htaccess')) {
-            @file_put_contents(
-                $uploadDir . '/.htaccess',
-                "Options -Indexes -ExecCGI\n<FilesMatch \"\\.(php|phtml|php5|php7|php8|phar|cgi|pl)$\">\n  Require all denied\n</FilesMatch>\n"
-            );
-        }
-        $ext = $allowedProofMimes[$mime];
-        $safeName = 'proof_' . $userId . '_' . bin2hex(random_bytes(8)) . '.' . $ext;
-        if (move_uploaded_file($proofFile['tmp_name'], $uploadDir . '/' . $safeName)) {
-            $proofFilePath = 'uploads/proofs/' . $safeName;
-        }
+        $validatedProof = $vProof;
     }
 
     // If donationId passed, verify it exists, is approved, and does NOT belong to the requester (F-04)
@@ -410,6 +352,13 @@ try {
     ]);
 
     $newRequestId = (int)$pdo->lastInsertId();
+
+    if ($validatedProof !== null) {
+        $proofFileId = icd_store_uploaded_file($pdo, $userId, 'request_proof', 'request', $newRequestId, $validatedProof);
+        $proofEndpoint = 'actions/request_proof.php?request_id=' . $newRequestId;
+        $pdo->prepare("UPDATE requests SET proof_file_id = :pfid, proof_file_path = :pfp WHERE id = :rid")
+            ->execute([':pfid' => $proofFileId, ':pfp' => $proofEndpoint, ':rid' => $newRequestId]);
+    }
 
     // 8. Generate Automated System Notification for Requester
     try {

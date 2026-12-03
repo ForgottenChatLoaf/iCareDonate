@@ -13,6 +13,7 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/../includes/auth.php';
 require_once __DIR__ . '/../includes/database.php';
+require_once __DIR__ . '/../includes/file_storage.php';
 
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store, no-cache, must-revalidate');
@@ -48,13 +49,19 @@ if ($pdo === null) {
 function icd_get_donation_images(PDO $pdo, int $donationId, ?string $fallbackUrl = null): array
 {
     $stmt = $pdo->prepare("
-        SELECT id, file_path, is_primary, sort_order
+        SELECT id, file_path, uploaded_file_id, is_primary, sort_order
         FROM donation_images
         WHERE donation_id = :did
         ORDER BY is_primary DESC, sort_order ASC, id ASC
     ");
     $stmt->execute([':did' => $donationId]);
     $imgs = $stmt->fetchAll(PDO::FETCH_ASSOC);
+    foreach ($imgs as &$r) {
+        if (!empty($r['uploaded_file_id'])) {
+            $r['file_path'] = 'actions/donation_image.php?id=' . (int)$r['id'];
+        }
+    }
+    unset($r);
 
     if (empty($imgs) && $fallbackUrl !== null && trim($fallbackUrl) !== '') {
         $imgs = [[
@@ -413,72 +420,50 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 exit;
             }
 
-            $allowedMime = [
-                'image/jpeg' => 'jpg',
-                'image/png'  => 'png',
-                'image/webp' => 'webp',
-            ];
             $maxBytes = 5 * 1024 * 1024;
-            $uploadDir = realpath(__DIR__ . '/..') . DIRECTORY_SEPARATOR . 'uploads' . DIRECTORY_SEPARATOR . 'donations';
-            if (!is_dir($uploadDir) && !mkdir($uploadDir, 0755, true)) {
-                http_response_code(500);
-                echo json_encode(['success' => false, 'message' => 'Unable to prepare image storage directory.']);
-                exit;
-            }
-
             $validated = [];
-            $finfo = new finfo(FILEINFO_MIME_TYPE);
             for ($i = 0; $i < count($names); $i++) {
-                if ((int)$errs[$i] !== UPLOAD_ERR_OK) {
+                $oneFile = [
+                    'name'     => $names[$i],
+                    'tmp_name' => $tmps[$i] ?? '',
+                    'error'    => $errs[$i] ?? UPLOAD_ERR_NO_FILE,
+                    'size'     => $sizes[$i] ?? 0,
+                ];
+                $v = icd_validate_uploaded_image($oneFile, $maxBytes);
+                if (empty($v['ok'])) {
                     http_response_code(422);
-                    echo json_encode(['success' => false, 'message' => 'One of the selected files failed to upload. Existing images were preserved.']);
+                    echo json_encode(['success' => false, 'message' => ($v['error'] ?? 'Invalid image.') . ' Existing images were preserved.']);
                     exit;
                 }
-                if ((int)$sizes[$i] <= 0 || (int)$sizes[$i] > $maxBytes) {
-                    http_response_code(422);
-                    echo json_encode(['success' => false, 'message' => 'Each image must be under 5 MB. Existing images were preserved.']);
-                    exit;
-                }
-                $tmpPath = (string)$tmps[$i];
-                if (!is_uploaded_file($tmpPath)) {
-                    http_response_code(422);
-                    echo json_encode(['success' => false, 'message' => 'Invalid upload source.']);
-                    exit;
-                }
-                $mime = (string)$finfo->file($tmpPath);
-                if (!isset($allowedMime[$mime]) || @getimagesize($tmpPath) === false) {
-                    http_response_code(422);
-                    echo json_encode(['success' => false, 'message' => 'Only valid JPG, PNG, or WEBP images are allowed. Existing images were preserved.']);
-                    exit;
-                }
-                $validated[] = ['tmp' => $tmpPath, 'ext' => $allowedMime[$mime]];
+                $validated[] = $v;
             }
 
             $maxSortStmt = $pdo->prepare('SELECT COALESCE(MAX(sort_order), -1) FROM donation_images WHERE donation_id = :did');
             $maxSortStmt->execute([':did' => $donationId]);
             $nextSort = ((int)$maxSortStmt->fetchColumn()) + 1;
 
+            $pdo->beginTransaction();
             $insImg = $pdo->prepare("
-                INSERT INTO donation_images (donation_id, file_path, is_primary, sort_order)
-                VALUES (:did, :fp, :prim, :so)
+                INSERT INTO donation_images (donation_id, file_path, uploaded_file_id, is_primary, sort_order)
+                VALUES (:did, '', :ufid, :prim, :so)
             ");
-            foreach ($validated as $idx => $item) {
-                $safeName = bin2hex(random_bytes(16)) . '.' . $item['ext'];
-                $destPath = $uploadDir . DIRECTORY_SEPARATOR . $safeName;
-                if (!move_uploaded_file($item['tmp'], $destPath)) {
-                    http_response_code(500);
-                    echo json_encode(['success' => false, 'message' => 'Failed to save uploaded image.']);
-                    exit;
-                }
-                $relPath = 'uploads/donations/' . $safeName;
+            $updImgPath = $pdo->prepare("UPDATE donation_images SET file_path = :fp WHERE id = :id");
+            foreach ($validated as $idx => $vItem) {
+                $fileId = icd_store_uploaded_file($pdo, $userId, 'donation_image', 'donation', $donationId, $vItem);
                 $isPrimary = ($existingCount === 0 && $idx === 0) ? 1 : 0;
                 $insImg->execute([
                     ':did'  => $donationId,
-                    ':fp'   => $relPath,
+                    ':ufid' => $fileId,
                     ':prim' => $isPrimary,
                     ':so'   => $nextSort++,
                 ]);
+                $newImgId = (int)$pdo->lastInsertId();
+                $updImgPath->execute([
+                    ':fp' => 'actions/donation_image.php?id=' . $newImgId,
+                    ':id' => $newImgId,
+                ]);
             }
+            $pdo->commit();
 
             icd_sync_primary_donation_image($pdo, $donationId);
             $images = icd_get_donation_images($pdo, $donationId);
@@ -504,7 +489,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 exit;
             }
 
-            $imgStmt = $pdo->prepare('SELECT id, file_path, is_primary FROM donation_images WHERE id = :iid AND donation_id = :did LIMIT 1');
+            $imgStmt = $pdo->prepare('SELECT id, file_path, uploaded_file_id, is_primary FROM donation_images WHERE id = :iid AND donation_id = :did LIMIT 1');
             $imgStmt->execute([':iid' => $imageId, ':did' => $donationId]);
             $imgRow = $imgStmt->fetch(PDO::FETCH_ASSOC);
             if (!$imgRow) {
@@ -525,6 +510,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
             $pdo->prepare('DELETE FROM donation_images WHERE id = :iid AND donation_id = :did')
                 ->execute([':iid' => $imageId, ':did' => $donationId]);
+
+            if (!empty($imgRow['uploaded_file_id'])) {
+                $pdo->prepare("DELETE FROM uploaded_files WHERE id = :ufid AND entity_type = 'donation' AND entity_id = :did")
+                    ->execute([':ufid' => (int)$imgRow['uploaded_file_id'], ':did' => $donationId]);
+            }
 
             // Promote next image if primary was deleted
             if ((int)$imgRow['is_primary'] === 1) {

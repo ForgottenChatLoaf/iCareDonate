@@ -299,8 +299,12 @@
       const mainImg = document.getElementById('main-image-view');
       const rawImg = d.image_url || d.primary_image || (d.images && d.images[0] ? d.images[0].file_path : '');
       if (rawImg) {
-        const cleanImg = rawImg.replace(/^\.\.\//, '');
-        const fullImg = cleanImg.startsWith('http') || cleanImg.startsWith('/') ? cleanImg : (cleanImg.startsWith('uploads/') ? '../' + cleanImg : cleanImg);
+        const cleanImg = rawImg.replace(/^(\.\.\/|\.\/|\/)+/, '');
+        const fullImg = cleanImg.startsWith('http') || cleanImg.startsWith('/')
+          ? cleanImg
+          : (cleanImg.startsWith('actions/') || cleanImg.startsWith('uploads/')
+              ? (ICD_ACTIONS_BASE ? ICD_ACTIONS_BASE + '/' + cleanImg : cleanImg)
+              : cleanImg);
         mainImg.src = fullImg;
       } else {
         mainImg.src = 'assets/images/placeholder.svg';
@@ -310,7 +314,16 @@
         const strip = document.getElementById('thumbnail-strip');
         strip.style.display = 'flex';
         strip.innerHTML = d.images.map(img => {
-          const thumbSrc = img.file_path ? (img.file_path.startsWith('http') || img.file_path.startsWith('/') ? img.file_path : img.file_path.replace(/^\.\.\//, '')) : 'assets/images/placeholder.svg';
+          const rawThumb = img && img.file_path ? String(img.file_path).trim() : '';
+          let thumbSrc = 'assets/images/placeholder.svg';
+          if (rawThumb) {
+            const cleanThumb = rawThumb.replace(/^(\.\.\/|\.\/|\/)+/, '');
+            thumbSrc = rawThumb.startsWith('http') || rawThumb.startsWith('/')
+              ? rawThumb
+              : (cleanThumb.startsWith('actions/') || cleanThumb.startsWith('uploads/')
+                  ? (ICD_ACTIONS_BASE ? ICD_ACTIONS_BASE + '/' + cleanThumb : cleanThumb)
+                  : cleanThumb);
+          }
           return `<img src="${thumbSrc}" alt="Thumbnail" style="width:60px;height:60px;object-fit:cover;border-radius:6px;cursor:pointer;border:2px solid transparent;" onclick="document.getElementById('main-image-view').src=this.src;">`;
         }).join('');
       }

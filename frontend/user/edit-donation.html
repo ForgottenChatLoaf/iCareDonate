@@ -386,8 +386,13 @@
   function resolveImgSrc(fp) {
     const raw = String(fp || '').trim();
     if (!raw) return '../assets/images/placeholder.svg';
-    if (raw.startsWith('http') || raw.startsWith('/') || raw.startsWith('../')) return raw;
-    return '../' + raw;
+    if (raw.startsWith('http://') || raw.startsWith('https://') || raw.startsWith('data:')) return raw;
+    const clean = raw.replace(/^(\.\.\/|\.\/|\/)+/, '');
+    if (clean.startsWith('uploads/') || clean.startsWith('actions/')) {
+      const base = (typeof window.icd_actionsBase === 'function') ? window.icd_actionsBase() : '';
+      return base ? (base + '/' + clean) : ('../' + clean);
+    }
+    return '../' + clean;
   }
 
   function renderGallery() {

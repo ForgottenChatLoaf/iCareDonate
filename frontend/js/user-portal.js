@@ -1067,9 +1067,16 @@
         }
 
         const rawImg = String(item.image_url || '').trim();
-        const imgSrc = rawImg
-          ? (rawImg.startsWith('http') || rawImg.startsWith('/') || rawImg.startsWith('../') ? rawImg : '../' + rawImg)
-          : '../assets/images/placeholder.svg';
+        const imgSrc = (function (raw) {
+          if (!raw) return '../assets/images/placeholder.svg';
+          if (raw.startsWith('http://') || raw.startsWith('https://') || raw.startsWith('data:')) return raw;
+          const clean = raw.replace(/^(\.\.\/|\.\/|\/)+/, '');
+          if (clean.startsWith('uploads/') || clean.startsWith('actions/')) {
+            const base = icd_actionsBase();
+            return base ? (base + '/' + clean) : ('../' + clean);
+          }
+          return '../' + clean;
+        })(rawImg);
 
         const catLabel = formatCat(item.category);
         const condLabel = formatCond(item.item_condition);

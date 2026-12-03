@@ -12,6 +12,7 @@ declare(strict_types=1);
 require_once __DIR__ . '/../includes/auth.php';
 require_once __DIR__ . '/../includes/database.php';
 require_once __DIR__ . '/../includes/rate_limiter.php';
+require_once __DIR__ . '/../includes/file_storage.php';
 
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store, no-cache, must-revalidate');
@@ -187,6 +188,7 @@ if (!empty($errors)) {
 }
 
 // 3. Handle Optional Multi-Photo Upload (E-01: up to 4 photos, backward-compatible with single item_photo)
+$validatedPhotos = [];
 $uploadedPaths = [];
 $photoQueue = [];
 
@@ -219,62 +221,17 @@ if (count($photoQueue) > 4) {
     exit;
 }
 
-if (!empty($photoQueue)) {
-    $uploadDir = __DIR__ . '/../uploads/donations';
-    if (!is_dir($uploadDir)) {
-        @mkdir($uploadDir, 0755, true);
+foreach ($photoQueue as $pIdx => $pf) {
+    $v = icd_validate_uploaded_image($pf, 5 * 1024 * 1024);
+    if (empty($v['ok'])) {
+        http_response_code(422);
+        echo json_encode(['success' => false, 'message' => 'Photo #' . ($pIdx + 1) . ': ' . ($v['error'] ?? 'Invalid image.')]);
+        exit;
     }
-    if (!is_file($uploadDir . '/.htaccess')) {
-        @file_put_contents($uploadDir . '/.htaccess', "Options -ExecCGI\nphp_flag engine off\n<FilesMatch \"\\.(php|phtml|php5|php7|php8|phar)$\">\n  Require all denied\n</FilesMatch>\n");
-    }
-
-    $maxBytes = 5 * 1024 * 1024;
-    $allowedMimes = ['image/jpeg' => 'jpg', 'image/png' => 'png', 'image/webp' => 'webp'];
-    $finfo = finfo_open(FILEINFO_MIME_TYPE);
-
-    foreach ($photoQueue as $pIdx => $pf) {
-        if ((int)($pf['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK) {
-            if ($finfo) finfo_close($finfo);
-            http_response_code(422);
-            echo json_encode(['success' => false, 'message' => 'Photo #' . ($pIdx + 1) . ' failed to upload. Please try again.']);
-            exit;
-        }
-        if ((int)($pf['size'] ?? 0) <= 0 || (int)($pf['size'] ?? 0) > $maxBytes) {
-            if ($finfo) finfo_close($finfo);
-            http_response_code(422);
-            echo json_encode(['success' => false, 'message' => 'Photo #' . ($pIdx + 1) . ' exceeds the 5 MB size limit.']);
-            exit;
-        }
-        if (preg_match('/\.(php|phtml|phar|exe|sh|bat|cmd|js|html?|svg)\./i', (string)($pf['name'] ?? ''))) {
-            if ($finfo) finfo_close($finfo);
-            http_response_code(422);
-            echo json_encode(['success' => false, 'message' => 'Invalid filename on photo #' . ($pIdx + 1) . '. Double extensions are not permitted.']);
-            exit;
-        }
-        $mime = $finfo ? (string)finfo_file($finfo, (string)$pf['tmp_name']) : '';
-        if (!isset($allowedMimes[$mime])) {
-            if ($finfo) finfo_close($finfo);
-            http_response_code(422);
-            echo json_encode(['success' => false, 'message' => 'Invalid file format on photo #' . ($pIdx + 1) . '. Please upload JPG, PNG, or WEBP.']);
-            exit;
-        }
-        $imgInfo = @getimagesize((string)$pf['tmp_name']);
-        if ($imgInfo === false || empty($imgInfo[0]) || empty($imgInfo[1]) || $imgInfo[0] > 8000 || $imgInfo[1] > 8000) {
-            if ($finfo) finfo_close($finfo);
-            http_response_code(422);
-            echo json_encode(['success' => false, 'message' => 'Photo #' . ($pIdx + 1) . ' is invalid, corrupted, or exceeds 8000x8000px.']);
-            exit;
-        }
-        $safeFileName = 'don_' . $userId . '_' . bin2hex(random_bytes(8)) . '.' . $allowedMimes[$mime];
-        $targetPath = $uploadDir . '/' . $safeFileName;
-        if (move_uploaded_file((string)$pf['tmp_name'], $targetPath)) {
-            $uploadedPaths[] = 'uploads/donations/' . $safeFileName;
-        }
-    }
-    if ($finfo) finfo_close($finfo);
+    $validatedPhotos[] = $v;
 }
 
-$imageUrl = $uploadedPaths[0] ?? null;
+$imageUrl = null;
 
 // 4. Enforce Business Rule: Pending Submission Restriction (Atomic Check)
 try {
@@ -366,23 +323,30 @@ try {
 
     $newDonationId = (int)$pdo->lastInsertId();
 
-    // Persist uploaded gallery images to donation_images (E-01)
-    if (!empty($uploadedPaths)) {
-        try {
-            $insImg = $pdo->prepare("
-                INSERT INTO donation_images (donation_id, file_path, is_primary, sort_order)
-                VALUES (:did, :fp, :prim, :so)
-            ");
-            foreach ($uploadedPaths as $idx => $fp) {
-                $insImg->execute([
-                    ':did'  => $newDonationId,
-                    ':fp'   => $fp,
-                    ':prim' => ($idx === 0) ? 1 : 0,
-                    ':so'   => $idx,
-                ]);
-            }
-        } catch (PDOException $e) {
-            error_log('donation_images insert error: ' . $e->getMessage());
+    // Persist uploaded gallery images to TiDB `uploaded_files` + `donation_images`
+    if (!empty($validatedPhotos)) {
+        $insImg = $pdo->prepare("
+            INSERT INTO donation_images (donation_id, file_path, uploaded_file_id, is_primary, sort_order)
+            VALUES (:did, '', :ufid, :prim, :so)
+        ");
+        $updImgPath = $pdo->prepare("UPDATE donation_images SET file_path = :fp WHERE id = :id");
+        foreach ($validatedPhotos as $idx => $vPhoto) {
+            $fileId = icd_store_uploaded_file($pdo, $userId, 'donation_image', 'donation', $newDonationId, $vPhoto);
+            $insImg->execute([
+                ':did'  => $newDonationId,
+                ':ufid' => $fileId,
+                ':prim' => ($idx === 0) ? 1 : 0,
+                ':so'   => $idx,
+            ]);
+            $imgId = (int)$pdo->lastInsertId();
+            $endpointPath = 'actions/donation_image.php?id=' . $imgId;
+            $updImgPath->execute([':fp' => $endpointPath, ':id' => $imgId]);
+            $uploadedPaths[] = $endpointPath;
+        }
+        $imageUrl = $uploadedPaths[0] ?? null;
+        if ($imageUrl !== null) {
+            $pdo->prepare("UPDATE donations SET image_url = :img WHERE id = :did")
+                ->execute([':img' => $imageUrl, ':did' => $newDonationId]);
         }
     }
 

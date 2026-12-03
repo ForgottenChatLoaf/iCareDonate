@@ -357,9 +357,13 @@
       grid.innerHTML = data.data.map(d => {
         const available = d.available_quantity ?? ((d.quantity_total || 0) - (d.quantity_reserved || 0) - (d.quantity_claimed || 0));
         const rawImg = d.image_url || d.primary_image || (d.images && d.images[0] ? d.images[0].file_path : '');
-        const cleanImg = rawImg ? rawImg.replace(/^\.\.\//, '') : '';
+        const cleanImg = rawImg ? rawImg.replace(/^(\.\.\/|\.\/|\/)+/, '') : '';
         const img = cleanImg
-          ? (cleanImg.startsWith('http') || cleanImg.startsWith('/') ? cleanImg : (cleanImg.startsWith('uploads/') ? '../' + cleanImg : cleanImg))
+          ? (cleanImg.startsWith('http') || cleanImg.startsWith('/')
+              ? cleanImg
+              : (cleanImg.startsWith('actions/') || cleanImg.startsWith('uploads/')
+                  ? (ICD_ACTIONS_BASE ? ICD_ACTIONS_BASE + '/' + cleanImg : cleanImg)
+                  : cleanImg))
           : 'assets/images/placeholder.svg';
         return `
           <div class="card" style="border-radius:20px;border:1px solid var(--sky);overflow:hidden;display:flex;flex-direction:column;box-shadow:var(--shadow-sm);padding:0;transition:transform 0.2s,box-shadow 0.2s;">

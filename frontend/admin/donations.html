@@ -486,7 +486,7 @@
         if (!raw) return '';
         if (raw.startsWith('http://') || raw.startsWith('https://') || raw.startsWith('data:')) return raw;
         const clean = raw.replace(/^(\.\.\/|\.\/|\/)+/, '');
-        if (clean.startsWith('uploads/')) {
+        if (clean.startsWith('uploads/') || clean.startsWith('actions/')) {
           const base = (typeof window.icd_actionsBase === 'function') ? window.icd_actionsBase() : '';
           return base ? (base + '/' + clean) : ('../' + clean);
         }
