@@ -173,10 +173,10 @@
       <!-- Status Tabs Navigation aligned with content -->
       <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:20px;flex-wrap:wrap;">
         <div style="display:flex;gap:8px;flex-wrap:wrap;" id="request-filter-buttons">
-          <button type="button" class="btn btn-primary" data-status="pending" onclick="setRequestFilter('pending')">Pending Proofs (2)</button>
-          <button type="button" class="btn btn-outline" data-status="matched" onclick="setRequestFilter('matched')">Matched (1)</button>
-          <button type="button" class="btn btn-outline" data-status="completed" onclick="setRequestFilter('completed')">Completed (1)</button>
-          <button type="button" class="btn btn-outline" data-status="all" onclick="setRequestFilter('all')">All Requests (4)</button>
+          <button type="button" class="btn btn-primary" data-status="pending" onclick="setRequestFilter('pending')">Pending Proofs (&mdash;)</button>
+          <button type="button" class="btn btn-outline" data-status="matched" onclick="setRequestFilter('matched')">Matched (&mdash;)</button>
+          <button type="button" class="btn btn-outline" data-status="completed" onclick="setRequestFilter('completed')">Completed (&mdash;)</button>
+          <button type="button" class="btn btn-outline" data-status="all" onclick="setRequestFilter('all')">All Requests (&mdash;)</button>
         </div>
         <button type="button" class="btn btn-outline" onclick="handleExportRequests()" style="height:36px;font-size:12.5px;padding:0 14px;display:inline-flex;align-items:center;gap:6px;">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg>
@@ -309,8 +309,10 @@
     } catch (err) {
       tbody.innerHTML = `
         <tr>
-          <td colspan="7" style="padding:32px 16px;text-align:center;color:#DC2626;">
-            Failed to load assistance requests: ${escapeHtml(err.message)}
+          <td colspan="7" style="padding:36px 16px;text-align:center;color:#DC2626;background:#FEF2F2;">
+            <div style="font-weight:700;margin-bottom:6px;">Failed to load assistance requests</div>
+            <div style="font-size:13px;color:#991B1B;margin-bottom:12px;">${escapeHtml(err.message)}</div>
+            <button type="button" class="btn btn-primary btn-sm" onclick="loadRequests('${escapeHtml(currentStatusFilter)}')">Retry</button>
           </td>
         </tr>
       `;

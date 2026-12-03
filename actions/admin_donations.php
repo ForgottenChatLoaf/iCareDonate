@@ -82,7 +82,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     try {
         // Find existing donation
-        $stmtFind = $pdo->prepare('SELECT id, donor_id, title, status FROM donations WHERE id = :id LIMIT 1');
+        $stmtFind = $pdo->prepare('SELECT id, donor_id, title, description, category, quantity, city, location, status FROM donations WHERE id = :id LIMIT 1');
         $stmtFind->execute([':id' => $donationId]);
         $donation = $stmtFind->fetch();
 
