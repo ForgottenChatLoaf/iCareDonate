@@ -332,6 +332,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 echo json_encode(['success' => false, 'message' => 'Forbidden. Only Head Administrators can initiate password resets.']);
                 exit;
             }
+            if ($targetId === (int)$admin['id']) {
+                http_response_code(403);
+                echo json_encode(['success' => false, 'code' => 'SELF_MODERATION_FORBIDDEN', 'message' => 'Use your Profile & Security page to change your own password.']);
+                exit;
+            }
+            if ($getAuthorityTier((string)$admin['role']) <= $getAuthorityTier((string)$target['role'])) {
+                http_response_code(403);
+                echo json_encode(['success' => false, 'code' => 'INSUFFICIENT_AUTHORITY', 'message' => 'Forbidden. You cannot reset the password of an equal or higher authority administrator.']);
+                exit;
+            }
 
             $rawToken  = bin2hex(random_bytes(32));
             $tokenHash = hash('sha256', $rawToken);
@@ -466,14 +476,41 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
 
         $targetName = $target['name'];
+        $targetStatus = strtolower((string)($target['status'] ?? 'active'));
+
+        $isMeaningfulReason = static function (string $r): bool {
+            $compact = preg_replace('/\s+/', '', $r);
+            if (mb_strlen($r) < 10 || mb_strlen($compact) < 8) {
+                return false;
+            }
+            if (preg_match('/^(.)\1+$/u', $compact) || preg_match('/(.)\1{4,}/u', $r)) {
+                return false;
+            }
+            return true;
+        };
 
         switch ($action) {
             case 'warn':
-                if ($reason === '' || mb_strlen($reason) < 5) {
+                if (!$isMeaningfulReason($reason)) {
                     http_response_code(422);
-                    echo json_encode(['success' => false, 'field' => 'reason', 'message' => 'Please enter a formal warning reason (at least 5 characters).']);
+                    echo json_encode(['success' => false, 'field' => 'reason', 'message' => 'Please enter a meaningful formal warning reason (at least 10 characters, no repeated filler).']);
                     exit;
                 }
+                // Prevent accidental duplicate warning within 2 minutes
+                try {
+                    $dupW = $pdo->prepare("
+                        SELECT id FROM audit_logs
+                        WHERE action = 'USER_WARNED' AND actor_id = :aid AND target_id = :tid
+                          AND LOWER(reason) = LOWER(:rsn) AND created_at >= (NOW() - INTERVAL 2 MINUTE)
+                        LIMIT 1
+                    ");
+                    $dupW->execute([':aid' => $admin['id'], ':tid' => $targetId, ':rsn' => $reason]);
+                    if ($dupW->fetch()) {
+                        http_response_code(409);
+                        echo json_encode(['success' => false, 'message' => 'This warning was already issued recently.']);
+                        exit;
+                    }
+                } catch (PDOException $e) {}
                 logAdminAction($pdo, 'USER_WARNED', $admin['id'], $admin['name'], 'user', $targetId, "Issued warning to {$targetName}", $reason);
                 try {
                     $pdo->prepare("
@@ -485,9 +522,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 exit;
 
             case 'suspend':
-                if ($reason === '' || mb_strlen($reason) < 5) {
+                if ($targetStatus === 'suspended') {
+                    http_response_code(409);
+                    echo json_encode(['success' => false, 'message' => "Account #{$targetId} ({$targetName}) is already suspended."]);
+                    exit;
+                }
+                if (!$isMeaningfulReason($reason)) {
                     http_response_code(422);
-                    echo json_encode(['success' => false, 'field' => 'reason', 'message' => 'A documented suspension reason (at least 5 characters) is required.']);
+                    echo json_encode(['success' => false, 'field' => 'reason', 'message' => 'A meaningful suspension reason (at least 10 characters, no repeated filler) is required.']);
                     exit;
                 }
                 $pdo->beginTransaction();
@@ -503,9 +545,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 exit;
 
             case 'ban':
-                if ($reason === '' || mb_strlen($reason) < 5) {
+                if ($targetStatus === 'banned') {
+                    http_response_code(409);
+                    echo json_encode(['success' => false, 'message' => "Account #{$targetId} ({$targetName}) is already permanently banned."]);
+                    exit;
+                }
+                if (!$isMeaningfulReason($reason)) {
                     http_response_code(422);
-                    echo json_encode(['success' => false, 'field' => 'reason', 'message' => 'A documented ban reason (at least 5 characters) is required.']);
+                    echo json_encode(['success' => false, 'field' => 'reason', 'message' => 'A meaningful ban reason (at least 10 characters, no repeated filler) is required.']);
                     exit;
                 }
                 $pdo->beginTransaction();

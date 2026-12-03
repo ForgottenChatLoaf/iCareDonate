@@ -128,6 +128,36 @@ function requireAdminRoleApi(?PDO $pdo, array $allowedRoles): array {
 /**
  * Persists an administrative action to the audit_logs table.
  */
+function icd_get_client_ip(): string {
+    $remote = trim((string)($_SERVER['REMOTE_ADDR'] ?? '127.0.0.1'));
+    // Only trust forwarding headers when behind a private/loopback/Render reverse proxy
+    $isTrustedProxy = ($remote !== '' && filter_var($remote, FILTER_VALIDATE_IP) !== false
+        && filter_var($remote, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE) === false)
+        || getenv('RENDER') !== false;
+
+    if ($isTrustedProxy) {
+        $candidates = [];
+        if (!empty($_SERVER['HTTP_CF_CONNECTING_IP'])) {
+            $candidates[] = trim((string)$_SERVER['HTTP_CF_CONNECTING_IP']);
+        }
+        if (!empty($_SERVER['HTTP_X_FORWARDED_FOR'])) {
+            foreach (explode(',', (string)$_SERVER['HTTP_X_FORWARDED_FOR']) as $part) {
+                $candidates[] = trim($part);
+            }
+        }
+        if (!empty($_SERVER['HTTP_X_REAL_IP'])) {
+            $candidates[] = trim((string)$_SERVER['HTTP_X_REAL_IP']);
+        }
+        foreach ($candidates as $cand) {
+            if (filter_var($cand, FILTER_VALIDATE_IP) !== false) {
+                return $cand;
+            }
+        }
+    }
+
+    return filter_var($remote, FILTER_VALIDATE_IP) !== false ? $remote : '127.0.0.1';
+}
+
 function logAdminAction(
     ?PDO $pdo,
     string $action,
@@ -142,7 +172,7 @@ function logAdminAction(
         return;
     }
 
-    $ip = $_SERVER['REMOTE_ADDR'] ?? '127.0.0.1';
+    $ip = icd_get_client_ip();
 
     try {
         $stmt = $pdo->prepare("

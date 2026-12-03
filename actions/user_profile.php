@@ -118,6 +118,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $phoneRaw = $getScalar($payload, 'phone');
                 if ($phoneRaw !== '') {
                     $digits = preg_replace('/\D/', '', $phoneRaw);
+                    if (preg_match('/^63(9\d{9})$/', $digits, $m)) {
+                        $digits = '0' . $m[1];
+                    }
                     if (preg_match('/^09\d{9}$/', $digits)) {
                         $phone = substr($digits, 0, 4) . '-' . substr($digits, 4, 3) . '-' . substr($digits, 7, 4);
                     } else {
@@ -314,6 +317,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
             $cityPattern = "/^[\p{L}\p{N}\s.,'-]+$/u";
             $digits = preg_replace('/\D/', '', $phoneRaw);
+            if (preg_match('/^63(9\d{9})$/', $digits, $m)) {
+                $digits = '0' . $m[1];
+            }
             $phone = preg_match('/^09\d{9}$/', $digits)
                 ? substr($digits, 0, 4) . '-' . substr($digits, 4, 3) . '-' . substr($digits, 7, 4)
                 : $phoneRaw;
@@ -384,6 +390,88 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             exit;
         }
 
+        if ($action === 'upload_verification') {
+            $file = $_FILES['verification_doc'] ?? null;
+            if (!$file || !is_array($file) || ($file['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK) {
+                $errCode = (int)($file['error'] ?? UPLOAD_ERR_NO_FILE);
+                $msg = ($errCode === UPLOAD_ERR_INI_SIZE || $errCode === UPLOAD_ERR_FORM_SIZE)
+                    ? 'Verification document exceeds the 5 MB upload limit.'
+                    : 'Please select a valid verification document (JPEG, PNG, WebP, or PDF).';
+                http_response_code(422);
+                echo json_encode(['success' => false, 'message' => $msg]);
+                exit;
+            }
+            $size = (int)($file['size'] ?? 0);
+            if ($size <= 0 || $size > 5 * 1024 * 1024) {
+                http_response_code(422);
+                echo json_encode(['success' => false, 'message' => 'Verification document must be between 1 byte and 5 MB.']);
+                exit;
+            }
+            $origName = (string)($file['name'] ?? '');
+            if (preg_match('/\.(php|phtml|phar|exe|sh|bat|cmd|js|html?|svg)\./i', $origName)) {
+                http_response_code(422);
+                echo json_encode(['success' => false, 'message' => 'Invalid filename. Double extensions are not permitted.']);
+                exit;
+            }
+            $tmpPath = (string)($file['tmp_name'] ?? '');
+            $finfo = finfo_open(FILEINFO_MIME_TYPE);
+            $mime = $finfo ? (string)finfo_file($finfo, $tmpPath) : '';
+            if ($finfo) finfo_close($finfo);
+
+            $allowed = [
+                'image/jpeg'      => 'jpg',
+                'image/png'       => 'png',
+                'image/webp'      => 'webp',
+                'application/pdf' => 'pdf',
+            ];
+            if (!isset($allowed[$mime])) {
+                http_response_code(422);
+                echo json_encode(['success' => false, 'message' => 'Unsupported format. Please upload JPEG, PNG, WebP, or PDF.']);
+                exit;
+            }
+            if ($mime === 'application/pdf') {
+                $head = @file_get_contents($tmpPath, false, null, 0, 5);
+                if ($head !== '%PDF-') {
+                    http_response_code(422);
+                    echo json_encode(['success' => false, 'message' => 'Invalid or corrupt PDF document.']);
+                    exit;
+                }
+            } else {
+                $imgInfo = @getimagesize($tmpPath);
+                if ($imgInfo === false || empty($imgInfo[0]) || empty($imgInfo[1]) || $imgInfo[0] > 8000 || $imgInfo[1] > 8000) {
+                    http_response_code(422);
+                    echo json_encode(['success' => false, 'message' => 'Invalid or oversized image dimensions.']);
+                    exit;
+                }
+            }
+
+            $storageDir = __DIR__ . '/../storage/private_verification';
+            if (!is_dir($storageDir)) {
+                @mkdir($storageDir, 0750, true);
+            }
+            $htaccessPath = $storageDir . '/.htaccess';
+            if (!file_exists($htaccessPath)) {
+                @file_put_contents($htaccessPath, "<IfModule mod_authz_core.c>\n  Require all denied\n</IfModule>\n<IfModule !mod_authz_core.c>\n  Order allow,deny\n  Deny from all\n</IfModule>\n");
+            }
+
+            $destFile = $storageDir . '/verif_' . (int)$userId . '_' . bin2hex(random_bytes(12)) . '.' . $allowed[$mime];
+            if (!@move_uploaded_file($tmpPath, $destFile)) {
+                http_response_code(500);
+                echo json_encode(['success' => false, 'message' => 'Could not store verification document securely.']);
+                exit;
+            }
+
+            $pdo->prepare("UPDATE users SET verification_status = 'pending_review', verification_reason = NULL, updated_at = NOW() WHERE id = :uid")
+                ->execute([':uid' => $userId]);
+
+            echo json_encode([
+                'success'             => true,
+                'verification_status' => 'pending_review',
+                'message'             => 'Verification document uploaded securely and queued for administrator review.',
+            ]);
+            exit;
+        }
+
         http_response_code(400);
         echo json_encode(['success' => false, 'message' => 'Unsupported profile action.']);
         exit;
@@ -410,9 +498,10 @@ try {
     }
     $adminRoles = ['admin', 'head_admin', 'superadmin', 'moderator', 'donation_admin', 'campaign_admin', 'support_admin'];
     $isAdminUser = in_array(strtolower((string)($profile['role'] ?? '')), $adminRoles, true);
+    $hasRequesterContact = !empty($profile['phone']) && !empty($profile['city']) && !empty($profile['barangay']);
     $profile['capabilities'] = [
         'can_donate'  => true,
-        'can_request' => true,
+        'can_request' => $hasRequesterContact,
         'is_admin'    => $isAdminUser,
     ];
     echo json_encode(['success' => true, 'profile' => $profile]);
