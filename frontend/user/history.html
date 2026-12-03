@@ -244,8 +244,18 @@
         </div>
         <div id="historyEmpty" style="display:none;padding:48px 24px;text-align:center;color:#64748B;">
           <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#94A3B8" stroke-width="1.5" style="margin:0 auto 12px;display:block;"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
-          <div style="font-weight:700;font-size:16px;color:#1E293B;margin-bottom:6px;">No history records found</div>
-          <div style="font-size:13.5px;max-width:400px;margin:0 auto;">Your completed donations, received assistance, and confirmed handovers will appear here.</div>
+          <div style="font-weight:700;font-size:16px;color:#1E293B;margin-bottom:6px;">No completed history records yet</div>
+          <div style="font-size:13.5px;max-width:460px;margin:0 auto 16px;line-height:1.5;">History records are created when a donation handover is completed, an assistance item is received, or a claim transaction is confirmed. Active or pending listings appear in My Donations, My Requests, and Activity Log.</div>
+          <div style="display:inline-flex;gap:10px;flex-wrap:wrap;justify-content:center;">
+            <a href="donations.html" class="btn btn-outline btn-sm">My Donations</a>
+            <a href="requests.html" class="btn btn-outline btn-sm">My Requests</a>
+            <a href="activity-log.html" class="btn btn-outline btn-sm">Activity Log</a>
+          </div>
+        </div>
+        <div id="historyError" role="alert" style="display:none;padding:40px 24px;text-align:center;background:#FEF2F2;border-top:1px solid #FECACA;">
+          <div style="font-weight:700;font-size:15px;color:#DC2626;margin-bottom:6px;">Unable to load history</div>
+          <div id="historyErrorMsg" style="font-size:13px;color:#991B1B;margin-bottom:14px;">Could not retrieve your history records right now.</div>
+          <button type="button" id="historyRetryBtn" class="btn btn-primary btn-sm">Retry</button>
         </div>
       </div>
 
@@ -284,9 +294,23 @@
     return `<span class="badge ${cls}" style="font-size:11px;text-transform:capitalize;">${label}</span>`;
   }
 
+  function esc(v) {
+    return typeof window.escapeHtml === 'function'
+      ? window.escapeHtml(v)
+      : String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+
+  function normType(t) {
+    const raw = String(t || '').toLowerCase();
+    if (raw === 'donation' || raw === 'donations') return 'donations';
+    if (raw === 'request' || raw === 'requests') return 'requests';
+    return 'transactions';
+  }
+
   // Format date
   function fmtDate(ts) {
     if (!ts) return '—';
+    if (typeof window.icd_formatDate === 'function') return window.icd_formatDate(ts);
     const d = new Date(ts);
     return isNaN(d) ? ts : d.toLocaleDateString('en-PH', { year:'numeric', month:'short', day:'numeric' });
   }
@@ -294,12 +318,14 @@
   function renderTable(items) {
     const tbody = document.getElementById('historyTableBody');
     const empty = document.getElementById('historyEmpty');
+    const errBox = document.getElementById('historyError');
     if (!tbody) return;
+    if (errBox) errBox.style.display = 'none';
 
     // Update stat counters
-    const donated = items.filter(i => i.type === 'donations').length;
-    const received = items.filter(i => i.type === 'requests').length;
-    const completed = items.filter(i => i.status === 'completed' || i.status === 'approved').length;
+    const donated = items.filter(i => normType(i.type) === 'donations').length;
+    const received = items.filter(i => normType(i.type) === 'requests').length;
+    const completed = items.filter(i => ['completed', 'received', 'fulfilled'].includes(String(i.status || '').toLowerCase())).length;
     const el = id => document.getElementById(id);
     if (el('statDonated')) el('statDonated').textContent = donated;
     if (el('statReceived')) el('statReceived').textContent = received;
@@ -313,20 +339,21 @@
     if (empty) empty.style.display = 'none';
 
     tbody.innerHTML = items.map(item => {
-      const typeLabel = item.type === 'donations' ? 'Donation Given'
-        : item.type === 'requests' ? 'Assistance Received'
+      const nType = normType(item.type);
+      const typeLabel = nType === 'donations' ? 'Donation Given'
+        : nType === 'requests' ? 'Assistance Received'
         : 'Transaction';
-      const link = item.type === 'donations' ? 'donations.html'
-        : item.type === 'requests' ? 'requests.html'
+      const link = nType === 'donations' ? 'donations.html'
+        : nType === 'requests' ? 'requests.html'
         : 'transactions.html';
       return `<tr style="border-bottom:1px solid #F1F5F9;">
-        <td style="padding:14px 16px;font-size:13px;color:#64748B;white-space:nowrap;">${fmtDate(item.created_at)}</td>
+        <td style="padding:14px 16px;font-size:13px;color:#64748B;white-space:nowrap;">${esc(fmtDate(item.created_at))}</td>
         <td style="padding:14px 16px;">
-          <span class="badge badge-info" style="font-size:11px;">${typeLabel}</span>
+          <span class="badge badge-info" style="font-size:11px;">${esc(typeLabel)}</span>
         </td>
         <td style="padding:14px 16px;">
-          <div style="font-weight:600;font-size:14px;color:#1E293B;">${item.title || '—'}</div>
-          ${item.description ? `<div style="font-size:12px;color:#64748B;margin-top:2px;">${item.description}</div>` : ''}
+          <div style="font-weight:600;font-size:14px;color:#1E293B;">${esc(item.title || '—')}</div>
+          ${item.description ? `<div style="font-size:12px;color:#64748B;margin-top:2px;">${esc(item.description)}</div>` : ''}
         </td>
         <td style="padding:14px 16px;">${statusBadge(item.status)}</td>
         <td style="padding:14px 16px;text-align:right;">
@@ -344,7 +371,7 @@
     const msDay = 86400000;
 
     let filtered = allHistoryItems.filter(item => {
-      if (type !== 'all' && item.type !== type) return false;
+      if (type !== 'all' && normType(item.type) !== type) return false;
       if (search && !(item.title || '').toLowerCase().includes(search) && !(item.description || '').toLowerCase().includes(search)) return false;
       if (dateRange !== 'all' && item.created_at) {
         const d = new Date(item.created_at).getTime();
@@ -368,36 +395,57 @@
     applyHistoryFilters();
   };
 
-  function loadHistory() {
-    const actionsBase = (window.icd_actionsBase ? window.icd_actionsBase() : '');
-    fetch(actionsBase + '/actions/activity_log.php?type=all', {
-      headers: { 'Accept': 'application/json' },
-      credentials: 'same-origin'
-    })
-    .then(res => res.json())
-    .then(data => {
-      if (data && data.success && Array.isArray(data.activities)) {
-        allHistoryItems = data.activities;
-      } else {
-        buildFallback();
-      }
-      renderTable(allHistoryItems);
-    })
-    .catch(() => { buildFallback(); renderTable(allHistoryItems); });
+  function showHistoryError(msg) {
+    const tbody = document.getElementById('historyTableBody');
+    const empty = document.getElementById('historyEmpty');
+    const errBox = document.getElementById('historyError');
+    const errMsg = document.getElementById('historyErrorMsg');
+    if (tbody) tbody.innerHTML = '';
+    if (empty) empty.style.display = 'none';
+    if (errMsg) errMsg.textContent = msg || 'Unable to load history records.';
+    if (errBox) errBox.style.display = 'block';
   }
 
-  function buildFallback() {
-    const list = [];
+  async function loadHistory() {
+    const tbody = document.getElementById('historyTableBody');
+    const errBox = document.getElementById('historyError');
+    const empty = document.getElementById('historyEmpty');
+    if (errBox) errBox.style.display = 'none';
+    if (empty) empty.style.display = 'none';
+    if (tbody) {
+      tbody.innerHTML = '<tr><td colspan="5" style="padding:40px 24px;text-align:center;color:#64748B;">Loading history...</td></tr>';
+    }
+
     try {
-      const dons = JSON.parse(localStorage.getItem('icd_user_donations') || '[]');
-      dons.forEach(d => list.push({ type: 'donations', title: d.title || 'Donation Item', status: d.status || 'pending', created_at: d.created_at }));
-      const reqs = JSON.parse(localStorage.getItem('icd_user_requests') || '[]');
-      reqs.forEach(r => list.push({ type: 'requests', title: r.item_title || 'Resource Request', status: r.status || 'pending', created_at: r.created_at }));
-    } catch(e) {}
-    allHistoryItems = list;
+      let res;
+      if (typeof window.fetchWithAuth === 'function') {
+        res = await window.fetchWithAuth('/actions/activity_log.php?type=all');
+      } else {
+        const actionsBase = (window.icd_actionsBase ? window.icd_actionsBase() : '');
+        const headers = { 'Accept': 'application/json' };
+        try { const tok = localStorage.getItem('icd_token'); if (tok) headers['Authorization'] = 'Bearer ' + tok; } catch (e) {}
+        res = await fetch(actionsBase + '/actions/activity_log.php?type=all', {
+          headers,
+          credentials: 'include'
+        });
+      }
+      const data = await res.json().catch(() => null);
+      if (!res.ok || !data || data.success !== true || !Array.isArray(data.activities)) {
+        throw new Error((data && data.message) || ('Failed to load history (HTTP ' + res.status + ').'));
+      }
+      const completedStatuses = new Set(['completed', 'claimed', 'received', 'fulfilled']);
+      allHistoryItems = data.activities.filter(a => completedStatuses.has(String(a.status || '').toLowerCase()));
+      renderTable(allHistoryItems);
+    } catch (err) {
+      showHistoryError((err && err.message) || 'Network error loading history.');
+    }
   }
 
-  document.addEventListener('DOMContentLoaded', loadHistory);
+  document.addEventListener('DOMContentLoaded', function() {
+    const retryBtn = document.getElementById('historyRetryBtn');
+    if (retryBtn) retryBtn.addEventListener('click', loadHistory);
+    loadHistory();
+  });
 })();
 </script>
 

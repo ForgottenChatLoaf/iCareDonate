@@ -219,7 +219,8 @@
             <h2 style="font-size:16px;font-weight:700;color:#1E293B;margin:0;">Create Support Ticket</h2>
           </div>
 
-          <form id="inlineTicketForm">
+          <form id="inlineTicketForm" novalidate>
+            <div id="inlineTicketAlert" role="alert" style="display:none;padding:10px 12px;border-radius:8px;font-size:13px;margin-bottom:14px;align-items:flex-start;gap:8px;"></div>
             <div id="linkedContextBanner" style="display:none;background:#EFF6FF;border:1px solid #BFDBFE;color:#1E3A8A;border-radius:8px;padding:10px 12px;font-size:12.5px;margin-bottom:14px;"></div>
             <div class="form-group" style="margin-bottom:14px;">
               <label class="form-label" for="inlineTicketSubject">Issue Subject <span style="color:#DC2626;">*</span></label>
@@ -333,23 +334,49 @@
   const linkedRequestId = urlParams.get('request_id') ? parseInt(urlParams.get('request_id'), 10) : null;
   const linkedDonationId = urlParams.get('donation_id') ? parseInt(urlParams.get('donation_id'), 10) : null;
 
-  async function getSupportHeaders(isJsonPost = false) {
-    const headers = { 'Accept': 'application/json' };
-    if (isJsonPost) headers['Content-Type'] = 'application/json';
-    const token = localStorage.getItem('icd_token');
-    if (token) {
-      headers['Authorization'] = 'Bearer ' + token;
-    } else if (isJsonPost) {
+  let isSubmittingTicket = false;
+
+  async function supportApiFetch(path, options = {}) {
+    if (typeof window.fetchWithAuth === 'function') {
+      return window.fetchWithAuth(path, options);
+    }
+    const base = (typeof window.icd_actionsBase === 'function') ? window.icd_actionsBase() : '';
+    const method = String(options.method || 'GET').toUpperCase();
+    const headers = Object.assign({ 'Accept': 'application/json' }, options.headers || {});
+    try {
+      const token = localStorage.getItem('icd_token');
+      if (token) headers['Authorization'] = 'Bearer ' + token;
+    } catch (e) {}
+    if (method !== 'GET' && method !== 'HEAD') {
       if (!cachedCsrfToken) {
         try {
-          const r = await fetch('../../actions/csrf_token.php', { credentials: 'same-origin' });
-          const d = await r.json();
+          const r = await fetch(base + '/actions/csrf_token.php', { credentials: 'include' });
+          const d = await r.json().catch(() => null);
           if (d && d.csrf_token) cachedCsrfToken = d.csrf_token;
         } catch (e) {}
       }
       if (cachedCsrfToken) headers['X-CSRF-Token'] = cachedCsrfToken;
     }
-    return headers;
+    return fetch(base + path, Object.assign({}, options, { credentials: 'include', headers }));
+  }
+
+  function showInlineTicketAlert(kind, msg) {
+    const el = document.getElementById('inlineTicketAlert');
+    if (!el) return;
+    const isErr = kind === 'error';
+    el.style.display = 'flex';
+    el.style.background = isErr ? '#FEF2F2' : '#ECFDF5';
+    el.style.border = isErr ? '1px solid #FECACA' : '1px solid #A7F3D0';
+    el.style.color = isErr ? '#991B1B' : '#065F46';
+    const icon = isErr
+      ? '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="flex-shrink:0;margin-top:2px;"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>'
+      : '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="flex-shrink:0;margin-top:2px;"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg>';
+    el.innerHTML = `${icon}<span>${escapeHtml(msg)}</span>`;
+  }
+
+  function clearInlineTicketAlert() {
+    const el = document.getElementById('inlineTicketAlert');
+    if (el) { el.style.display = 'none'; el.innerHTML = ''; }
   }
 
   function statusMeta(status) {
@@ -376,10 +403,7 @@
       tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;padding:32px;color:#64748B;">Loading your support conversations...</td></tr>';
     }
     try {
-      const res = await fetch('../../actions/support_conversations.php', {
-        credentials: 'same-origin',
-        headers: await getSupportHeaders(false)
-      });
+      const res = await supportApiFetch('/actions/support_conversations.php');
       const data = await res.json().catch(() => ({}));
       if (res.ok && data && data.success && Array.isArray(data.conversations)) {
         userConversations = data.conversations;
@@ -530,11 +554,8 @@
     const statusBar = document.getElementById('userThreadSyncError');
 
     try {
-      const url = `../../actions/support_conversations.php?id=${encodeURIComponent(targetConvId)}&after_id=${encodeURIComponent(lastMessageId)}`;
-      const res = await fetch(url, {
-        credentials: 'same-origin',
-        headers: await getSupportHeaders(false)
-      });
+      const url = `/actions/support_conversations.php?id=${encodeURIComponent(targetConvId)}&after_id=${encodeURIComponent(lastMessageId)}`;
+      const res = await supportApiFetch(url);
       if (targetConvId !== activeConvId) return; // User switched threads
 
       if (res.status === 401) {
@@ -582,10 +603,7 @@
     content.innerHTML = '<div class="icd-skeleton-card"><div class="icd-skeleton icd-skeleton-line icd-skeleton-line--short"></div><div class="icd-skeleton icd-skeleton-line icd-skeleton-line--full"></div><div class="icd-skeleton icd-skeleton-line icd-skeleton-line--med"></div></div>';
 
     try {
-      const res = await fetch('../../actions/support_conversations.php?id=' + encodeURIComponent(convId), {
-        credentials: 'same-origin',
-        headers: await getSupportHeaders(false)
-      });
+      const res = await supportApiFetch('/actions/support_conversations.php?id=' + encodeURIComponent(convId));
       const data = await res.json().catch(() => ({}));
       if (!res.ok || !data.success || !data.conversation) {
         content.innerHTML = `
@@ -702,23 +720,36 @@
       if (linkedDonationId) payload.donation_id = linkedDonationId;
       else if (linkedRequestId) payload.request_id = linkedRequestId;
 
-      const res = await fetch('../../actions/support_conversations.php', {
+      const res = await supportApiFetch('/actions/support_conversations.php', {
         method: 'POST',
-        headers: await getSupportHeaders(true),
-        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload)
       });
-      const data = await res.json().catch(() => ({}));
+      const data = await res.json().catch(() => null);
       if (res.ok && data && data.success) {
-        if (window.showPortalFlash) window.showPortalFlash('success', 'Support conversation #' + data.conversation_id + ' started.');
+        const msg = 'Support conversation #' + data.conversation_id + ' started.';
+        showInlineTicketAlert('success', msg);
+        if (window.showPortalFlash) window.showPortalFlash('success', msg);
         await loadUserTickets();
         if (data.conversation_id) viewTicketThread(data.conversation_id);
         return true;
       }
-      if (window.showPortalFlash) window.showPortalFlash('error', (data && data.message) || 'Could not start support conversation.');
+
+      let errMsg = (data && data.message) || '';
+      if (!errMsg) {
+        if (res.status === 401) errMsg = 'Your session has expired. Please log in again.';
+        else if (res.status === 403) errMsg = 'Security verification failed. Please refresh the page and try again.';
+        else if (res.status === 429) errMsg = 'Too many support requests submitted. Please wait a moment and try again.';
+        else if (res.status >= 500) errMsg = 'Support service is temporarily unavailable. Please try again shortly.';
+        else errMsg = 'Could not start support conversation.';
+      }
+      showInlineTicketAlert('error', errMsg);
+      if (window.showPortalFlash) window.showPortalFlash('error', errMsg);
       return false;
     } catch (err) {
-      if (window.showPortalFlash) window.showPortalFlash('error', 'Network error connecting to support service.');
+      const msg = (err && err.message) || 'Network error connecting to support service.';
+      showInlineTicketAlert('error', msg);
+      if (window.showPortalFlash) window.showPortalFlash('error', msg);
       return false;
     }
   }
@@ -744,10 +775,9 @@
     if (errEl) errEl.style.display = 'none';
 
     try {
-      const res = await fetch('../../actions/support_conversations.php', {
+      const res = await supportApiFetch('/actions/support_conversations.php', {
         method: 'POST',
-        headers: await getSupportHeaders(true),
-        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ action: 'reply', conversation_id: convId, message: replyText })
       });
       const data = await res.json().catch(() => ({}));
@@ -778,10 +808,9 @@
 
   async function reopenConversation(convId) {
     try {
-      const res = await fetch('../../actions/support_conversations.php', {
+      const res = await supportApiFetch('/actions/support_conversations.php', {
         method: 'POST',
-        headers: await getSupportHeaders(true),
-        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ action: 'reopen', conversation_id: convId })
       });
       const data = await res.json().catch(() => ({}));
@@ -809,19 +838,31 @@
     if (inlineForm) {
       inlineForm.addEventListener('submit', async function(e) {
         e.preventDefault();
+        if (isSubmittingTicket) return;
+        clearInlineTicketAlert();
         const subject = document.getElementById('inlineTicketSubject').value.trim();
         const category = document.getElementById('inlineTicketCategory').value;
         const priority = document.getElementById('inlineTicketPriority').value;
         const desc = document.getElementById('inlineTicketDesc').value.trim();
-        if (!subject || !desc) {
-          if (window.showPortalFlash) window.showPortalFlash('error', 'Please fill in both subject and description.');
+        if (subject.length < 5 || subject.length > 100) {
+          showInlineTicketAlert('error', 'Please enter a subject between 5 and 100 characters.');
+          return;
+        }
+        if (desc.length < 20 || desc.length > 1000) {
+          showInlineTicketAlert('error', 'Please enter a description between 20 and 1,000 characters.');
           return;
         }
         const btn = document.getElementById('btnInlineSubmitTicket');
-        if (btn) btn.disabled = true;
-        const ok = await submitTicket(subject, category, desc, priority);
-        if (ok) inlineForm.reset();
-        if (btn) btn.disabled = false;
+        const origText = btn ? btn.textContent : 'Start Support Conversation';
+        isSubmittingTicket = true;
+        if (btn) { btn.disabled = true; btn.textContent = 'Submitting...'; }
+        try {
+          const ok = await submitTicket(subject, category, desc, priority);
+          if (ok) inlineForm.reset();
+        } finally {
+          isSubmittingTicket = false;
+          if (btn) { btn.disabled = false; btn.textContent = origText; }
+        }
       });
     }
     loadUserTickets();
