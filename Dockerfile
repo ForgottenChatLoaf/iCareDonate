@@ -53,6 +53,9 @@ RUN { \
     echo 'session.cookie_secure = 1'; \
     echo 'expose_php = Off'; \
     echo 'session.upload_progress.enabled = 0'; \
+    echo 'upload_max_filesize = 8M'; \
+    echo 'post_max_size = 40M'; \
+    echo 'memory_limit = 128M'; \
 } > /usr/local/etc/php/conf.d/icaredonate.ini
 
 # ── Application files ─────────────────────────────────────────────────────────
