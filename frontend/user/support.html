@@ -29,7 +29,7 @@
   <link rel="stylesheet" href="../css/variables.css">
   <link rel="stylesheet" href="../css/base.css">
   <link rel="stylesheet" href="../css/layout.css">
-  <link rel="stylesheet" href="../css/components.css?v=ux3">
+  <link rel="stylesheet" href="../css/components.css?v=ux5">
   <link rel="stylesheet" href="../css/pages/user.css?v=ux3">
 
   <style>
@@ -224,7 +224,7 @@
             <div id="linkedContextBanner" style="display:none;background:#EFF6FF;border:1px solid #BFDBFE;color:#1E3A8A;border-radius:8px;padding:10px 12px;font-size:12.5px;margin-bottom:14px;"></div>
             <div class="form-group" style="margin-bottom:14px;">
               <label class="form-label" for="inlineTicketSubject">Issue Subject <span style="color:#DC2626;">*</span></label>
-              <input type="text" id="inlineTicketSubject" class="form-input" required placeholder="Brief summary of inquiry...">
+              <input type="text" id="inlineTicketSubject" class="form-input" required maxlength="100" placeholder="Brief summary of inquiry..." style="height:44px;padding:9px 14px;font-size:13.5px;border-radius:var(--radius-md,10px);box-sizing:border-box;">
             </div>
 
             <div class="form-group" style="margin-bottom:14px;">
@@ -317,7 +317,7 @@
   </div>
 </div>
 
-<script src="../js/user-portal.js?v=ux3"></script>
+<script src="../js/user-portal.js?v=ux5"></script>
 <script>
   let userConversations = [];
   let activeFilter = 'all';
@@ -379,6 +379,18 @@
     if (el) { el.style.display = 'none'; el.innerHTML = ''; }
   }
 
+  function formatSupportTimestamp(ts, dateOnly = false) {
+    if (!ts) return 'N/A';
+    const raw = String(ts).trim();
+    const iso = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(raw) ? raw.replace(' ', 'T') + '+08:00' : raw;
+    const d = new Date(iso);
+    if (isNaN(d.getTime())) return raw;
+    if (dateOnly) {
+      return d.toLocaleDateString('en-PH', { timeZone: 'Asia/Manila', year: 'numeric', month: 'short', day: 'numeric' });
+    }
+    return d.toLocaleString('en-PH', { timeZone: 'Asia/Manila', month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' }) + ' PHT';
+  }
+
   function statusMeta(status) {
     switch (status) {
       case 'waiting_support': return { badge: 'badge-warning', label: 'Waiting Support' };
@@ -434,7 +446,7 @@
     tbody.innerHTML = filtered.map(c => {
       const meta = statusMeta(c.status);
       const unread = Number(c.unread_count || 0);
-      const updated = c.updated_at ? new Date(c.updated_at).toLocaleDateString() : 'N/A';
+      const updated = formatSupportTimestamp(c.updated_at, true);
       return `
         <tr style="border-bottom:1px solid #F1F5F9;" onmouseenter="this.style.background='#F8FAFC'" onmouseleave="this.style.background=''">
           <td style="padding:12px;font-weight:700;color:#1E293B;white-space:nowrap;">#${escapeHtml(String(c.id))}</td>
@@ -485,7 +497,7 @@
 
   function buildUserMessageNode(m, animate = false) {
     const isStaff = m.sender_type !== 'user';
-    const when = m.created_at ? new Date(m.created_at).toLocaleString() : '';
+    const when = formatSupportTimestamp(m.created_at, false);
     const div = document.createElement('div');
     div.className = `reply-item ${isStaff ? 'reply-item--admin' : 'reply-item--user'}`;
     div.dataset.msgId = String(m.id);

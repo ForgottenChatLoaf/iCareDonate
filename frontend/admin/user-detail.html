@@ -29,8 +29,8 @@
   <link rel="stylesheet" href="../css/variables.css">
   <link rel="stylesheet" href="../css/base.css">
   <link rel="stylesheet" href="../css/layout.css">
-  <link rel="stylesheet" href="../css/components.css?v=ux3">
-  <link rel="stylesheet" href="../css/pages/admin.css?v=ux3">
+  <link rel="stylesheet" href="../css/components.css?v=ux5">
+  <link rel="stylesheet" href="../css/pages/admin.css?v=ux5">
 </head>
 <body>
 
@@ -194,7 +194,8 @@
       </style>
       <div class="user-detail-grid">
 
-        <!-- Left: Account Information -->
+        <!-- Left Column: Account Information + Associated Donations (F-15) -->
+        <div style="display:flex;flex-direction:column;gap:20px;min-width:0;">
         <div class="card" style="padding:24px;border:1px solid var(--color-border);border-radius:var(--radius-lg);background:#fff;min-width:0;">
           <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;gap:8px;flex-wrap:wrap;">
             <h2 style="font-size:16px;font-weight:700;margin:0;color:var(--color-primary);">Account Information</h2>
@@ -239,6 +240,22 @@
           <div id="u-moderation-note-box" style="display:none;margin-top:16px;padding:12px;background:#FEF2F2;border:1px solid #FCA5A5;border-radius:var(--radius-sm);font-size:12.5px;color:#991B1B;">
             <strong>Moderation Note:</strong> <span id="u-moderation-note-text"></span>
           </div>
+        </div>
+
+        <!-- User's Associated Donations & Cascade Status (F-15 balanced left column) -->
+        <div class="card" style="padding:24px;border:1px solid var(--color-border);border-radius:var(--radius-lg);background:#fff;">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;">
+            <div>
+              <h2 style="font-size:16px;font-weight:700;margin:0 0 4px;color:var(--color-text);">Associated Donations by This User</h2>
+              <p style="font-size:13px;color:var(--color-text-muted);margin:0;">
+                Examine live status. Suspending the user immediately changes active listings to <strong>Archived</strong>.
+              </p>
+            </div>
+          </div>
+          <div id="user-donations-container" style="display:flex;flex-direction:column;gap:12px;">
+            <!-- Dynamically populated -->
+          </div>
+        </div>
         </div>
 
         <!-- Right: Stats, Moderation Actions & Verification -->
@@ -347,22 +364,6 @@
 
       </div>
 
-      <!-- Lower Section: User's Associated Donations & Cascade Status -->
-      <div class="card" style="padding:24px;border:1px solid var(--color-border);border-radius:var(--radius-lg);background:#fff;">
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;">
-          <div>
-            <h2 style="font-size:16px;font-weight:700;margin:0 0 4px;color:var(--color-text);">Associated Donations by This User</h2>
-            <p style="font-size:13px;color:var(--color-text-muted);margin:0;">
-              Examine live status. Notice how suspending the user will immediately change active listings to <strong>Archived</strong>.
-            </p>
-          </div>
-        </div>
-
-        <div id="user-donations-container" style="display:flex;flex-direction:column;gap:12px;">
-          <!-- Dynamically populated -->
-        </div>
-      </div>
-
     </div>
   </div>
 </div>
@@ -420,7 +421,7 @@
   </div>
 </dialog>
 
-<script src="../js/admin-portal.js?v=ux3"></script>
+<script src="../js/admin-portal.js?v=ux5"></script>
 <script>
   let targetUser = null;
   let userDonations = [];

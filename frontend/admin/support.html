@@ -29,8 +29,8 @@
   <link rel="stylesheet" href="../css/variables.css">
   <link rel="stylesheet" href="../css/base.css">
   <link rel="stylesheet" href="../css/layout.css">
-  <link rel="stylesheet" href="../css/components.css?v=ux3">
-  <link rel="stylesheet" href="../css/pages/admin.css?v=ux3">
+  <link rel="stylesheet" href="../css/components.css?v=ux5">
+  <link rel="stylesheet" href="../css/pages/admin.css?v=ux5">
   <style>
     @media (max-width: 960px) {
       #convInboxGrid { grid-template-columns: 1fr !important; }
@@ -244,7 +244,7 @@
   </div>
 </div>
 
-<script src="../js/admin-portal.js?v=ux3"></script>
+<script src="../js/admin-portal.js?v=ux5"></script>
 <script>
 let adminTickets = [];
 let currentFilter = 'all';
@@ -289,12 +289,30 @@ function adminScrollToBottom(smooth = false) {
   if (pill) pill.style.display = 'none';
 }
 
+function formatAdminSupportTs(ts, dateOnly) {
+  if (!ts) return '';
+  try {
+    const raw = String(ts).trim();
+    const iso = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}(:\d{2})?$/.test(raw)
+      ? raw.replace(' ', 'T') + '+08:00'
+      : raw;
+    const d = new Date(iso);
+    if (isNaN(d.getTime())) return raw;
+    if (dateOnly) {
+      return d.toLocaleDateString('en-PH', { timeZone: 'Asia/Manila', month: 'short', day: 'numeric', year: 'numeric' });
+    }
+    return d.toLocaleString('en-PH', { timeZone: 'Asia/Manila', month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit', hour12: true });
+  } catch (e) {
+    return String(ts);
+  }
+}
+
 function buildAdminMsgNode(m, animate = false) {
   const isNote = Number(m.is_internal_note) === 1;
   const isUser = m.sender_type === 'user';
   const bg = isNote ? '#FEF9C3' : (isUser ? '#F8FAFC' : '#EFF6FF');
   const border = isNote ? '#FDE047' : (isUser ? '#E2E8F0' : '#BFDBFE');
-  const when = m.created_at ? new Date(m.created_at).toLocaleString() : '';
+  const when = formatAdminSupportTs(m.created_at, false);
   const div = document.createElement('div');
   div.dataset.msgId = String(m.id);
   if (animate) div.style.animation = 'icdPageEnter 220ms ease both';
@@ -486,7 +504,7 @@ async function loadConversations(silent = false) {
     const meta = convStatusMeta(c.status);
     const isSel = Number(activeConvId) === Number(c.id);
     const unread = Number(c.unread_count || 0);
-    const updated = c.updated_at ? new Date(c.updated_at).toLocaleDateString() : '';
+    const updated = formatAdminSupportTs(c.updated_at, true);
     return `
       <button type="button" onclick="openConversation(${Number(c.id)})"
         style="text-align:left;width:100%;padding:14px 16px;border-radius:12px;border:1px solid ${isSel ? '#1F4FA3' : '#E2E8F0'};background:${isSel ? '#EFF6FF' : '#fff'};cursor:pointer;transition:all 0.15s;">
@@ -770,7 +788,7 @@ function renderAdminTickets() {
       statusText = 'Closed';
     }
 
-    const dateStr = t.created_at ? new Date(t.created_at).toLocaleString() : 'N/A';
+    const dateStr = t.created_at ? formatAdminSupportTs(t.created_at, false) : 'N/A';
     const memberName = escapeHtml(t.user_name || t.name || 'Member #' + t.user_id);
     const memberEmail = escapeHtml(t.user_email || t.email || '');
 

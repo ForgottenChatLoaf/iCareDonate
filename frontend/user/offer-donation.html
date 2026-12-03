@@ -29,7 +29,7 @@
   <link rel="stylesheet" href="../css/variables.css">
   <link rel="stylesheet" href="../css/base.css">
   <link rel="stylesheet" href="../css/layout.css">
-  <link rel="stylesheet" href="../css/components.css?v=ux3">
+  <link rel="stylesheet" href="../css/components.css?v=ux5">
   <link rel="stylesheet" href="../css/pages/user.css?v=ux3">
 </head>
 <body>
@@ -252,7 +252,7 @@
 </div>
 
               <div class="form-group">
-                <label class="form-label" for="expiration_date">Expiration (If Food/Meds)</label>
+                <label class="form-label" for="expiration_date">Expiration Date <span id="expiry-req-star" style="color:var(--coral, #E0553D);display:none;">*</span> <span style="font-weight:400;color:#64748B;">(Required for Food &amp; Medical)</span></label>
                 <input type="date" id="expiration_date" name="expiration_date" class="form-input">
               </div>
             </div>
@@ -336,20 +336,13 @@
               <div class="file-dropzone-icon" style="margin-bottom:10px;color:var(--color-primary, #1F4FA3);">
                 <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="margin:0 auto;"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
               </div>
-              <div class="file-dropzone-text" style="font-weight:600;font-size:14px;color:var(--text, #1E293B);">Click to choose photo or drag &amp; drop</div>
-              <div class="file-dropzone-sub" style="font-size:12px;color:#64748B;margin-top:4px;">JPG, PNG, or WEBP up to 5MB</div>
-              <input type="file" id="item-image" name="item_photo" style="display:none;" accept="image/jpeg,image/png,image/webp">
+              <div class="file-dropzone-text" style="font-weight:600;font-size:14px;color:var(--text, #1E293B);">Click to choose photos or drag &amp; drop</div>
+              <div class="file-dropzone-sub" style="font-size:12px;color:#64748B;margin-top:4px;">Up to 4 photos &middot; JPG, PNG, or WEBP up to 5MB each</div>
+              <input type="file" id="item-image" name="item_photos[]" multiple style="display:none;" accept="image/jpeg,image/png,image/webp">
             </div>
 
-            <!-- Preview Card -->
-            <div class="file-preview-wrap" id="offer-preview-wrap" style="display:none;align-items:center;gap:14px;padding:12px 16px;margin-top:12px;background:#fff;border:1px solid #E2E8F0;border-radius:8px;" data-show-as="flex">
-              <img src="" alt="Item preview" class="file-preview-thumb" id="offer-preview-thumb" style="width:56px;height:56px;border-radius:6px;object-fit:cover;border:1px solid #CBD5E1;">
-              <div class="file-preview-details" style="flex:1;text-align:left;">
-                <div class="file-preview-name" id="offer-preview-name" style="font-size:13.5px;font-weight:600;color:#1E293B;"></div>
-                <div class="file-preview-size" id="offer-preview-size" style="font-size:12px;color:#64748B;"></div>
-              </div>
-              <button type="button" class="btn btn-sm btn-outline file-preview-remove" id="offer-preview-remove" style="font-size:12px;padding:4px 10px;color:#DC2626;border-color:#FCA5A5;">&times; Remove Photo</button>
-            </div>
+            <!-- Multi-Photo Preview Grid (E-01) -->
+            <div class="icd-multi-photo-grid" id="offer-multi-preview-grid" style="display:none;"></div>
             <div id="offer-file-error" style="display:none;color:#DC2626;font-size:12.5px;margin-top:6px;font-weight:600;"></div>
           </div>
 
@@ -381,7 +374,7 @@
 
 <script src="../js/mock-data.js"></script>
 <script src="../js/forms.js"></script>
-<script src="../js/user-portal.js?v=ux3"></script>
+<script src="../js/user-portal.js?v=ux5"></script>
 <script>
 (function() {
   'use strict';
@@ -451,22 +444,16 @@
     }
   }
 
-  // Dropzone show/hide helper
-  function showPreviewWrap(wrap, show) {
-    if (!wrap) return;
-    wrap.style.display = show ? 'flex' : 'none';
-  }
-
-  // Dropzone wiring (independent of forms.js — handles preview for offer form)
+  // Multi-photo dropzone wiring (E-01: up to 4 photos, JPG/PNG/WEBP <= 5MB each)
+  let selectedPhotos = [];
   (function() {
     const dz = document.getElementById('offer-dropzone');
     const fileInput = document.getElementById('item-image');
-    const previewWrap = document.getElementById('offer-preview-wrap');
-    const thumb = document.getElementById('offer-preview-thumb');
-    const nameEl = document.getElementById('offer-preview-name');
-    const sizeEl = document.getElementById('offer-preview-size');
-    const removeBtn = document.getElementById('offer-preview-remove');
+    const grid = document.getElementById('offer-multi-preview-grid');
     const errorEl = document.getElementById('offer-file-error');
+    const MAX_FILES = 4;
+    const MAX_BYTES = 5 * 1024 * 1024;
+    const ALLOWED = ['image/jpeg', 'image/png', 'image/webp'];
 
     if (!dz || !fileInput) return;
 
@@ -484,40 +471,93 @@
       if (errorEl) { errorEl.textContent = msg; errorEl.style.display = 'block'; }
     }
 
-    function handleFile(file) {
-      clearError();
-      if (!file) return;
-      const MAX = 5 * 1024 * 1024;
-      if (file.size > MAX) {
-        showError('File too large. Please upload a photo under 5MB.');
-        fileInput.value = '';
-        showPreviewWrap(previewWrap, false);
-        return;
-      }
-      const allowed = ['image/jpeg', 'image/png', 'image/webp'];
-      if (!allowed.includes(file.type)) {
-        showError('Invalid file type. Please upload a JPG, PNG, or WEBP image.');
-        fileInput.value = '';
-        showPreviewWrap(previewWrap, false);
-        return;
-      }
-      const reader = new FileReader();
-      reader.onload = function(ev) {
-        if (thumb) thumb.src = ev.target.result;
-        if (nameEl) nameEl.textContent = file.name;
-        if (sizeEl) sizeEl.textContent = formatSize(file.size);
-        showPreviewWrap(previewWrap, true);
-      };
-      reader.readAsDataURL(file);
+    function syncInputFiles() {
+      try {
+        const dt = new DataTransfer();
+        selectedPhotos.forEach(f => dt.items.add(f));
+        fileInput.files = dt.files;
+      } catch (e) {}
     }
 
-    // Click to open file picker
+    function renderGrid() {
+      if (!grid) return;
+      if (selectedPhotos.length === 0) {
+        grid.style.display = 'none';
+        grid.innerHTML = '';
+        return;
+      }
+      grid.style.display = 'grid';
+      grid.innerHTML = '';
+      selectedPhotos.forEach((file, idx) => {
+        const card = document.createElement('div');
+        card.className = 'icd-multi-photo-card';
+
+        const img = document.createElement('img');
+        img.alt = file.name || ('Photo ' + (idx + 1));
+        const reader = new FileReader();
+        reader.onload = function(ev) { img.src = ev.target.result; };
+        reader.readAsDataURL(file);
+
+        const badge = document.createElement('span');
+        badge.className = 'icd-multi-photo-badge';
+        badge.textContent = idx === 0 ? 'Cover' : `#${idx + 1}`;
+
+        const removeBtn = document.createElement('button');
+        removeBtn.type = 'button';
+        removeBtn.className = 'icd-multi-photo-remove';
+        removeBtn.setAttribute('aria-label', 'Remove photo ' + (file.name || idx + 1));
+        removeBtn.innerHTML = '&times;';
+        removeBtn.addEventListener('click', function(e) {
+          e.preventDefault();
+          e.stopPropagation();
+          selectedPhotos.splice(idx, 1);
+          syncInputFiles();
+          renderGrid();
+          clearError();
+        });
+
+        const meta = document.createElement('div');
+        meta.className = 'icd-multi-photo-meta';
+        meta.innerHTML = `<span class="icd-multi-photo-name" title="${(file.name || '').replace(/"/g, '&quot;')}">${(file.name || 'photo').replace(/</g, '&lt;')}</span><span>${formatSize(file.size)}</span>`;
+
+        card.appendChild(img);
+        card.appendChild(badge);
+        card.appendChild(removeBtn);
+        card.appendChild(meta);
+        grid.appendChild(card);
+      });
+    }
+
+    function addFiles(fileList) {
+      clearError();
+      if (!fileList || !fileList.length) return;
+      const errors = [];
+      for (const file of Array.from(fileList)) {
+        if (selectedPhotos.length >= MAX_FILES) {
+          errors.push(`Maximum of ${MAX_FILES} photos allowed per listing.`);
+          break;
+        }
+        if (file.size > MAX_BYTES) {
+          errors.push(`${file.name}: exceeds 5MB limit.`);
+          continue;
+        }
+        if (!ALLOWED.includes(file.type)) {
+          errors.push(`${file.name}: only JPG, PNG, or WEBP allowed.`);
+          continue;
+        }
+        const dup = selectedPhotos.some(p => p.name === file.name && p.size === file.size);
+        if (!dup) selectedPhotos.push(file);
+      }
+      if (errors.length) showError(errors[0]);
+      syncInputFiles();
+      renderGrid();
+    }
+
     dz.addEventListener('click', function() { fileInput.click(); });
     fileInput.addEventListener('change', function() {
-      if (this.files && this.files[0]) handleFile(this.files[0]);
+      if (this.files && this.files.length) addFiles(this.files);
     });
 
-    // Drag & Drop
     ['dragenter', 'dragover'].forEach(ev => {
       dz.addEventListener(ev, e => { e.preventDefault(); dz.style.borderColor = 'var(--color-primary, #1F4FA3)'; dz.style.background = '#EFF6FF'; });
     });
@@ -525,29 +565,17 @@
       dz.addEventListener(ev, e => { e.preventDefault(); dz.style.borderColor = '#CBD5E1'; dz.style.background = '#F8FAFC'; });
     });
     dz.addEventListener('drop', function(e) {
-      if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0]) {
-        // Assign to input for FormData to pick up
-        try {
-          const dt = new DataTransfer();
-          dt.items.add(e.dataTransfer.files[0]);
-          fileInput.files = dt.files;
-        } catch(err) {}
-        handleFile(e.dataTransfer.files[0]);
+      if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length) {
+        addFiles(e.dataTransfer.files);
       }
     });
 
-    // Remove photo
-    if (removeBtn) {
-      removeBtn.addEventListener('click', function(e) {
-        e.preventDefault();
-        fileInput.value = '';
-        if (thumb) thumb.src = '';
-        if (nameEl) nameEl.textContent = '';
-        if (sizeEl) sizeEl.textContent = '';
-        showPreviewWrap(previewWrap, false);
-        clearError();
-      });
-    }
+    window.icd_resetOfferPhotos = function() {
+      selectedPhotos = [];
+      fileInput.value = '';
+      renderGrid();
+      clearError();
+    };
   })();
 
   // Handle Form Submit — uses FormData for multipart (required for file upload)
@@ -594,6 +622,7 @@
       const condEl      = document.getElementById('condition_type');
       const qtyEl       = document.getElementById('quantity_total');
       const unitEl      = document.getElementById('unit');
+      const expEl       = document.getElementById('expiration_date');
       const descEl      = document.getElementById('description');
       const donorNameEl = document.getElementById('donor_name');
       const donorPhoneEl= document.getElementById('donor_phone');
@@ -606,6 +635,7 @@
       const condition    = condEl.value;
       const quantity     = parseInt(qtyEl.value, 10);
       const unit         = unitEl.value.trim();
+      const expiration   = expEl ? expEl.value.trim() : '';
       const description  = descEl.value.trim();
       const donorName    = donorNameEl.value.trim();
       const donorPhone   = donorPhoneEl.value.trim();
@@ -633,6 +663,21 @@
       }
       if (!unit) {
         addErr(unitEl, 'Unit', 'Please select a unit (pcs, packs, sets, or kg).');
+      }
+      const isPerishableCat = (category === '1' || category === '4');
+      const todayManila = (function() {
+        try {
+          const parts = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Manila', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(new Date());
+          const m = {}; parts.forEach(p => { m[p.type] = p.value; });
+          return `${m.year}-${m.month}-${m.day}`;
+        } catch (err) {
+          return new Date().toISOString().slice(0, 10);
+        }
+      })();
+      if (isPerishableCat && !expiration) {
+        addErr(expEl, 'Expiration Date', 'Please select an expiration date for Food & Groceries or Medical & First Aid donations.');
+      } else if (expiration && (!/^\d{4}-\d{2}-\d{2}$/.test(expiration) || expiration < todayManila)) {
+        addErr(expEl, 'Expiration Date', 'Expiration date cannot be in the past.');
       }
       // Personal donor contact name disallows numbers
       if (!donorName || donorName.length < 2 || !NAME_REGEX.test(donorName)) {
@@ -677,15 +722,20 @@
       fd.append('quantity_total', String(quantity));
       fd.append('unit', unit);
       fd.append('condition_type', condition);
+      if (expiration) fd.append('expiration_date', expiration);
       fd.append('pickup_method', pickupMethod);
       fd.append('pickup_city', city);
       fd.append('pickup_barangay', barangay);
       fd.append('donor_name', donorName);
       fd.append('donor_phone', donorPhone);
 
-      const fileInput = document.getElementById('item-image');
-      if (fileInput && fileInput.files && fileInput.files[0]) {
-        fd.append('item_photo', fileInput.files[0]);
+      if (selectedPhotos.length > 0) {
+        selectedPhotos.forEach(file => fd.append('item_photos[]', file));
+      } else {
+        const fileInput = document.getElementById('item-image');
+        if (fileInput && fileInput.files && fileInput.files.length) {
+          Array.from(fileInput.files).slice(0, 4).forEach(file => fd.append('item_photos[]', file));
+        }
       }
 
       const actionsBase = (window.icd_actionsBase ? window.icd_actionsBase() : '');
@@ -730,6 +780,7 @@
           return;
         }
 
+        form.dispatchEvent(new CustomEvent('icd:draft-clear'));
         if (window.showPortalFlash) {
           window.showPortalFlash('success', 'Donation submitted successfully! Community moderators will review and publish your listing.');
         }
@@ -750,6 +801,42 @@
   document.addEventListener('DOMContentLoaded', () => {
     prefillDonorContact();
     checkPendingRestriction();
+
+    const expEl = document.getElementById('expiration_date');
+    const catEl = document.getElementById('category_id');
+    const reqStar = document.getElementById('expiry-req-star');
+    function syncExpiryReq() {
+      const need = catEl && (catEl.value === '1' || catEl.value === '4');
+      if (reqStar) reqStar.style.display = need ? 'inline' : 'none';
+      if (expEl) expEl.required = Boolean(need);
+    }
+    if (catEl) {
+      catEl.addEventListener('change', syncExpiryReq);
+      syncExpiryReq();
+    }
+    if (expEl && window.icd_bindDatePicker) {
+      const todayManila = (function() {
+        try {
+          const parts = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Manila', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(new Date());
+          const m = {}; parts.forEach(p => { m[p.type] = p.value; });
+          return `${m.year}-${m.month}-${m.day}`;
+        } catch (err) {
+          return new Date().toISOString().slice(0, 10);
+        }
+      })();
+      window.icd_bindDatePicker(expEl, { minDate: todayManila });
+    }
+    if (window.icd_initDraftAutosave) {
+      window.icd_initDraftAutosave('post-donation-form', 'icd_draft_offer', {
+        hasFileInput: true,
+        onRestore: syncExpiryReq,
+        onDiscard: function() {
+          if (window.icd_resetOfferPhotos) window.icd_resetOfferPhotos();
+          prefillDonorContact();
+          syncExpiryReq();
+        }
+      });
+    }
   });
 })();
 </script>

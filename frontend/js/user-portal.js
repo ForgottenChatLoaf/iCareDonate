@@ -83,37 +83,39 @@
     });
   }
 
-  // Flash Message Helper
-  window.showPortalFlash = function(type, message) {
+  // Flash Message Helper (F-23 Shared Notification Design System)
+  window.showPortalFlash = function(type, message, titleText) {
     const existing = document.getElementById('portal-flash-msg');
     if (existing) existing.remove();
 
-    const kind = ['success', 'error', 'warning', 'info'].includes(type) ? type : 'error';
+    const kind = ['success', 'error', 'warning', 'info', 'neutral'].includes(type) ? type : 'error';
     const iconSvg = kind === 'success'
-      ? '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg>'
+      ? '<svg class="icd-alert__icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg>'
       : (kind === 'warning'
-        ? '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>'
-        : (kind === 'info'
-          ? '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>'
-          : '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>'));
+        ? '<svg class="icd-alert__icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>'
+        : (kind === 'info' || kind === 'neutral'
+          ? '<svg class="icd-alert__icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>'
+          : '<svg class="icd-alert__icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>'));
 
     const flash = document.createElement('div');
     flash.id = 'portal-flash-msg';
-    flash.className = `alert alert-${kind === 'info' ? 'info' : (kind === 'warning' ? 'warning' : (kind === 'success' ? 'success' : 'error'))}`;
+    flash.className = `icd-alert icd-alert--${kind}`;
     flash.setAttribute('role', (kind === 'error' || kind === 'warning') ? 'alert' : 'status');
-    flash.style.cssText = 'margin-bottom: 20px; display: flex; align-items: center; justify-content: space-between; padding: 12px 18px; border-radius: 8px; font-size: 13.5px;';
+    const titleHtml = titleText ? `<div class="icd-alert__title">${escapeHtml(titleText)}</div>` : '';
     flash.innerHTML = `
-      <div style="display:flex;align-items:center;gap:10px;">
+      <div class="icd-alert__body">
         ${iconSvg}
-        <span>${escapeHtml(message)}</span>
+        <div>${titleHtml}<div>${escapeHtml(message)}</div></div>
       </div>
-      <button type="button" aria-label="Dismiss notification" onclick="this.parentElement.remove()" style="background:none;border:none;cursor:pointer;font-size:18px;line-height:1;color:inherit;">&times;</button>
+      <button type="button" class="icd-alert__close" aria-label="Dismiss notification" onclick="this.parentElement.remove()">&times;</button>
     `;
 
     const container = document.querySelector('.user-content') || document.querySelector('.admin-content');
     if (container) {
       container.insertBefore(flash, container.firstChild);
-      setTimeout(() => { if (flash.parentElement) flash.remove(); }, 6000);
+      if (kind === 'success' || kind === 'info') {
+        setTimeout(() => { if (flash.parentElement) flash.remove(); }, 6500);
+      }
     }
   };
 
@@ -1503,5 +1505,386 @@
       }
     }
   });
+
+  // ---------------------------------------------------------------------------
+  // F-08: Consistent Asia/Manila (PHT) Date/Time Formatter
+  // ---------------------------------------------------------------------------
+  window.icd_formatDateTime = function (ts, dateOnly) {
+    if (!ts) return '';
+    try {
+      const raw = String(ts).trim();
+      const iso = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}(:\d{2})?$/.test(raw)
+        ? raw.replace(' ', 'T') + '+08:00'
+        : raw;
+      const d = new Date(iso);
+      if (isNaN(d.getTime())) return raw;
+      if (dateOnly) {
+        return d.toLocaleDateString('en-PH', {
+          timeZone: 'Asia/Manila',
+          month: 'short',
+          day: 'numeric',
+          year: 'numeric'
+        });
+      }
+      return d.toLocaleString('en-PH', {
+        timeZone: 'Asia/Manila',
+        month: 'short',
+        day: 'numeric',
+        year: 'numeric',
+        hour: 'numeric',
+        minute: '2-digit',
+        hour12: true
+      });
+    } catch (e) {
+      return String(ts);
+    }
+  };
+
+  // ---------------------------------------------------------------------------
+  // E-02: Custom Accessible Date Picker Modal for Portal Forms
+  // ---------------------------------------------------------------------------
+  function getManilaTodayYMD() {
+    try {
+      const parts = new Intl.DateTimeFormat('en-CA', {
+        timeZone: 'Asia/Manila',
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit'
+      }).formatToParts(new Date());
+      const map = {};
+      parts.forEach(p => { map[p.type] = p.value; });
+      return `${map.year}-${map.month}-${map.day}`;
+    } catch (e) {
+      const now = new Date();
+      return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+    }
+  }
+
+  function formatYMD(y, m, d) {
+    return `${y}-${String(m + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+  }
+
+  function parseYMD(str) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(String(str || ''))) return null;
+    const [y, m, d] = str.split('-').map(Number);
+    return { y, m: m - 1, d };
+  }
+
+  window.openPortalDatePicker = function (inputEl, opts) {
+    if (!inputEl || inputEl.disabled || inputEl.readOnly) return;
+    const existing = document.getElementById('icdPortalDatePicker');
+    if (existing) existing.remove();
+
+    const options = opts || {};
+    const todayStr = getManilaTodayYMD();
+    const minStr = options.minDate || inputEl.getAttribute('min') || '';
+    const maxStr = options.maxDate || inputEl.getAttribute('max') || '';
+
+    let selectedStr = /^\d{4}-\d{2}-\d{2}$/.test(inputEl.value) ? inputEl.value : '';
+    const todayParts = parseYMD(todayStr) || { y: new Date().getFullYear(), m: new Date().getMonth(), d: new Date().getDate() };
+    const initial = parseYMD(selectedStr) || todayParts;
+    let viewYear = initial.y;
+    let viewMonth = initial.m;
+
+    const triggerEl = document.activeElement;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+
+    const backdrop = document.createElement('div');
+    backdrop.id = 'icdPortalDatePicker';
+    backdrop.className = 'icd-datepicker-backdrop';
+    backdrop.innerHTML =
+      '<div class="icd-datepicker-card" role="dialog" aria-modal="true" aria-labelledby="icdPortalDpTitle">' +
+        '<div class="icd-dp-header">' +
+          '<h3 id="icdPortalDpTitle" style="margin:0;font-size:16px;font-weight:700;color:#0F172A;">Select Expiration Date</h3>' +
+          '<button type="button" id="icdPortalDpClose" aria-label="Close calendar" style="background:none;border:none;font-size:20px;line-height:1;color:#64748B;cursor:pointer;padding:2px 6px;">&times;</button>' +
+        '</div>' +
+        '<div class="icd-dp-nav">' +
+          '<button type="button" id="icdPortalDpPrev" class="icd-dp-nav-btn" aria-label="Previous month">' +
+            '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m15 18-6-6 6-6"/></svg>' +
+          '</button>' +
+          '<strong id="icdPortalDpMonthLabel" style="font-size:14.5px;font-weight:700;color:#1E293B;"></strong>' +
+          '<button type="button" id="icdPortalDpNext" class="icd-dp-nav-btn" aria-label="Next month">' +
+            '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m9 18 6-6-6-6"/></svg>' +
+          '</button>' +
+        '</div>' +
+        '<div class="icd-dp-weekdays" aria-hidden="true">' +
+          '<span>S</span><span>M</span><span>T</span><span>W</span><span>T</span><span>F</span><span>S</span>' +
+        '</div>' +
+        '<div id="icdPortalDpGrid" class="icd-dp-grid" role="grid"></div>' +
+        '<div style="display:flex;justify-content:space-between;align-items:center;margin-top:16px;padding-top:12px;border-top:1px solid #E2E8F0;gap:8px;">' +
+          '<button type="button" id="icdPortalDpClear" class="btn btn-outline btn-sm" style="font-size:12px;padding:6px 12px;">Clear</button>' +
+          '<div style="display:flex;gap:8px;">' +
+            '<button type="button" id="icdPortalDpCancel" class="btn btn-outline btn-sm" style="font-size:12.5px;padding:6px 14px;">Cancel</button>' +
+            '<button type="button" id="icdPortalDpConfirm" class="btn btn-primary btn-sm" style="font-size:12.5px;padding:6px 16px;">Confirm Date</button>' +
+          '</div>' +
+        '</div>' +
+      '</div>';
+
+    document.body.appendChild(backdrop);
+
+    const monthNames = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+    const monthLabel = backdrop.querySelector('#icdPortalDpMonthLabel');
+    const grid = backdrop.querySelector('#icdPortalDpGrid');
+
+    function renderMonth() {
+      monthLabel.textContent = `${monthNames[viewMonth]} ${viewYear}`;
+      const firstDow = new Date(viewYear, viewMonth, 1).getDay();
+      const daysInMonth = new Date(viewYear, viewMonth + 1, 0).getDate();
+      grid.innerHTML = '';
+
+      for (let i = 0; i < firstDow; i++) {
+        const blank = document.createElement('span');
+        blank.setAttribute('aria-hidden', 'true');
+        grid.appendChild(blank);
+      }
+
+      for (let d = 1; d <= daysInMonth; d++) {
+        const ymd = formatYMD(viewYear, viewMonth, d);
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'icd-dp-day';
+        btn.textContent = String(d);
+        btn.setAttribute('aria-label', ymd);
+        if (ymd === todayStr) btn.classList.add('is-today');
+        if (ymd === selectedStr) btn.classList.add('is-selected');
+        if ((minStr && ymd < minStr) || (maxStr && ymd > maxStr)) {
+          btn.disabled = true;
+        } else {
+          btn.addEventListener('click', function () {
+            selectedStr = ymd;
+            renderMonth();
+          });
+        }
+        grid.appendChild(btn);
+      }
+    }
+
+    function closePicker() {
+      document.removeEventListener('keydown', onKey, true);
+      backdrop.remove();
+      document.body.style.overflow = prevOverflow;
+      if (triggerEl && typeof triggerEl.focus === 'function') {
+        try { triggerEl.focus(); } catch (e) {}
+      }
+    }
+
+    function onKey(e) {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        e.stopPropagation();
+        closePicker();
+      }
+    }
+
+    document.addEventListener('keydown', onKey, true);
+    backdrop.addEventListener('click', function (e) {
+      if (e.target === backdrop) closePicker();
+    });
+    backdrop.querySelector('#icdPortalDpClose').addEventListener('click', closePicker);
+    backdrop.querySelector('#icdPortalDpCancel').addEventListener('click', closePicker);
+    backdrop.querySelector('#icdPortalDpPrev').addEventListener('click', function () {
+      viewMonth--;
+      if (viewMonth < 0) { viewMonth = 11; viewYear--; }
+      renderMonth();
+    });
+    backdrop.querySelector('#icdPortalDpNext').addEventListener('click', function () {
+      viewMonth++;
+      if (viewMonth > 11) { viewMonth = 0; viewYear++; }
+      renderMonth();
+    });
+    backdrop.querySelector('#icdPortalDpClear').addEventListener('click', function () {
+      inputEl.value = '';
+      inputEl.dispatchEvent(new Event('input', { bubbles: true }));
+      inputEl.dispatchEvent(new Event('change', { bubbles: true }));
+      closePicker();
+    });
+    backdrop.querySelector('#icdPortalDpConfirm').addEventListener('click', function () {
+      if (selectedStr) {
+        inputEl.value = selectedStr;
+        inputEl.dispatchEvent(new Event('input', { bubbles: true }));
+        inputEl.dispatchEvent(new Event('change', { bubbles: true }));
+      }
+      closePicker();
+    });
+
+    renderMonth();
+    backdrop.querySelector('#icdPortalDpConfirm').focus();
+  };
+
+  window.icd_bindDatePicker = function (inputEl, opts) {
+    if (!inputEl || inputEl.dataset.icdDateBound) return;
+    inputEl.dataset.icdDateBound = '1';
+    const options = opts || {};
+    if (options.minDate && !inputEl.getAttribute('min')) {
+      inputEl.setAttribute('min', options.minDate);
+    }
+
+    if (!inputEl.parentElement.classList.contains('portal-date-wrap')) {
+      const wrap = document.createElement('span');
+      wrap.className = 'portal-date-wrap';
+      inputEl.parentNode.insertBefore(wrap, inputEl);
+      wrap.appendChild(inputEl);
+
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'portal-date-btn';
+      btn.setAttribute('aria-label', 'Open calendar picker');
+      btn.innerHTML = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>';
+      btn.addEventListener('click', function (e) {
+        e.preventDefault();
+        e.stopPropagation();
+        window.openPortalDatePicker(inputEl, options);
+      });
+      wrap.appendChild(btn);
+    }
+
+    inputEl.addEventListener('click', function (e) {
+      if (inputEl.disabled || inputEl.readOnly) return;
+      e.preventDefault();
+      window.openPortalDatePicker(inputEl, options);
+    });
+  };
+
+  // ---------------------------------------------------------------------------
+  // E-03: Form Draft Autosave & Recovery Helper
+  // ---------------------------------------------------------------------------
+  window.icd_initDraftAutosave = function (formId, storagePrefix, opts) {
+    const form = document.getElementById(formId);
+    if (!form) return null;
+    const options = opts || {};
+
+    let uid = 'anon';
+    try {
+      const u = JSON.parse(localStorage.getItem('icd_user') || '{}');
+      if (u && u.id) uid = String(u.id);
+    } catch (e) {}
+
+    const storageKey = `${storagePrefix}_${uid}`;
+    const bar = document.createElement('div');
+    bar.className = 'icd-draft-bar';
+    bar.style.display = 'none';
+    bar.innerHTML =
+      '<span class="icd-draft-bar__msg"></span>' +
+      '<div class="icd-draft-bar__actions">' +
+        '<button type="button" class="btn btn-outline btn-sm icd-draft-discard" style="font-size:12px;padding:4px 10px;">Discard Draft</button>' +
+      '</div>';
+    form.parentNode.insertBefore(bar, form);
+
+    const msgEl = bar.querySelector('.icd-draft-bar__msg');
+    const discardBtn = bar.querySelector('.icd-draft-discard');
+
+    function shouldPersistField(el) {
+      if (!el || !el.name) return false;
+      const type = (el.type || '').toLowerCase();
+      if (type === 'file' || type === 'password' || type === 'submit' || type === 'button' || type === 'reset') return false;
+      if (el.name === 'website_url' || el.name === 'csrf_token') return false;
+      if (Array.isArray(options.excludeNames) && options.excludeNames.includes(el.name)) return false;
+      return true;
+    }
+
+    function collectValues() {
+      const data = {};
+      form.querySelectorAll('input, select, textarea').forEach(el => {
+        if (!shouldPersistField(el)) return;
+        const type = (el.type || '').toLowerCase();
+        if (type === 'checkbox') {
+          data[el.name] = Boolean(el.checked);
+        } else if (type === 'radio') {
+          if (el.checked) data[el.name] = el.value;
+        } else {
+          data[el.name] = el.value;
+        }
+      });
+      return data;
+    }
+
+    function showBar(text, savedStyle) {
+      bar.style.display = 'flex';
+      bar.classList.toggle('icd-draft-bar--saved', Boolean(savedStyle));
+      if (msgEl) msgEl.textContent = text;
+    }
+
+    function clearDraft(silent) {
+      try { localStorage.removeItem(storageKey); } catch (e) {}
+      if (!silent) {
+        bar.style.display = 'none';
+      }
+    }
+
+    // Restore saved draft if present
+    try {
+      const raw = localStorage.getItem(storageKey);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && parsed.values && typeof parsed.values === 'object') {
+          let restoredCount = 0;
+          Object.keys(parsed.values).forEach(name => {
+            const val = parsed.values[name];
+            const els = form.querySelectorAll(`[name="${CSS.escape(name)}"]`);
+            els.forEach(el => {
+              if (!shouldPersistField(el)) return;
+              const type = (el.type || '').toLowerCase();
+              if (type === 'checkbox') {
+                el.checked = Boolean(val);
+              } else if (type === 'radio') {
+                el.checked = (el.value === String(val));
+              } else if (val !== undefined && val !== null && String(val) !== '') {
+                el.value = String(val);
+                restoredCount++;
+              }
+            });
+          });
+          if (restoredCount > 0) {
+            const note = options.hasFileInput
+              ? 'Draft restored. Please reselect any photos or proof files before submitting.'
+              : 'Draft restored from your previous session.';
+            showBar(note, true);
+            if (typeof options.onRestore === 'function') {
+              try { options.onRestore(parsed.values); } catch (e) {}
+            }
+          }
+        }
+      }
+    } catch (e) {}
+
+    let timer = null;
+    function scheduleSave() {
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(() => {
+        try {
+          const values = collectValues();
+          localStorage.setItem(storageKey, JSON.stringify({
+            updated_at: Date.now(),
+            values
+          }));
+          showBar('Draft saved automatically on this device.', false);
+        } catch (e) {}
+      }, 350);
+    }
+
+    form.addEventListener('input', scheduleSave);
+    form.addEventListener('change', scheduleSave);
+    form.addEventListener('icd:draft-clear', function () {
+      if (timer) clearTimeout(timer);
+      clearDraft(false);
+    });
+
+    if (discardBtn) {
+      discardBtn.addEventListener('click', function () {
+        if (timer) clearTimeout(timer);
+        clearDraft(false);
+        form.reset();
+        if (typeof options.onDiscard === 'function') {
+          try { options.onDiscard(); } catch (e) {}
+        }
+        if (window.showPortalFlash) {
+          window.showPortalFlash('info', 'Saved draft discarded.');
+        }
+      });
+    }
+
+    return { clear: () => clearDraft(false) };
+  };
 
 })();

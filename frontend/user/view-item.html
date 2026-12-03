@@ -29,7 +29,7 @@
   <link rel="stylesheet" href="../css/variables.css">
   <link rel="stylesheet" href="../css/base.css">
   <link rel="stylesheet" href="../css/layout.css">
-  <link rel="stylesheet" href="../css/components.css?v=ux3">
+  <link rel="stylesheet" href="../css/components.css?v=ux5">
   <link rel="stylesheet" href="../css/pages/user.css?v=ux3">
 
   <style>
@@ -271,18 +271,8 @@
               <img id="itemMainImage" src="../assets/images/placeholder.svg" alt="Item main photo" style="width:100%;height:100%;object-fit:cover;" onerror="this.onerror=null;this.src='../assets/images/placeholder.svg';">
             </div>
 
-            <!-- Thumbnail strip -->
-            <div id="itemThumbStrip" style="display:grid;grid-template-columns:repeat(3, 1fr);gap:10px;margin-bottom:20px;">
-              <button type="button" class="thumb-btn is-active" data-idx="0" aria-label="View main photo">
-                <img id="thumb0" src="../assets/images/placeholder.svg" alt="Photo 1" onerror="this.onerror=null;this.src='../assets/images/placeholder.svg';">
-              </button>
-              <button type="button" class="thumb-btn" data-idx="1" aria-label="View alternate angle">
-                <img id="thumb1" src="../assets/images/placeholder.svg" alt="Photo 2" onerror="this.onerror=null;this.src='../assets/images/placeholder.svg';">
-              </button>
-              <button type="button" class="thumb-btn" data-idx="2" aria-label="View packaging condition">
-                <img id="thumb2" src="../assets/images/placeholder.svg" alt="Packaging" onerror="this.onerror=null;this.src='../assets/images/placeholder.svg';">
-              </button>
-            </div>
+            <!-- Thumbnail strip (dynamically populated with actual photos only) -->
+            <div id="itemThumbStrip" style="display:none;grid-template-columns:repeat(4, minmax(0, 1fr));gap:10px;margin-bottom:20px;"></div>
 
             <!-- Donor Info Box -->
             <div style="border-top:1px solid var(--border,#E2E8F0);padding-top:16px;">
@@ -363,8 +353,8 @@
               </div>
             </div>
 
-            <!-- Apply to Receive Box -->
-            <div style="background:#F0F7FF;border:1.5px solid #BFDBFE;border-radius:12px;padding:22px;">
+            <!-- Apply to Receive Box (hidden for listing owner) -->
+            <div id="applyForItemBox" style="background:#F0F7FF;border:1.5px solid #BFDBFE;border-radius:12px;padding:22px;">
               <div style="display:flex;align-items:flex-start;gap:12px;margin-bottom:12px;">
                 <div style="width:36px;height:36px;border-radius:8px;background:#DBEAFE;color:#1E40AF;display:flex;align-items:center;justify-content:center;flex-shrink:0;">
                   <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 11V6a2 2 0 0 0-2-2v0a2 2 0 0 0-2 2v0"/><path d="M14 10V4a2 2 0 0 0-2-2v0a2 2 0 0 0-2 2v2"/><path d="M10 10.5V6a2 2 0 0 0-2-2v0a2 2 0 0 0-2 2v8"/><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"/></svg>
@@ -384,9 +374,18 @@
                   <span>Apply for This Item</span>
                   <span>&rarr;</span>
                 </a>
-                <button type="button" id="btnOpenQuickRequest" class="btn btn-outline" style="padding:11px 20px;font-size:14px;font-weight:600;background:#fff;">
-                  Quick Request Overlay Demo
-                </button>
+              </div>
+            </div>
+
+            <!-- Owner Actions Box (shown only to the listing owner) -->
+            <div id="ownerActionsBox" style="display:none;background:#F8FAFC;border:1.5px solid #CBD5E1;border-radius:12px;padding:22px;">
+              <h3 style="font-size:16px;font-weight:700;color:#1E293B;margin:0 0 6px;">Manage Your Donation Listing</h3>
+              <p style="font-size:13px;color:#64748B;margin:0 0 16px;line-height:1.45;">
+                You are the donor of this listing. You can update item details or manage photos in My Offered Donations.
+              </p>
+              <div style="display:flex;gap:10px;flex-wrap:wrap;">
+                <a id="btnOwnerEditItem" href="edit-donation.html" class="btn btn-primary" style="padding:10px 18px;font-size:13.5px;font-weight:600;">Edit Listing</a>
+                <a href="donations.html" class="btn btn-outline" style="padding:10px 18px;font-size:13.5px;font-weight:600;">My Offered Donations</a>
               </div>
             </div>
 
@@ -462,7 +461,7 @@
   </div>
 </div>
 
-<script src="../js/user-portal.js?v=ux3"></script>
+<script src="../js/user-portal.js?v=ux5"></script>
 <script>
 (function() {
   'use strict';
@@ -580,42 +579,73 @@
     if (dvBadge) dvBadge.style.display = item.donor_verified === true ? 'inline-flex' : 'none';
     document.getElementById('itemDonorLocation').textContent = [item.pickup_barangay || item.barangay, item.pickup_city || item.city].filter(Boolean).join(', ') || locationText;
 
-    // Image handling (supports multi-image gallery)
+    // Image handling (supports multi-image gallery without duplicating thumbnails)
     const resolvePic = (p) => {
       const s = String(p || '').trim();
       if (!s) return '../assets/images/placeholder.svg';
-      if (s.startsWith('http') || s.startsWith('/') || s.startsWith('../')) return s;
-      return '../' + s;
+      if (s.startsWith('http://') || s.startsWith('https://') || s.startsWith('data:')) return s;
+      const clean = s.replace(/^(\.\.\/|\.\/|\/)+/, '');
+      if (clean.startsWith('uploads/')) {
+        const base = (typeof window.icd_actionsBase === 'function') ? window.icd_actionsBase() : '';
+        return base ? (base + '/' + clean) : ('../' + clean);
+      }
+      return '../' + clean;
     };
-    const gallery = (Array.isArray(item.images) && item.images.length > 0)
+    const rawGallery = (Array.isArray(item.images) && item.images.length > 0)
       ? item.images.map(im => resolvePic(im.file_path || im))
       : [resolvePic(item.image_url || item.primary_image)];
+    const gallery = Array.from(new Set(rawGallery.filter(Boolean)));
+    if (gallery.length === 0) gallery.push('../assets/images/placeholder.svg');
 
     const mainImg = document.getElementById('itemMainImage');
-    mainImg.src = gallery[0] || '../assets/images/placeholder.svg';
+    mainImg.src = gallery[0];
 
-    const thumb0 = document.getElementById('thumb0');
-    const thumb1 = document.getElementById('thumb1');
-    const thumb2 = document.getElementById('thumb2');
-    if (thumb0) thumb0.src = gallery[0] || '../assets/images/placeholder.svg';
-    if (thumb1) thumb1.src = gallery[1] || gallery[0] || '../assets/images/placeholder.svg';
-    if (thumb2) thumb2.src = gallery[2] || gallery[0] || '../assets/images/placeholder.svg';
+    const thumbStrip = document.getElementById('itemThumbStrip');
+    if (thumbStrip) {
+      if (gallery.length > 1) {
+        thumbStrip.style.display = 'grid';
+        thumbStrip.innerHTML = gallery.slice(0, 4).map((src, idx) => `
+          <button type="button" class="thumb-btn ${idx === 0 ? 'is-active' : ''}" data-idx="${idx}" aria-label="View photo ${idx + 1}">
+            <img src="${typeof window.escapeHtml === 'function' ? window.escapeHtml(src) : src}" alt="${typeof window.escapeHtml === 'function' ? window.escapeHtml(title) : ''} photo ${idx + 1}" onerror="this.onerror=null;this.src='../assets/images/placeholder.svg';">
+          </button>
+        `).join('');
+        const thumbBtns = thumbStrip.querySelectorAll('.thumb-btn');
+        thumbBtns.forEach((btn, idx) => {
+          btn.addEventListener('click', function() {
+            thumbBtns.forEach(b => b.classList.remove('is-active'));
+            this.classList.add('is-active');
+            if (mainImg) mainImg.src = gallery[idx] || gallery[0];
+          });
+        });
+      } else {
+        thumbStrip.style.display = 'none';
+        thumbStrip.innerHTML = '';
+      }
+    }
 
-    // Thumbnail click logic
-    const thumbBtns = document.querySelectorAll('.thumb-btn');
-    thumbBtns.forEach(btn => {
-      btn.addEventListener('click', function() {
-        thumbBtns.forEach(b => b.classList.remove('is-active'));
-        this.classList.add('is-active');
-        const img = this.querySelector('img');
-        if (img && mainImg) mainImg.src = img.src;
-      });
-    });
+    // Ownership check (F-04): hide Apply for own donation and show Owner actions
+    let currentUserId = null;
+    try {
+      const uObj = JSON.parse(localStorage.getItem('icd_user') || '{}');
+      if (uObj && uObj.id) currentUserId = Number(uObj.id);
+    } catch (e) {}
+    const itemOwnerId = Number(item.donor_id || item.user_id || 0);
+    const isOwner = Boolean(currentUserId && itemOwnerId && currentUserId === itemOwnerId);
 
-    // Action links
-    const btnApply = document.getElementById('btnApplyForItem');
-    if (btnApply) {
-      btnApply.href = `request-donation.html?id=${item.id}`;
+    const applyBox = document.getElementById('applyForItemBox');
+    const ownerBox = document.getElementById('ownerActionsBox');
+    if (isOwner) {
+      if (applyBox) applyBox.style.display = 'none';
+      if (ownerBox) ownerBox.style.display = 'block';
+      const editLink = document.getElementById('btnOwnerEditItem');
+      if (editLink) editLink.href = `edit-donation.html?id=${encodeURIComponent(item.id)}`;
+    } else {
+      if (applyBox) applyBox.style.display = 'block';
+      if (ownerBox) ownerBox.style.display = 'none';
+      const btnApply = document.getElementById('btnApplyForItem');
+      if (btnApply) {
+        btnApply.href = `request-donation.html?id=${encodeURIComponent(item.id)}`;
+      }
     }
 
     // Modal fields

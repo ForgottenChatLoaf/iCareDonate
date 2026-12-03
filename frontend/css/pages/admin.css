@@ -236,12 +236,16 @@
   margin-top: auto;
   color: var(--text-muted, #64748B);
   border-top: 1px solid var(--border, #E2E8F0);
-  padding-top: 12px;
+  padding-top: 14px;
   position: sticky;
   bottom: 0;
   background-color: var(--surface, #FFFFFF);
   z-index: 2;
-  box-shadow: 0 -8px 14px -10px rgba(15, 23, 42, 0.12);
+  box-shadow: 0 -10px 16px -10px rgba(15, 23, 42, 0.12);
+}
+
+.admin-sidebar .sidebar-nav > .sidebar-link--logout {
+  margin-top: 18px;
 }
 
 .admin-sidebar .sidebar-section-title {
