@@ -186,7 +186,7 @@
           <!-- Image Viewer -->
           <div class="review-card" style="padding:16px;">
             <div id="main-image-container" class="proof-preview-frame" style="height:320px;">
-              <img id="primary-img" src="../assets/images/logo.svg" alt="Donation Image" class="proof-img-contain">
+              <img id="primary-img" src="../assets/images/placeholder.svg" alt="Donation Image" class="proof-img-contain">
             </div>
           </div>
 
@@ -434,7 +434,13 @@
 
     document.getElementById('top-donation-title').textContent = currentDonation.title || 'Untitled Donation';
     document.getElementById('donation-desc').textContent = currentDonation.description || 'No detailed description provided.';
-    document.getElementById('spec-category').textContent = currentDonation.category_name || currentDonation.category || 'General';
+    const catMap = {
+      '1': 'Food & Groceries', '2': 'School Supplies', '3': 'Clothing & Shoes',
+      '4': 'Medical & First Aid', '5': 'Household Essentials', '6': 'Books & Educational',
+      '7': 'Toys & Games', '8': 'Electronics & Devices', '9': 'Other Essentials'
+    };
+    const rawCat = String(currentDonation.category_name || currentDonation.category || '').trim();
+    document.getElementById('spec-category').textContent = catMap[rawCat] || rawCat || 'General';
     document.getElementById('spec-qty').textContent = `${currentDonation.quantity_total || currentDonation.quantity || 1} ${currentDonation.unit || 'item'}`;
     const condKey = String(currentDonation.condition_type || currentDonation.condition_notes || '').trim().toLowerCase().replace(/[\s-]+/g, '_');
     const condMap = { new: 'Brand New', brand_new: 'Brand New', like_new: 'Like New', good: 'Good', fair: 'Fair', poor: 'Needs Repair' };

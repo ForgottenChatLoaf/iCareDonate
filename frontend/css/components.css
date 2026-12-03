@@ -1391,6 +1391,21 @@ select.form-control:hover,
   border-color: #94A3B8;
 }
 
+.btn-amber-outline {
+  background-color: #FFFFFF;
+  color: #92400E;
+  border: 1.5px solid #D97706;
+}
+.btn-amber-outline:hover {
+  background-color: #FEF3C7;
+  color: #78350F;
+  border-color: #B45309;
+}
+.btn-amber-outline:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px rgba(217, 119, 6, 0.28);
+}
+
 /* Focus Visible State (Keyboard & Click) */
 .portal-select:focus,
 .portal-select:focus-visible,
@@ -1412,6 +1427,21 @@ select.form-control:focus-visible,
   box-shadow: 0 0 0 3px rgba(31, 79, 163, 0.16);
   outline: none;
   background-color: #FFFFFF;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%231F4FA3' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 12px center;
+  background-size: 15px 15px;
+}
+
+.portal-filter-select:focus,
+.portal-filter-select:focus-visible,
+.portal-select--sm:focus,
+.form-select--sm:focus,
+.card select.portal-select:focus,
+.user-content .filter-bar select:focus,
+.donations-filter-bar select:focus {
+  background-position: right 10px center;
+  background-size: 14px 14px;
 }
 
 /* Disabled State */
