@@ -773,7 +773,7 @@
       }
 
       return `
-        <div class="card notif-card ${isUnread ? 'is-unread' : 'is-read'}" data-id="${n.id}" onclick="window.markNotifRead(${n.id}, this)" style="padding:16px 20px;background:${bg};${border}display:flex;gap:14px;align-items:flex-start;cursor:pointer;transition:background 0.2s ease;">
+        <div class="card notif-card ${isUnread ? 'is-unread' : 'is-read'}" data-id="${n.id}" onclick="window.markNotifRead(${n.id}, this)" style="padding:16px 20px;border-radius:12px;border:1px solid var(--border, #E2E8F0);background:${bg};${border}display:flex;gap:14px;align-items:flex-start;cursor:pointer;transition:background 0.2s ease;">
           <div style="width:36px;height:36px;border-radius:50%;background:${iconBg};color:${iconColor};display:flex;align-items:center;justify-content:center;flex-shrink:0;margin-top:2px;">
             ${iconSvg}
           </div>

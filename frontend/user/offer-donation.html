@@ -232,7 +232,7 @@
               </div>
             </div>
 
-            <div style="display:grid;grid-template-columns:1fr 1fr 1.2fr;gap:16px;margin-bottom:16px;">
+            <div class="donation-qty-grid" style="display:grid;grid-template-columns:1fr 1fr 1.2fr;gap:16px;margin-bottom:16px;align-items:start;">
              <div class="form-group">
   <label class="form-label" for="quantity_total">Quantity <span style="color:var(--coral, #E0553D);">*</span></label>
   <input type="number" id="quantity_total" name="quantity_total" class="form-input" min="1" step="1" inputmode="numeric" required placeholder="e.g. 5" onkeydown="if(['e','E','+','-','.'].includes(event.key)) event.preventDefault();">
@@ -252,8 +252,9 @@
 </div>
 
               <div class="form-group">
-                <label class="form-label" for="expiration_date">Expiration Date <span id="expiry-req-star" style="color:var(--coral, #E0553D);display:none;">*</span> <span style="font-weight:400;color:#64748B;">(Required for Food &amp; Medical)</span></label>
+                <label class="form-label" for="expiration_date">Expiration Date <span id="expiry-req-star" style="color:var(--coral, #E0553D);display:none;">*</span></label>
                 <input type="date" id="expiration_date" name="expiration_date" class="form-input">
+                <div style="font-size:12px;color:#64748B;margin-top:4px;">Required for Food &amp; Medical</div>
               </div>
             </div>
 
@@ -299,8 +300,7 @@
 
           <!-- 3. Delivery Method, Location & Schedule -->
           <div style="margin-bottom:28px;">
-            <h3 style="font-size:16px;font-weight:700;color:var(--text, #1E293B);border-bottom:1px solid var(--border, #E2E8F0);padding-bottom:8px;margin-bottom:16px;display:flex;align-items:center;gap:8px;">
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--color-primary, #1F4FA3)" stroke-width="2"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>
+            <h3 style="font-size:16px;font-weight:700;color:var(--text, #1E293B);border-bottom:1px solid var(--border, #E2E8F0);padding-bottom:8px;margin-bottom:16px;">
               3. Delivery Method, Location &amp; Handover
             </h3>
 
@@ -699,8 +699,9 @@
 
       if (errors.length > 0) {
         const first = errors[0];
+        const scrollBeh = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
         if (first.el) {
-          first.el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          first.el.scrollIntoView({ behavior: scrollBeh, block: 'center' });
           first.el.focus({ preventScroll: true });
         }
         if (window.showPortalFlash) {
@@ -766,6 +767,8 @@
             banner.style.display = 'block';
             const msgEl = document.getElementById('pending-restriction-msg');
             if (msgEl) msgEl.textContent = res.body.message;
+            const scrollBeh = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
+            banner.scrollIntoView({ behavior: scrollBeh, block: 'center' });
           }
           if (submitBtn) { submitBtn.disabled = false; submitBtn.textContent = 'Submit Listing for Verification'; }
           return;
@@ -773,6 +776,8 @@
 
         if (res.status >= 400 || !res.body.success) {
           if (window.showPortalFlash) window.showPortalFlash('error', res.body.message || 'Unable to submit your donation. Please try again.');
+          const scrollBeh = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
+          window.scrollTo({ top: 0, behavior: scrollBeh });
           if (submitBtn) {
             submitBtn.disabled = false;
             submitBtn.textContent = 'Submit Listing for Verification';

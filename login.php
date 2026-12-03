@@ -37,7 +37,7 @@ $base = 'frontend/';
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Log In — iCareDonate</title>
+  <title>Log In | iCareDonate</title>
   <meta name="description" content="Sign in to continue to iCareDonate community platform.">
   <meta name="theme-color" content="#1F4FA3">
 
@@ -66,7 +66,7 @@ $base = 'frontend/';
   <!-- Public Navigation Bar -->
   <header class="header-public nav-public" role="banner">
     <div class="container nav-public__inner">
-      <a href="<?= $base ?>index.html" class="logo" aria-label="iCareDonate — Home">
+      <a href="<?= $base ?>index.html" class="logo" aria-label="iCareDonate: Home">
         <img src="<?= $base ?>assets/images/logo.svg" class="logo-icon" width="36" height="36" alt="iCareDonate Logo">
         <span class="logo-wordmark">i<em>Care</em>Donate</span>
       </a>
@@ -254,7 +254,7 @@ $base = 'frontend/';
     <div class="container footer-public__container">
       <div class="footer-public__grid">
         <div class="footer-public__col footer-public__col--brand">
-          <a href="<?= $base ?>index.html" class="logo footer-logo" aria-label="iCareDonate — Home">
+          <a href="<?= $base ?>index.html" class="logo footer-logo" aria-label="iCareDonate: Home">
             <img src="<?= $base ?>assets/images/logo.svg" class="logo-icon" width="36" height="36" alt="iCareDonate Logo">
             <span class="logo-wordmark">i<em>Care</em>Donate</span>
           </a>

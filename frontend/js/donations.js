@@ -305,7 +305,7 @@
     }
 
     // Set page title dynamically
-    document.title = `${item.title} — iCareDonate`;
+    document.title = `${item.title} | iCareDonate`;
 
     const breadcrumbCurrent = document.getElementById('breadcrumb-item-title');
     if (breadcrumbCurrent) breadcrumbCurrent.textContent = item.title;

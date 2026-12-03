@@ -146,7 +146,7 @@ if ($unit === '' || !in_array($unit, $allowedUnits, true)) {
 }
 
 if ($donorName === '' || mb_strlen($donorName) < 2 || mb_strlen($donorName) > 150 || !preg_match("/^[\p{L}\s.'\x{2018}\x{2019}-]+$/u", $donorName)) {
-    $errors[] = 'Donor contact name must be 2–150 characters and contain only letters, spaces, periods, hyphens, or apostrophes.';
+    $errors[] = 'Donor contact name must be 2 to 150 characters and contain only letters, spaces, periods, hyphens, or apostrophes.';
 }
 
 if ($donorPhone === '' || !preg_match('/^09\d{2}-\d{3}-\d{4}$/', $donorPhone)) {

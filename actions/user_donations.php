@@ -86,18 +86,22 @@ function icd_get_donation_images(PDO $pdo, int $donationId, ?string $fallbackUrl
  */
 function icd_get_donation_allocation_stats(PDO $pdo, int $donationId, int $storedAllocated): array
 {
-    $stmt = $pdo->prepare("
-        SELECT
-            COALESCE(SUM(CASE WHEN status IN ('approved','preparing','ready_for_handover','completed') THEN allocated_quantity ELSE 0 END), 0) AS committed_qty,
-            COALESCE(SUM(CASE WHEN status IN ('approved','preparing','ready_for_handover') THEN 1 ELSE 0 END), 0) AS active_claims
-        FROM donation_allocations
-        WHERE donation_id = :did
-    ");
-    $stmt->execute([':did' => $donationId]);
-    $row = $stmt->fetch(PDO::FETCH_ASSOC) ?: [];
-    $committed = max($storedAllocated, (int)($row['committed_qty'] ?? 0));
-    $activeClaims = (int)($row['active_claims'] ?? 0);
-    return ['committed_quantity' => $committed, 'active_claim_count' => $activeClaims];
+    try {
+        $stmt = $pdo->prepare("
+            SELECT
+                COALESCE(SUM(CASE WHEN status IN ('approved','preparing','ready_for_handover','completed') THEN allocated_quantity ELSE 0 END), 0) AS committed_qty,
+                COALESCE(SUM(CASE WHEN status IN ('approved','preparing','ready_for_handover') THEN 1 ELSE 0 END), 0) AS active_claims
+            FROM donation_allocations
+            WHERE donation_id = :did
+        ");
+        $stmt->execute([':did' => $donationId]);
+        $row = $stmt->fetch(PDO::FETCH_ASSOC) ?: [];
+        $committed = max($storedAllocated, (int)($row['committed_qty'] ?? 0));
+        $activeClaims = (int)($row['active_claims'] ?? 0);
+        return ['committed_quantity' => $committed, 'active_claim_count' => $activeClaims];
+    } catch (PDOException $e) {
+        return ['committed_quantity' => $storedAllocated, 'active_claim_count' => 0];
+    }
 }
 
 /**
@@ -273,7 +277,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             } elseif ($expiryType === 'limited_shelf_life') {
                 if ($shelfNote === '' || mb_strlen($shelfNote) > 160) {
                     http_response_code(422);
-                    echo json_encode(['success' => false, 'message' => 'Please provide a brief shelf-life note (1–160 characters).']);
+                    echo json_encode(['success' => false, 'message' => 'Please provide a brief shelf-life note (1 to 160 characters).']);
                     exit;
                 }
                 $dbShelfNote = $shelfNote;
@@ -296,7 +300,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         echo json_encode([
                             'success' => false,
                             'requires_claim_confirmation' => true,
-                            'message' => 'This donation has active claims or ongoing handovers. Changing handover preference or location affects active claimants—please confirm to notify them.',
+                            'message' => 'This donation has active claims or ongoing handovers. Changing handover preference or location affects active claimants. Please confirm to notify them.',
                         ]);
                         exit;
                     }

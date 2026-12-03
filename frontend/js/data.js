@@ -158,7 +158,7 @@ const ICD_DATA = {
       donorName: 'Elena Ramos',
       donorRole: 'Verified Community Donor',
       verifiedDate: 'October 10, 2026',
-      description: 'Brand new sturdy elementary school backpacks equipped with 5 spiral notebooks, a pack of pencils, crayons, and an eraser each. Ideal for incoming grade 1–4 public school learners.',
+      description: 'Brand new sturdy elementary school backpacks equipped with 5 spiral notebooks, a pack of pencils, crayons, and an eraser each. Ideal for incoming grade 1 to 4 public school learners.',
       instructions: 'Pick-up is arranged at Barangay San Antonio Hall between 9:00 AM and 4:00 PM on weekdays after request approval.'
     },
     {

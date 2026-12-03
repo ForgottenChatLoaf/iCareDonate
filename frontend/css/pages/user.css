@@ -458,3 +458,9 @@
     white-space: nowrap;
   }
 }
+
+@media (max-width: 640px) {
+  .donation-qty-grid {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+}

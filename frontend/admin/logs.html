@@ -18,7 +18,7 @@
   </script>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Audit Logs — iCareDonate Admin</title>
+  <title>Audit Logs | iCareDonate Admin</title>
   <meta name="description" content="Immutable audit trail of all administrator actions taken on the iCareDonate platform.">
   <meta name="theme-color" content="#1F4FA3">
   <script>document.documentElement.setAttribute('data-theme','light');</script>
@@ -361,7 +361,7 @@ function renderLogsTable() {
 
   const startRecord = (currentPage - 1) * PER_PAGE + 1;
   const endRecord   = Math.min(currentPage * PER_PAGE, totalCount);
-  document.getElementById('pager-info').textContent = `Showing ${startRecord}–${endRecord} of ${totalCount}`;
+  document.getElementById('pager-info').textContent = `Showing ${startRecord} to ${endRecord} of ${totalCount}`;
 
   tbody.innerHTML = currentLogs.map(l => {
     const cls = ACTION_CLASS[l.action] || 'log-system';

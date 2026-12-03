@@ -95,7 +95,7 @@ if ($lastName !== '' && (mb_strlen($lastName) > 100 || !preg_match($namePattern,
 }
 
 if ($fullName === '' || mb_strlen($fullName) < 2 || mb_strlen($fullName) > 150 || !preg_match($namePattern, $fullName)) {
-    sendSignupResponse(false, 'Please enter a valid first and last name (2–150 characters, letters only).', '', null, $isJson);
+    sendSignupResponse(false, 'Please enter a valid first and last name (2 to 150 characters, letters only).', '', null, $isJson);
 }
 
 if ($email === '' || mb_strlen($email) > 255 || !filter_var($email, FILTER_VALIDATE_EMAIL)) {

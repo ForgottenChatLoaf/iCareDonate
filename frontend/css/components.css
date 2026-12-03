@@ -76,7 +76,7 @@
 }
 
 .btn-outline {
-  background: #FFFFFF;
+  background: transparent;
   color: var(--cobalt, #1F4FA3);
   border-color: var(--cobalt, #1F4FA3);
 }
@@ -104,6 +104,50 @@
   background-color: #FEF2F2;
   color: #991B1B;
   border-color: #DC2626;
+}
+
+.btn-danger {
+  background: #DC2626;
+  color: #FFFFFF !important;
+  border-color: #DC2626;
+}
+.btn-danger:hover {
+  background: #B91C1C;
+  border-color: #B91C1C;
+  color: #FFFFFF !important;
+  box-shadow: var(--shadow-sm);
+}
+.btn-danger:focus-visible {
+  outline: 2px solid #DC2626;
+  outline-offset: 2px;
+}
+
+.btn-request {
+  background: transparent;
+  color: var(--cobalt, #1F4FA3);
+  border-color: var(--cobalt, #1F4FA3);
+}
+.btn-request:hover {
+  background: var(--cobalt, #1F4FA3);
+  color: #FFFFFF !important;
+  box-shadow: var(--shadow-sm);
+}
+
+.btn-ghost {
+  background: transparent;
+  color: var(--text-soft, #2E3F5C);
+  border-color: transparent;
+}
+.btn-ghost:hover {
+  background: var(--surface-soft, #E3EEFB);
+  color: var(--cobalt, #1F4FA3);
+}
+
+.admin-hero-banner .btn-outline:hover,
+.admin-hero-banner .btn-outline:focus-visible {
+  background: #FFFFFF !important;
+  color: var(--cobalt, #1F4FA3) !important;
+  border-color: #FFFFFF !important;
 }
 
 .btn-soft {

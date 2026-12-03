@@ -149,7 +149,7 @@ $namePattern = "/^[\p{L}\s.'\x{2018}\x{2019}-]+$/u";
 $cityPattern = "/^[\p{L}\p{N}\s.,'-]+$/u";
 
 if ($requesterName === '' || mb_strlen($requesterName) < 2 || mb_strlen($requesterName) > 150 || !preg_match($namePattern, $requesterName)) {
-    $errors[] = 'Full legal name must be 2–150 characters and contain only letters, spaces, periods, hyphens, or apostrophes.';
+    $errors[] = 'Full legal name must be 2 to 150 characters and contain only letters, spaces, periods, hyphens, or apostrophes.';
 }
 
 // Philippine mobile format: 09XX-XXX-XXXX (e.g., 0960-213-2833)

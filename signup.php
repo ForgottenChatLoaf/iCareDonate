@@ -168,7 +168,7 @@ $base = 'frontend/';
 
         <div class="login-form-header">
           <h1 class="login-form-title">Create Account</h1>
-          <p class="login-form-subtitle">One account to donate and request help &mdash; all in one place.</p>
+          <p class="login-form-subtitle">One account to donate and request help, all in one place.</p>
         </div>
 
         <?php if ($errorMsg !== ''): ?>

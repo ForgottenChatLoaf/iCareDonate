@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Community Support Desk &amp; Tickets — iCareDonate Admin</title>
+  <title>Community Support Desk &amp; Tickets | iCareDonate Admin</title>
   <meta name="description" content="Resolve user tickets, technical questions, and community support communications.">
   <meta name="theme-color" content="#1F4FA3">
 
@@ -316,10 +316,15 @@ function buildAdminMsgNode(m, animate = false) {
   const div = document.createElement('div');
   div.dataset.msgId = String(m.id);
   if (animate) div.style.animation = 'icdPageEnter 220ms ease both';
-  div.style.cssText = `background:${bg};border:1px solid ${border};border-radius:10px;padding:10px 14px;font-size:13px;`;
+  const roleBadge = isNote
+    ? '<span style="display:inline-block;padding:1px 7px;border-radius:999px;background:#FEF08A;color:#854D0E;font-size:10.5px;font-weight:700;margin-left:6px;">Internal Note</span>'
+    : (isUser
+      ? '<span style="display:inline-block;padding:1px 7px;border-radius:999px;background:#E2E8F0;color:#334155;font-size:10.5px;font-weight:700;margin-left:6px;">User</span>'
+      : '<span style="display:inline-block;padding:1px 7px;border-radius:999px;background:#DBEAFE;color:#1E40AF;font-size:10.5px;font-weight:700;margin-left:6px;">Admin</span>');
+  div.style.cssText = `background:${bg};border:1px solid ${border};border-radius:10px;padding:12px 14px;font-size:13px;box-shadow:0 1px 2px rgba(15,23,42,0.04);`;
   div.innerHTML = `
-    <div style="display:flex;justify-content:space-between;margin-bottom:4px;font-size:12px;">
-      <strong>${escapeHtml(m.sender_name || m.sender_type)}${isNote ? ' <em style="font-weight:400;">(Internal Note)</em>' : ''}</strong>
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px;font-size:12px;">
+      <span><strong>${escapeHtml(m.sender_name || m.sender_type)}</strong>${roleBadge}</span>
       <span style="color:#64748B;">${escapeHtml(when)}</span>
     </div>
     <div style="white-space:pre-wrap;line-height:1.5;color:#1E293B;">${escapeHtml(m.message)}</div>
@@ -583,7 +588,7 @@ async function openConversation(convId) {
       </div>
 
       <div style="position:relative;">
-        <div id="adminThreadMsgsBox" style="max-height:340px;overflow-y:auto;margin-bottom:14px;padding-right:4px;display:flex;flex-direction:column;gap:8px;"></div>
+        <div id="adminThreadMsgsBox" style="max-height:380px;overflow-y:auto;margin-bottom:14px;padding-right:4px;display:flex;flex-direction:column;gap:10px;"></div>
         <button type="button" id="adminNewMsgPill" onclick="adminScrollToBottom(true)" style="display:none;position:sticky;bottom:8px;margin:4px auto 0;padding:5px 12px;border-radius:999px;border:none;background:#1F4FA3;color:#fff;font-size:12px;font-weight:600;cursor:pointer;box-shadow:0 4px 12px rgba(31,79,163,0.28);">New message &darr;</button>
       </div>
 
