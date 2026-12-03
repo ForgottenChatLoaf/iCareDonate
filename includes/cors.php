@@ -17,6 +17,15 @@ if (!function_exists('handleCors')) {
             'https://icaredonate.vercel.app',
             'https://icaredonate.onrender.com',
         ];
+        $extraOrigins = getenv('CORS_ALLOWED_ORIGINS');
+        if (is_string($extraOrigins) && trim($extraOrigins) !== '') {
+            foreach (explode(',', $extraOrigins) as $extraOrigin) {
+                $extraOrigin = rtrim(trim($extraOrigin), '/');
+                if ($extraOrigin !== '' && $extraOrigin !== '*' && preg_match('#^https?://#i', $extraOrigin)) {
+                    $allowedOrigins[] = $extraOrigin;
+                }
+            }
+        }
         if (getenv('APP_ENV') !== 'production') {
             $allowedOrigins = array_merge($allowedOrigins, [
                 'http://localhost',

@@ -88,16 +88,26 @@
     const existing = document.getElementById('portal-flash-msg');
     if (existing) existing.remove();
 
+    const kind = ['success', 'error', 'warning', 'info'].includes(type) ? type : 'error';
+    const iconSvg = kind === 'success'
+      ? '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg>'
+      : (kind === 'warning'
+        ? '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>'
+        : (kind === 'info'
+          ? '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>'
+          : '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>'));
+
     const flash = document.createElement('div');
     flash.id = 'portal-flash-msg';
-    flash.className = `alert alert-${type === 'success' ? 'success' : 'error'}`;
+    flash.className = `alert alert-${kind === 'info' ? 'info' : (kind === 'warning' ? 'warning' : (kind === 'success' ? 'success' : 'error'))}`;
+    flash.setAttribute('role', (kind === 'error' || kind === 'warning') ? 'alert' : 'status');
     flash.style.cssText = 'margin-bottom: 20px; display: flex; align-items: center; justify-content: space-between; padding: 12px 18px; border-radius: 8px; font-size: 13.5px;';
     flash.innerHTML = `
       <div style="display:flex;align-items:center;gap:10px;">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg>
-        <span>${message}</span>
+        ${iconSvg}
+        <span>${escapeHtml(message)}</span>
       </div>
-      <button type="button" onclick="this.parentElement.remove()" style="background:none;border:none;cursor:pointer;font-size:18px;line-height:1;color:inherit;">&times;</button>
+      <button type="button" aria-label="Dismiss notification" onclick="this.parentElement.remove()" style="background:none;border:none;cursor:pointer;font-size:18px;line-height:1;color:inherit;">&times;</button>
     `;
 
     const container = document.querySelector('.user-content') || document.querySelector('.admin-content');
@@ -273,6 +283,47 @@
       .replace(/'/g, '&#39;');
   }
 
+  function icd_formatRole(role) {
+    const key = String(role || 'donor').trim().toLowerCase().replace(/[\s-]+/g, '_');
+    const map = {
+      donor: 'Donor',
+      requester: 'Requester',
+      user: 'Community Member',
+      member: 'Community Member',
+      admin: 'Administrator',
+      head_admin: 'Head Administrator',
+      superadmin: 'Super Administrator',
+      donation_admin: 'Donation Administrator',
+      campaign_admin: 'Campaign Administrator',
+      support_admin: 'Support Administrator',
+      moderator: 'Moderator'
+    };
+    return map[key] || key.replace(/_/g, ' ').replace(/\b\w/g, ch => ch.toUpperCase());
+  }
+
+  function icd_formatDate(input, fmtOverride) {
+    if (!input) return '—';
+    const d = (input instanceof Date) ? input : new Date(input);
+    if (isNaN(d.getTime())) return String(input);
+    let fmt = fmtOverride;
+    if (!fmt) {
+      try { fmt = localStorage.getItem('icd_date_format') || 'MMM D, YYYY'; } catch (e) { fmt = 'MMM D, YYYY'; }
+    }
+    if (fmt === 'YYYY-MM-DD') {
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, '0');
+      const day = String(d.getDate()).padStart(2, '0');
+      return `${y}-${m}-${day}`;
+    }
+    if (fmt === 'MM/DD/YYYY') {
+      return `${String(d.getMonth() + 1).padStart(2, '0')}/${String(d.getDate()).padStart(2, '0')}/${d.getFullYear()}`;
+    }
+    if (fmt === 'DD/MM/YYYY') {
+      return `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}/${d.getFullYear()}`;
+    }
+    return d.toLocaleDateString('en-PH', { year: 'numeric', month: 'short', day: 'numeric' });
+  }
+
   function icd_actionsBase() {
     if (typeof window.icd_actionsBase === 'function' && window.icd_actionsBase !== icd_actionsBase) {
       return window.icd_actionsBase();
@@ -303,8 +354,9 @@
   window.icd_actionsBase = icd_actionsBase;
 
   let _userCsrfToken = null;
-  async function ensureUserCsrfToken() {
-    if (_userCsrfToken) return _userCsrfToken;
+  async function ensureUserCsrfToken(forceRefresh = false) {
+    if (_userCsrfToken && !forceRefresh) return _userCsrfToken;
+    if (forceRefresh) _userCsrfToken = null;
     try {
       const res = await fetch(icd_actionsBase() + '/actions/csrf_token.php', { credentials: 'include' });
       const data = await res.json().catch(() => null);
@@ -1055,7 +1107,7 @@
             </td>
             <td style="padding: 14px 16px; text-align: right; white-space: nowrap; vertical-align: middle;">
               <div style="display: inline-flex; gap: 6px; align-items: center; justify-content: flex-end; position: relative;">
-                <a href="view-item.html?id=${item.id}" class="btn btn-sm btn-outline" style="font-size: 12px; padding: 5px 12px; text-decoration: none;">View</a>
+                <a href="view-item.html?id=${encodeURIComponent(item.id)}&from=my-donations" class="btn btn-sm btn-outline" style="font-size: 12px; padding: 5px 12px; text-decoration: none;">View</a>
                 <div class="icd-row-menu-wrap" style="position: relative; display: inline-block;">
                   <button type="button" class="btn btn-sm btn-outline" aria-haspopup="true" aria-expanded="false" aria-label="More actions for ${escapeHtml(item.title)}" style="font-size: 14px; padding: 4px 9px; line-height: 1;" onclick="const m=this.nextElementSibling; const open=m.style.display==='block'; document.querySelectorAll('.icd-row-overflow').forEach(el=>el.style.display='none'); m.style.display=open?'none':'block'; this.setAttribute('aria-expanded', open?'false':'true');">
                     &#8942;
@@ -1304,6 +1356,10 @@
 
   // Expose on window
   window.fetchWithAuth = fetchWithAuth;
+  window.icd_ensureCsrfToken = ensureUserCsrfToken;
+  window.icd_formatDate = icd_formatDate;
+  window.icd_formatRole = icd_formatRole;
+  window.escapeHtml = escapeHtml;
   window.loadDashboardData = loadDashboardData;
   window.loadNotificationsData = loadNotificationsData;
   window.refreshSidebarNotifBadge = refreshSidebarNotifBadge;

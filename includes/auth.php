@@ -31,6 +31,23 @@ if (session_status() === PHP_SESSION_NONE) {
 }
 
 /**
+ * Extracts a Bearer token from Authorization headers (including Apache CGI/mod_php fallbacks).
+ */
+function _icd_get_bearer_token(): ?string {
+    $authHeader = $_SERVER['HTTP_AUTHORIZATION'] ?? ($_SERVER['REDIRECT_HTTP_AUTHORIZATION'] ?? '');
+    if ($authHeader === '' && function_exists('apache_request_headers')) {
+        $headers = apache_request_headers();
+        if (is_array($headers)) {
+            $authHeader = $headers['Authorization'] ?? ($headers['authorization'] ?? '');
+        }
+    }
+    if ($authHeader !== '' && preg_match('/Bearer\s+(\S+)/i', $authHeader, $matches)) {
+        return $matches[1];
+    }
+    return null;
+}
+
+/**
  * Safely resolves the authenticated user ID from server-side session or verified token.
  * Never trusts a client-supplied user ID parameter.
  */
@@ -41,14 +58,8 @@ function getAuthenticatedUserId(): ?int {
     }
 
     // 2. Check Authorization Bearer header
-    $authHeader = $_SERVER['HTTP_AUTHORIZATION'] ?? ($_SERVER['REDIRECT_HTTP_AUTHORIZATION'] ?? '');
-    if ($authHeader === '' && function_exists('apache_request_headers')) {
-        $headers = apache_request_headers();
-        $authHeader = $headers['Authorization'] ?? ($headers['authorization'] ?? '');
-    }
-
-    if ($authHeader !== '' && preg_match('/Bearer\s+(\S+)/i', $authHeader, $matches)) {
-        $token = $matches[1];
+    $token = _icd_get_bearer_token();
+    if ($token !== null) {
         if (function_exists('getDB')) {
             $pdo = getDB();
             if ($pdo !== null) {
@@ -134,8 +145,7 @@ function icd_get_csrf_token(): string {
  * Requests authenticated via Authorization: Bearer <token> are exempt from cookie-CSRF.
  */
 function icd_verify_csrf_request(?array $payload = null): bool {
-    $authHeader = $_SERVER['HTTP_AUTHORIZATION'] ?? ($_SERVER['REDIRECT_HTTP_AUTHORIZATION'] ?? '');
-    if ($authHeader !== '' && preg_match('/Bearer\s+\S+/i', $authHeader)) {
+    if (_icd_get_bearer_token() !== null && getAuthenticatedUserId() !== null) {
         return true;
     }
     if (empty($_SESSION['icd_csrf_token'])) {

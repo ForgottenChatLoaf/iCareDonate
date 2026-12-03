@@ -39,7 +39,22 @@
       border-bottom: 2px solid var(--color-border, #E2E8F0);
       margin-bottom: 24px;
       overflow-x: auto;
-      padding-bottom: 4px;
+      overflow-y: hidden;
+      scroll-behavior: smooth;
+      -webkit-overflow-scrolling: touch;
+      scrollbar-width: thin;
+      scrollbar-color: #CBD5E1 transparent;
+      padding-bottom: 8px;
+    }
+    .settings-nav-tabs::-webkit-scrollbar {
+      height: 6px;
+    }
+    .settings-nav-tabs::-webkit-scrollbar-thumb {
+      background: #CBD5E1;
+      border-radius: 999px;
+    }
+    .settings-nav-tabs::-webkit-scrollbar-track {
+      background: transparent;
     }
     .settings-tab-btn {
       padding: 9px 16px;
@@ -54,6 +69,7 @@
       align-items: center;
       gap: 7px;
       white-space: nowrap;
+      flex-shrink: 0;
       transition: all 0.15s ease;
     }
     .settings-tab-btn:hover {
@@ -271,13 +287,13 @@
               MS
             </div>
             <div style="flex:1;min-width:200px;">
-              <div style="font-size:15px;font-weight:700;color:#1E293B;" id="profileDisplayName">Maria Santos</div>
-              <div style="font-size:12.5px;color:#64748B;margin-bottom:10px;">Member since Jan 2026 &middot; Role: Community Member</div>
+              <div style="font-size:15px;font-weight:700;color:#1E293B;" id="profileDisplayName">Loading...</div>
+              <div id="profileMetaLine" style="font-size:12.5px;color:#64748B;margin-bottom:10px;">Loading account details...</div>
               <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
                 <input type="file" id="userAvatarInput" accept="image/jpeg,image/png,image/webp" style="display:none;">
                 <button type="button" id="btnUploadUserAvatar" class="btn btn-outline btn-sm" style="font-size:12px;padding:5px 12px;" onclick="document.getElementById('userAvatarInput').click()">Upload Photo</button>
                 <button type="button" id="btnRemoveUserAvatar" class="btn btn-outline btn-sm" style="font-size:12px;padding:5px 12px;color:#DC2626;border-color:#FCA5A5;display:none;" onclick="removeUserAvatar()">Remove</button>
-                <label style="display:inline-flex;align-items:center;gap:6px;font-size:12px;color:#475569;cursor:pointer;margin-left:4px;">
+                <label style="display:inline-flex;align-items:center;gap:6px;font-size:12px;color:#475569;cursor:pointer;margin-left:4px;" title="Private by default: only you and admins can see your photo unless enabled.">
                   <input type="checkbox" id="userAvatarPublicToggle" onchange="toggleUserAvatarVisibility(this.checked)" style="accent-color:#1F4FA3;">
                   <span>Visible to community (optional)</span>
                 </label>
@@ -359,11 +375,13 @@
             </div>
           </div>
 
+          <div id="requesterCapabilityNote" style="font-size:12.5px;color:#64748B;margin:0 0 12px;line-height:1.45;"></div>
+
           <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;">
-            <button type="button" class="btn btn-primary btn-sm" id="btnEnableRequester" onclick="openRequesterOnboardModal()">
+            <button type="button" class="btn btn-primary btn-sm" id="btnEnableRequester" onclick="openRequesterOnboardModal()" style="display:none;">
               Enable Assistance Requests
             </button>
-            <a href="request-donation.html" class="btn btn-outline btn-sm" id="btnGoToRequests" style="display:inline-flex;align-items:center;gap:6px;">
+            <a href="request-donation.html" class="btn btn-outline btn-sm" id="btnGoToRequests" style="display:none;align-items:center;gap:6px;">
               Submit Assistance Request
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
             </a>
@@ -377,29 +395,40 @@
         <p style="font-size:13.5px;color:#64748B;margin:0 0 24px;">Proof of identity and residency enables priority allocation for assistance requests.</p>
 
         <div style="background:#F8FAFC;border:1px solid #E2E8F0;border-radius:12px;padding:20px;margin-bottom:20px;">
-          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;gap:12px;flex-wrap:wrap;">
             <div style="display:flex;align-items:center;gap:10px;">
-              <div style="width:36px;height:36px;border-radius:50%;background:#DCFCE7;color:#16A34A;display:flex;align-items:center;justify-content:center;">
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg>
+              <div id="verifIconWrap" style="width:36px;height:36px;border-radius:50%;background:#E2E8F0;color:#475569;display:flex;align-items:center;justify-content:center;flex-shrink:0;">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
               </div>
               <div>
                 <div id="verifTitle" style="font-weight:700;font-size:15px;color:#1E293B;">Account Status</div>
                 <div id="verifSubtitle" style="font-size:12.5px;color:#64748B;">Loaded from your live account record</div>
               </div>
             </div>
-            <span class="badge badge-info" id="verifStatusBadge">Checking...</span>
+            <span class="badge badge-neutral" id="verifStatusBadge">Checking...</span>
           </div>
           <div id="verifDetails" style="font-size:13px;color:#475569;line-height:1.6;border-top:1px solid #E2E8F0;padding-top:12px;">
             Verification details reflect your live account status in the database.
           </div>
         </div>
 
+        <div style="background:#EFF6FF;border:1px solid #BFDBFE;border-radius:10px;padding:14px 16px;margin-bottom:18px;font-size:12.5px;color:#1E3A8A;line-height:1.55;">
+          <div style="font-weight:700;margin-bottom:6px;">How Verification Works</div>
+          <ul style="margin:0;padding-left:18px;display:flex;flex-direction:column;gap:4px;">
+            <li><strong>Why verify:</strong> Verified accounts receive a Verified badge on listings and priority matching on assistance requests.</li>
+            <li><strong>Accepted documents:</strong> Valid government-issued ID, Barangay Certificate / Certificate of Indigency, or organizational proof.</li>
+            <li><strong>Formats &amp; limit:</strong> JPEG, PNG, WebP, or PDF up to 5 MB.</li>
+            <li><strong>Review process:</strong> Submitting a document sets your status to <em>Pending Review</em>. If an administrator approves it, your account becomes <em>Verified</em>; if rejected, you will see the reason above and can upload a corrected document.</li>
+            <li><strong>Privacy &amp; access:</strong> Uploaded verification documents are stored privately and are accessible only to authorized administrators for identity review. Status updates appear here and in Notifications.</li>
+          </ul>
+        </div>
+
         <div style="border:1px dashed #CBD5E1;border-radius:10px;padding:20px;text-align:center;">
-          <div style="font-size:14px;font-weight:600;color:#1E293B;margin-bottom:4px;">Need to update your verification documents?</div>
-          <p style="font-size:13px;color:#64748B;margin:0 0 12px;">If your residency or eligibility documentation changes, upload an updated file here.</p>
-          <input type="file" id="resubmitProofFile" style="display:none;" onchange="handleProofUpload(this)">
-          <button type="button" class="btn btn-outline btn-sm" onclick="document.getElementById('resubmitProofFile').click()">
-            Upload Updated Certificate / ID
+          <div id="verifUploadHeading" style="font-size:14px;font-weight:600;color:#1E293B;margin-bottom:4px;">Submit your verification document</div>
+          <p id="verifUploadSub" style="font-size:13px;color:#64748B;margin:0 0 12px;">Upload a clear photo or PDF of your valid ID or residency certificate (max 5 MB).</p>
+          <input type="file" id="resubmitProofFile" accept="image/jpeg,image/png,image/webp,application/pdf" style="display:none;" onchange="handleProofUpload(this)">
+          <button type="button" id="btnUploadVerificationDoc" class="btn btn-outline btn-sm" onclick="document.getElementById('resubmitProofFile').click()">
+            Upload Certificate / ID
           </button>
         </div>
       </section>
@@ -578,9 +607,12 @@
             <div class="form-group">
               <label class="form-label" for="prefDateFormat">Date Format</label>
               <select id="prefDateFormat" class="form-input">
-                <option value="MMM D, YYYY" selected>Oct 12, 2026</option>
-                <option value="YYYY-MM-DD">2026-10-12</option>
+                <option value="MMM D, YYYY">Month Day, Year (MMM D, YYYY)</option>
+                <option value="YYYY-MM-DD">ISO (YYYY-MM-DD)</option>
+                <option value="MM/DD/YYYY">MM/DD/YYYY</option>
+                <option value="DD/MM/YYYY">DD/MM/YYYY</option>
               </select>
+              <div id="dateFormatPreview" style="font-size:12px;color:#64748B;margin-top:6px;">Preview: —</div>
             </div>
           </div>
 
@@ -657,12 +689,81 @@
       const el = document.getElementById('section-' + s);
       const btn = document.getElementById('tab-btn-' + s);
       if (el) el.style.display = s === sectionId ? 'block' : 'none';
-      if (btn) btn.classList.toggle('is-active', s === sectionId);
+      if (btn) {
+        const active = s === sectionId;
+        btn.classList.toggle('is-active', active);
+        btn.setAttribute('aria-selected', active ? 'true' : 'false');
+        if (active && typeof btn.scrollIntoView === 'function') {
+          try { btn.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' }); } catch (e) {}
+        }
+      }
     });
+  }
+
+  (function initSettingsTabStrip() {
+    const strip = document.querySelector('.settings-nav-tabs');
+    if (!strip) return;
+    strip.addEventListener('wheel', function(e) {
+      if (strip.scrollWidth > strip.clientWidth && Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
+        e.preventDefault();
+        strip.scrollLeft += e.deltaY;
+      }
+    }, { passive: false });
+    const btns = Array.from(strip.querySelectorAll('.settings-tab-btn'));
+    strip.addEventListener('keydown', function(e) {
+      const idx = btns.indexOf(document.activeElement);
+      if (idx === -1) return;
+      let next = -1;
+      if (e.key === 'ArrowRight') next = (idx + 1) % btns.length;
+      else if (e.key === 'ArrowLeft') next = (idx - 1 + btns.length) % btns.length;
+      else if (e.key === 'Home') next = 0;
+      else if (e.key === 'End') next = btns.length - 1;
+      if (next !== -1) {
+        e.preventDefault();
+        btns[next].focus();
+        btns[next].click();
+      }
+    });
+  })();
+
+  let lastLoadedProfile = null;
+
+  function fmtProfileDate(val) {
+    if (!val) return '';
+    if (typeof window.icd_formatDate === 'function') return window.icd_formatDate(val);
+    return String(val).slice(0, 10);
+  }
+
+  function fmtProfileRole(role) {
+    if (typeof window.icd_formatRole === 'function') return window.icd_formatRole(role);
+    return String(role || 'Donor').replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
+  }
+
+  function updateRequesterCapabilityUI(canRequest) {
+    const enableBtn = document.getElementById('btnEnableRequester');
+    const goBtn     = document.getElementById('btnGoToRequests');
+    const reqBadge  = document.getElementById('requesterCapabilityBadge');
+    const pBadge    = document.getElementById('participationBadge');
+    const noteEl    = document.getElementById('requesterCapabilityNote');
+
+    if (canRequest) {
+      if (enableBtn) enableBtn.style.display = 'none';
+      if (goBtn)     goBtn.style.display = 'inline-flex';
+      if (reqBadge)  { reqBadge.className = 'badge badge-success'; reqBadge.textContent = 'Active'; }
+      if (pBadge)    pBadge.textContent = 'Donor & Requester';
+      if (noteEl)    noteEl.textContent = 'Your handover contact and location are complete. You can submit assistance requests at any time.';
+    } else {
+      if (enableBtn) enableBtn.style.display = 'inline-flex';
+      if (goBtn)     goBtn.style.display = 'none';
+      if (reqBadge)  { reqBadge.className = 'badge badge-warning'; reqBadge.textContent = 'Needs Setup'; }
+      if (pBadge)    pBadge.textContent = 'Donor';
+      if (noteEl)    noteEl.textContent = 'To enable assistance requests, provide an active mobile number, City/Municipality, and Barangay for handover coordination.';
+    }
   }
 
   function applyUserProfileToUI(p) {
     if (!p) return;
+    lastLoadedProfile = p;
     const fn = p.first_name || (p.name ? p.name.split(' ')[0] : '');
     const ln = p.last_name || (p.name ? p.name.split(' ').slice(1).join(' ') : '');
     const full = p.name || `${fn} ${ln}`.trim() || 'Community Member';
@@ -677,6 +778,18 @@
 
     if (document.getElementById('profileDisplayName')) document.getElementById('profileDisplayName').textContent = full;
     if (document.getElementById('profileAvatarBig')) document.getElementById('profileAvatarBig').textContent = ini;
+
+    const roleLabel = fmtProfileRole(p.role);
+    const memberSince = p.created_at ? fmtProfileDate(p.created_at) : 'Recently joined';
+    const metaEl = document.getElementById('profileMetaLine');
+    if (metaEl) {
+      metaEl.textContent = `Member since ${memberSince} · Role: ${roleLabel}`;
+    }
+
+    const canRequest = (p.capabilities && typeof p.capabilities.can_request === 'boolean')
+      ? p.capabilities.can_request
+      : Boolean(p.phone && p.city && p.barangay);
+    updateRequesterCapabilityUI(canRequest);
 
     const emailBadge = document.getElementById('profEmailBadge');
     if (emailBadge) {
@@ -695,6 +808,9 @@
     const verifTitle = document.getElementById('verifTitle');
     const verifSub   = document.getElementById('verifSubtitle');
     const verifDet   = document.getElementById('verifDetails');
+    const verifIcon  = document.getElementById('verifIconWrap');
+    const verifBtn   = document.getElementById('btnUploadVerificationDoc');
+    const verifUpHead = document.getElementById('verifUploadHeading');
     if (verifBadge) {
       const vs = (p.verification_status || 'unverified').toLowerCase();
       const vsMap = {
@@ -702,25 +818,45 @@
           badge: 'Verified',
           cls: 'badge badge-success',
           title: 'Account Verified',
-          sub: 'An administrator has reviewed and verified your account information.'
+          sub: 'An administrator has reviewed and verified your account information.',
+          iconBg: '#DCFCE7',
+          iconColor: '#16A34A',
+          iconSvg: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>',
+          btnText: 'Update Certificate / ID',
+          upHead: 'Need to update your verification documents?'
         },
         pending_review: {
           badge: 'Pending Review',
           cls: 'badge badge-warning',
           title: 'Verification Pending Review',
-          sub: 'Your account information is queued for administrator review.'
+          sub: 'Your verification document has been submitted and is queued for administrator review.',
+          iconBg: '#FEF3C7',
+          iconColor: '#D97706',
+          iconSvg: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>',
+          btnText: 'Update Certificate / ID',
+          upHead: 'Need to replace your submitted document?'
         },
         rejected: {
           badge: 'Rejected',
           cls: 'badge badge-danger',
           title: 'Verification Not Approved',
-          sub: p.verification_reason ? ('Reason: ' + p.verification_reason) : 'Please review your account details or contact support.'
+          sub: p.verification_reason ? ('Reason: ' + p.verification_reason) : 'Your previous submission was not approved. Please upload a clearer document.',
+          iconBg: '#FEE2E2',
+          iconColor: '#DC2626',
+          iconSvg: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>',
+          btnText: 'Update Certificate / ID',
+          upHead: 'Resubmit your verification document'
         },
         unverified: {
           badge: 'Unverified',
           cls: 'badge badge-neutral',
           title: 'Account Unverified',
-          sub: 'Your account has not yet been reviewed for a Verified badge. You can still participate in community listings.'
+          sub: 'Your account has not yet submitted verification documents. You can still browse and offer community listings.',
+          iconBg: '#F1F5F9',
+          iconColor: '#64748B',
+          iconSvg: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>',
+          btnText: 'Upload Certificate / ID',
+          upHead: 'Submit your verification document'
         }
       };
       const cfg = vsMap[vs] || vsMap.unverified;
@@ -728,9 +864,17 @@
       verifBadge.className = cfg.cls;
       if (verifTitle) verifTitle.textContent = cfg.title;
       if (verifSub)   verifSub.textContent = cfg.sub;
-      if (verifDet && p.role) {
-        const verifAt = p.verified_at ? (' • Reviewed: ' + String(p.verified_at).slice(0, 10)) : '';
-        verifDet.textContent = 'Account Role: ' + String(p.role).replace(/_/g, ' ').toUpperCase() + (p.created_at ? ' • Member since ' + String(p.created_at).slice(0, 10) : '') + verifAt;
+      if (verifIcon) {
+        verifIcon.style.background = cfg.iconBg;
+        verifIcon.style.color = cfg.iconColor;
+        verifIcon.innerHTML = cfg.iconSvg;
+      }
+      if (verifBtn) verifBtn.textContent = cfg.btnText;
+      if (verifUpHead) verifUpHead.textContent = cfg.upHead;
+      if (verifDet) {
+        const verifAt = p.verified_at ? (' • Reviewed: ' + fmtProfileDate(p.verified_at)) : '';
+        const memSince = p.created_at ? (' • Member since ' + fmtProfileDate(p.created_at)) : '';
+        verifDet.textContent = 'Account Role: ' + fmtProfileRole(p.role) + memSince + verifAt;
       }
     }
 
@@ -1052,18 +1196,94 @@
     }
   });
 
-  // Locale Form
+  // Locale Form & Date Format Preference
+  function updateDateFormatPreview(fmt) {
+    const prev = document.getElementById('dateFormatPreview');
+    if (!prev) return;
+    const sampleDate = (lastLoadedProfile && lastLoadedProfile.created_at) ? new Date(lastLoadedProfile.created_at) : new Date();
+    const formatted = typeof window.icd_formatDate === 'function'
+      ? window.icd_formatDate(sampleDate, fmt)
+      : sampleDate.toLocaleDateString('en-PH');
+    prev.textContent = 'Preview: ' + formatted;
+  }
+
+  (function initDateFormatPref() {
+    const sel = document.getElementById('prefDateFormat');
+    if (!sel) return;
+    try {
+      const saved = localStorage.getItem('icd_date_format');
+      if (saved && Array.from(sel.options).some(o => o.value === saved)) {
+        sel.value = saved;
+      }
+    } catch (e) {}
+    updateDateFormatPreview(sel.value);
+    sel.addEventListener('change', function() {
+      updateDateFormatPreview(this.value);
+    });
+  })();
+
   document.getElementById('localeForm').addEventListener('submit', function(e) {
     e.preventDefault();
+    const sel = document.getElementById('prefDateFormat');
+    const fmt = sel ? sel.value : 'MMM D, YYYY';
+    try { localStorage.setItem('icd_date_format', fmt); } catch (err) {}
+    updateDateFormatPreview(fmt);
+    if (lastLoadedProfile) applyUserProfileToUI(lastLoadedProfile);
     if (window.showPortalFlash) {
       window.showPortalFlash('success', 'Language and regional preferences saved.');
     }
   });
 
-  function handleProofUpload(input) {
-    if (input.files && input.files[0]) {
-      if (window.showPortalFlash) {
-        window.showPortalFlash('success', 'Updated document uploaded: ' + input.files[0].name + '. Verification coordinator notified.');
+  async function handleProofUpload(input) {
+    const file = input && input.files && input.files[0];
+    if (!file) return;
+    const allowed = ['image/jpeg', 'image/png', 'image/webp', 'application/pdf'];
+    if (!allowed.includes(file.type)) {
+      if (window.showPortalFlash) window.showPortalFlash('error', 'Unsupported format. Please upload a JPEG, PNG, WebP, or PDF file.');
+      input.value = '';
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      if (window.showPortalFlash) window.showPortalFlash('error', 'Verification document must be 5 MB or smaller.');
+      input.value = '';
+      return;
+    }
+    const btn = document.getElementById('btnUploadVerificationDoc');
+    const origText = btn ? btn.textContent : 'Upload Certificate / ID';
+    if (btn) { btn.disabled = true; btn.textContent = 'Uploading...'; }
+
+    try {
+      const fd = new FormData();
+      fd.append('action', 'upload_verification');
+      fd.append('verification_doc', file, file.name);
+      let res;
+      if (typeof window.fetchWithAuth === 'function') {
+        res = await window.fetchWithAuth('/actions/user_profile.php', { method: 'POST', body: fd });
+      } else {
+        const actionsBase = resolveActionsBase();
+        const headers = { 'Accept': 'application/json' };
+        try { const tok = localStorage.getItem('icd_token'); if (tok) headers['Authorization'] = 'Bearer ' + tok; } catch (e) {}
+        res = await fetch(actionsBase + '/actions/user_profile.php', { method: 'POST', credentials: 'include', headers, body: fd });
+      }
+      const data = await res.json().catch(() => null);
+      if (!res.ok || !data || !data.success) {
+        throw new Error((data && data.message) || 'Failed to upload verification document.');
+      }
+      if (lastLoadedProfile) {
+        lastLoadedProfile.verification_status = 'pending_review';
+        lastLoadedProfile.verification_reason = null;
+        applyUserProfileToUI(lastLoadedProfile);
+      }
+      if (window.showPortalFlash) window.showPortalFlash('success', data.message || 'Verification document uploaded.');
+    } catch (err) {
+      if (window.showPortalFlash) window.showPortalFlash('error', (err && err.message) || 'Could not upload verification document.');
+    } finally {
+      input.value = '';
+      if (btn) {
+        btn.disabled = false;
+        btn.textContent = (lastLoadedProfile && lastLoadedProfile.verification_status && lastLoadedProfile.verification_status !== 'unverified')
+          ? 'Update Certificate / ID'
+          : origText;
       }
     }
   }
@@ -1241,10 +1461,7 @@
           localStorage.setItem('icd_user', JSON.stringify(u));
         } catch (err) {}
 
-        const badge = document.getElementById('requesterCapabilityBadge');
-        if (badge) { badge.className = 'badge badge-success'; badge.textContent = 'Active'; }
-        const pBadge = document.getElementById('participationBadge');
-        if (pBadge) pBadge.textContent = 'Donor & Requester';
+        updateRequesterCapabilityUI(true);
         closeRequesterOnboardModal();
         if (window.showPortalFlash) window.showPortalFlash('success', data.message);
       } catch (err) {
@@ -1285,14 +1502,30 @@
       });
     }
 
-    async function authHeaders(extra = {}) {
+    async function authHeaders(extra = {}, forceCsrfRefresh = false) {
       const h = { 'Accept': 'application/json', ...extra };
       try { const tok = localStorage.getItem('icd_token'); if (tok) h['Authorization'] = 'Bearer ' + tok; } catch (e) {}
       try {
-        const csrf = window.icd_ensureCsrfToken ? await window.icd_ensureCsrfToken() : null;
+        let csrf = null;
+        if (typeof window.icd_ensureCsrfToken === 'function') {
+          csrf = await window.icd_ensureCsrfToken(forceCsrfRefresh);
+        } else {
+          const r = await fetch(actionsBase + '/actions/csrf_token.php', { credentials: 'include' });
+          const d = await r.json().catch(() => null);
+          if (d && d.csrf_token) csrf = d.csrf_token;
+        }
         if (csrf) h['X-CSRF-Token'] = csrf;
       } catch (e) {}
       return h;
+    }
+
+    async function avatarPost(url, makeInit) {
+      let res = await fetch(url, makeInit(await authHeaders()));
+      if (res.status === 403) {
+        const refreshed = await authHeaders({}, true);
+        res = await fetch(url, makeInit(refreshed));
+      }
+      return res;
     }
 
     async function loadAvatar() {
@@ -1338,6 +1571,7 @@
           if (window.showPortalFlash) window.showPortalFlash('error', 'Profile photo must be 5 MB or smaller.');
           this.value = ''; return;
         }
+        const origBtnText = upBtn ? upBtn.textContent : 'Upload Photo';
         if (upBtn) { upBtn.disabled = true; upBtn.textContent = 'Uploading...'; }
         try {
           const cropped = await cropSquareToBlob(f);
@@ -1345,33 +1579,38 @@
           fd.append('action', 'upload');
           fd.append('avatar', cropped, 'avatar.jpg');
           fd.append('is_public', visCb && visCb.checked ? '1' : '0');
-          const res = await fetch(actionsBase + '/actions/user_avatar.php', {
-            method: 'POST', credentials: 'include', headers: await authHeaders(), body: fd
-          });
+          const res = await avatarPost(actionsBase + '/actions/user_avatar.php', (hdrs) => ({
+            method: 'POST', credentials: 'include', headers: hdrs, body: fd
+          }));
           const d = await res.json().catch(() => null);
           if (!res.ok || !d || !d.success) throw new Error((d && d.message) || 'Upload failed.');
           renderAvatarPreview(d.data_uri);
+          if (typeof window.icd_invalidateAvatarCache === 'function') window.icd_invalidateAvatarCache();
           if (window.showPortalFlash) window.showPortalFlash('success', d.message);
         } catch (err) {
           if (window.showPortalFlash) window.showPortalFlash('error', err.message || 'Could not upload photo.');
         } finally {
           this.value = '';
-          if (upBtn) upBtn.disabled = false;
+          if (upBtn) {
+            upBtn.disabled = false;
+            upBtn.textContent = origBtnText;
+          }
         }
       });
     }
 
     window.removeUserAvatar = async function () {
       try {
-        const res = await fetch(actionsBase + '/actions/user_avatar.php', {
+        const res = await avatarPost(actionsBase + '/actions/user_avatar.php', (hdrs) => ({
           method: 'POST',
           credentials: 'include',
-          headers: await authHeaders({ 'Content-Type': 'application/json' }),
+          headers: Object.assign({ 'Content-Type': 'application/json' }, hdrs),
           body: JSON.stringify({ action: 'remove' })
-        });
+        }));
         const d = await res.json().catch(() => null);
         if (!res.ok || !d || !d.success) throw new Error((d && d.message) || 'Failed to remove photo.');
         renderAvatarPreview(null);
+        if (typeof window.icd_invalidateAvatarCache === 'function') window.icd_invalidateAvatarCache();
         if (window.showPortalFlash) window.showPortalFlash('success', 'Profile photo removed.');
       } catch (err) {
         if (window.showPortalFlash) window.showPortalFlash('error', err.message);
@@ -1380,15 +1619,23 @@
 
     window.toggleUserAvatarVisibility = async function (pub) {
       try {
-        const res = await fetch(actionsBase + '/actions/user_avatar.php', {
+        const res = await avatarPost(actionsBase + '/actions/user_avatar.php', (hdrs) => ({
           method: 'POST',
           credentials: 'include',
-          headers: await authHeaders({ 'Content-Type': 'application/json' }),
+          headers: Object.assign({ 'Content-Type': 'application/json' }, hdrs),
           body: JSON.stringify({ action: 'set_visibility', is_public: pub ? 1 : 0 })
-        });
+        }));
         const d = await res.json().catch(() => null);
-        if (d && d.success && window.showPortalFlash) window.showPortalFlash('success', d.message);
-      } catch (e) {}
+        if (!res.ok || !d || !d.success) {
+          if (visCb) visCb.checked = !pub;
+          if (window.showPortalFlash) window.showPortalFlash('error', (d && d.message) || 'Failed to update photo visibility.');
+          return;
+        }
+        if (window.showPortalFlash) window.showPortalFlash('success', d.message);
+      } catch (e) {
+        if (visCb) visCb.checked = !pub;
+        if (window.showPortalFlash) window.showPortalFlash('error', 'Network error updating photo visibility.');
+      }
     };
 
     document.addEventListener('DOMContentLoaded', loadAvatar);

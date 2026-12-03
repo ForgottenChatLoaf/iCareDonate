@@ -185,6 +185,12 @@ if ($uploadedFile && is_array($uploadedFile) && !empty($uploadedFile['name'])) {
             exit;
         }
 
+        if (preg_match('/\.(php|phtml|phar|exe|sh|bat|cmd|js|html?|svg)\./i', (string)$uploadedFile['name'])) {
+            http_response_code(422);
+            echo json_encode(['success' => false, 'message' => 'Invalid photo filename. Double extensions are not permitted.']);
+            exit;
+        }
+
         // Verify MIME type using finfo (not extension alone)
         $finfo = finfo_open(FILEINFO_MIME_TYPE);
         $mime = finfo_file($finfo, $uploadedFile['tmp_name']);
@@ -194,6 +200,13 @@ if ($uploadedFile && is_array($uploadedFile) && !empty($uploadedFile['name'])) {
         if (!in_array($mime, $allowedMimes, true)) {
             http_response_code(422);
             echo json_encode(['success' => false, 'message' => 'Invalid file format. Please upload a JPG, PNG, or WEBP image.']);
+            exit;
+        }
+
+        $imgInfo = @getimagesize($uploadedFile['tmp_name']);
+        if ($imgInfo === false || empty($imgInfo[0]) || empty($imgInfo[1]) || $imgInfo[0] > 8000 || $imgInfo[1] > 8000) {
+            http_response_code(422);
+            echo json_encode(['success' => false, 'message' => 'Uploaded image is invalid, corrupted, or exceeds 8000x8000px.']);
             exit;
         }
 

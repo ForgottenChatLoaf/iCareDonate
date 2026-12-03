@@ -276,10 +276,10 @@
                 <label for="warning-input" style="display:block;font-size:12.5px;font-weight:600;color:#1E293B;margin-bottom:6px;">
                   Formal Warning Reason <span style="color:#DC2626;">*</span>
                 </label>
-                <textarea id="warning-input" class="form-input" rows="2" maxlength="400" placeholder="Describe the policy warning clearly (min 5 characters)..." style="width:100%;font-size:13px;padding:8px 12px;box-sizing:border-box;" required></textarea>
+                <textarea id="warning-input" class="form-input" rows="2" maxlength="400" placeholder="Describe the policy warning clearly (min 10 characters)..." style="width:100%;font-size:13px;padding:8px 12px;box-sizing:border-box;" required></textarea>
                 <span class="admin-field-help">Sent as an official warning notice and recorded in the audit log.</span>
                 <div id="warning-err" class="admin-field-error" role="alert"></div>
-                <button type="submit" id="btn-issue-warning" class="btn btn-outline" style="margin-top:10px;width:100%;font-size:12.5px;padding:8px 14px;color:#92400E;border-color:#FCD34D;background:#FFFBEB;">
+                <button type="submit" id="btn-issue-warning" class="btn btn-outline" style="margin-top:10px;width:100%;font-size:12.5px;padding:8px 14px;border-radius:8px;color:#92400E;border-color:#FCD34D;background:#FFFBEB;">
                   Issue Warning
                 </button>
               </form>
@@ -290,11 +290,11 @@
                 <p style="font-size:12px;color:#7F1D1D;margin:0 0 12px;line-height:1.45;">
                   Suspending or banning this account will archive all of its active donations. Reactivating the account does not republish them.
                 </p>
-                <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
-                  <button type="button" class="btn btn-outline" style="font-size:12.5px;padding:8px 10px;color:#DC2626;border-color:#FCA5A5;background:#fff;" onclick="openSuspendModal()">
+                <div style="display:flex;flex-wrap:wrap;gap:8px;">
+                  <button type="button" class="btn btn-outline" style="flex:1 1 120px;border-radius:8px;justify-content:center;white-space:nowrap;font-size:12.5px;padding:8px 12px;color:#DC2626;border-color:#FCA5A5;background:#fff;" onclick="openSuspendModal()">
                     Suspend Account
                   </button>
-                  <button type="button" class="btn" style="font-size:12.5px;padding:8px 10px;background:#1E293B;color:#fff;border:1px solid #1E293B;" onclick="openBanModal()">
+                  <button type="button" class="btn" style="flex:1 1 120px;border-radius:8px;justify-content:center;white-space:nowrap;font-size:12.5px;padding:8px 12px;background:#1E293B;color:#fff;border:1px solid #1E293B;" onclick="openBanModal()">
                     Permanent Ban
                   </button>
                 </div>
@@ -571,7 +571,7 @@
       badge.className = 'badge badge-success';
       badge.textContent = 'Active';
       noteBox.style.display = 'none';
-      activeActions.style.display = 'flex';
+      activeActions.style.display = 'block';
       reactivateActions.style.display = 'none';
     } else if (uStatus === 'suspended') {
       badge.className = 'badge badge-warning';
@@ -591,7 +591,7 @@
       badge.className = 'badge badge-neutral';
       badge.textContent = 'Pending Verification';
       noteBox.style.display = 'none';
-      activeActions.style.display = 'flex';
+      activeActions.style.display = 'block';
       reactivateActions.style.display = 'none';
     }
   }

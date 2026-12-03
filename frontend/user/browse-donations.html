@@ -131,16 +131,16 @@
   <div class="sidebar-backdrop" id="sidebarBackdrop"></div>
 
   <div class="user-main">
-        <header class="user-topbar">
-      <div style="display:flex;align-items:center;gap:10px;">
+        <header class="user-topbar browse-topbar">
+      <div class="browse-topbar-left" style="display:flex;align-items:center;gap:10px;">
         <button type="button" class="user-sidebar-toggle" id="userSidebarToggle" aria-label="Toggle navigation" aria-expanded="false">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
         </button>
-        <h1 style="font-size:20px;font-weight:700;color:var(--text, #1E293B);margin:0;">Browse Available Donations</h1>
+        <h1 class="browse-topbar-title" style="font-size:20px;font-weight:700;color:var(--text, #1E293B);margin:0;">Browse Available Donations</h1>
       </div>
 
-      <div style="display:flex;align-items:center;gap:12px;">
-        <a href="offer-donation.html" class="btn btn-primary" style="font-size:13.5px;padding:8px 16px;">+ Post New Donation</a>
+      <div class="browse-topbar-actions" style="display:flex;align-items:center;gap:12px;">
+        <a href="offer-donation.html" class="btn btn-primary browse-post-btn" style="font-size:13.5px;padding:8px 16px;">+ Post New Donation</a>
         <div class="topbar-dropdown-wrap">
           <button type="button" class="admin-user-btn" id="topbarUserMenuBtn" aria-haspopup="true" aria-expanded="false">
             <span class="user-avatar-circle" id="topbarUserInitials">&nbsp;</span>
@@ -166,27 +166,27 @@
       </div>
     </header>
 
-    <div class="user-content" style="padding:28px 32px;">
+    <div class="user-content browse-user-content" style="padding:28px 32px;">
 
       <!-- Header Banner & Guidance -->
-      <div class="card" style="padding:18px 24px;border-radius:var(--radius-lg, 12px);border:1px solid var(--border, #E2E8F0);margin-bottom:20px;background:#fff;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;">
-        <div>
+      <div class="card browse-intro-card" style="padding:18px 24px;border-radius:var(--radius-lg, 12px);border:1px solid var(--border, #E2E8F0);margin-bottom:20px;background:#fff;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;">
+        <div class="browse-intro-copy">
           <h2 style="font-size:17px;font-weight:700;color:var(--text, #1E293B);margin:0 0 4px;">Available Essential Resources</h2>
           <p style="margin:0;font-size:13.5px;color:#64748B;">Browse verified surplus goods donated by generous community partners and individuals.</p>
         </div>
-        <a href="request-donation.html" class="btn btn-outline" style="font-size:13px;padding:8px 16px;">Apply for Assistance</a>
+        <a href="request-donation.html" class="btn btn-outline browse-assist-btn" style="font-size:13px;padding:8px 16px;">Apply for Assistance</a>
       </div>
 
       <!-- Search & Filters -->
-      <div class="card" style="padding:18px 24px;border-radius:var(--radius-lg, 12px);border:1px solid var(--border, #E2E8F0);margin-bottom:24px;">
-        <div style="display:flex;gap:12px;flex-wrap:wrap;align-items:center;">
-          <div style="flex:1;min-width:220px;position:relative;">
-            <input type="text" id="browse-search" class="form-input" placeholder="Search by title, donor, location..." style="padding-left:36px;">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="position:absolute;left:12px;top:50%;transform:translateY(-50%);color:#94A3B8;"><circle cx="11" cy="11" r="8"/><line x1="21" x2="16.65" y1="21" y2="16.65"/></svg>
+      <div class="card browse-filters-card" style="padding:18px 24px;border-radius:var(--radius-lg, 12px);border:1px solid var(--border, #E2E8F0);margin-bottom:24px;">
+        <div class="browse-filters-grid" style="display:flex;gap:12px;flex-wrap:wrap;align-items:center;">
+          <div class="browse-filter-search" style="flex:1;min-width:220px;position:relative;">
+            <input type="text" id="browse-search" class="form-input" placeholder="Search by title, donor, location..." aria-label="Search donations" style="padding-left:36px;">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" style="position:absolute;left:12px;top:50%;transform:translateY(-50%);color:#94A3B8;pointer-events:none;"><circle cx="11" cy="11" r="8"/><line x1="21" x2="16.65" y1="21" y2="16.65"/></svg>
           </div>
 
-          <div style="min-width:170px;">
-            <select id="browse-category" class="portal-select portal-filter-select">
+          <div class="browse-filter-category" style="min-width:170px;">
+            <select id="browse-category" class="portal-select portal-filter-select" aria-label="Filter by category">
               <option value="0">All Categories</option>
               <option value="1">Food &amp; Groceries</option>
               <option value="2">School Supplies</option>
@@ -198,8 +198,8 @@
             </select>
           </div>
 
-          <div style="min-width:145px;">
-            <select id="browse-condition" class="portal-select portal-filter-select">
+          <div class="browse-filter-condition" style="min-width:145px;">
+            <select id="browse-condition" class="portal-select portal-filter-select" aria-label="Filter by condition">
               <option value="all">Any Condition</option>
               <option value="new">Brand New</option>
               <option value="like_new">Like New</option>
@@ -208,14 +208,14 @@
             </select>
           </div>
 
-          <div style="min-width:145px;">
-            <select id="browse-sort" class="portal-select portal-filter-select">
+          <div class="browse-filter-sort" style="min-width:145px;">
+            <select id="browse-sort" class="portal-select portal-filter-select" aria-label="Sort donations">
               <option value="newest">Sort: Newest</option>
               <option value="quantity">Sort: Highest Qty</option>
             </select>
           </div>
 
-          <div style="display:inline-flex;gap:8px;">
+          <div class="browse-filter-actions" style="display:inline-flex;gap:8px;">
             <button type="button" id="browse-filter-btn" class="btn btn-primary" style="height:38px;padding:0 16px;font-size:13px;">
               Filter
             </button>
@@ -227,8 +227,8 @@
       </div>
 
       <!-- Donations Grid -->
-      <div id="browse-donations-grid" style="display:grid;grid-template-columns:repeat(auto-fill, minmax(290px, 1fr));gap:20px;">
-        <!-- Dynamically rendered via MockStore -->
+      <div id="browse-donations-grid" class="browse-donations-grid" aria-live="polite" style="display:grid;grid-template-columns:repeat(auto-fill, minmax(290px, 1fr));gap:20px;">
+        <!-- Dynamically rendered from user_donations.php -->
       </div>
 
     </div>
@@ -354,6 +354,274 @@
 </div>
 
 <style>
+  .browse-card {
+    border-radius: 12px;
+    overflow: hidden;
+    border: 1px solid var(--border, #E2E8F0);
+    display: flex;
+    flex-direction: column;
+    background: #fff;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+    min-width: 0;
+  }
+
+  .browse-card-media {
+    display: block;
+    height: 170px;
+    background: #F1F5F9;
+    position: relative;
+    overflow: hidden;
+    text-decoration: none;
+  }
+
+  .browse-card-media img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+  }
+
+  .browse-card-body {
+    padding: 18px;
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-width: 0;
+  }
+
+  .browse-card-title a {
+    color: inherit;
+    text-decoration: none;
+    overflow-wrap: anywhere;
+  }
+
+  .browse-card-title a:hover {
+    color: var(--cobalt, #1F4FA3);
+    text-decoration: underline;
+  }
+
+  /* Skeleton loading cards */
+  .browse-skeleton-card {
+    border-radius: 12px;
+    overflow: hidden;
+    border: 1px solid var(--border, #E2E8F0);
+    background: #fff;
+    display: flex;
+    flex-direction: column;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+  }
+
+  .browse-skeleton-shimmer {
+    background: linear-gradient(90deg, #EEF2F7 25%, #F8FAFC 50%, #EEF2F7 75%);
+    background-size: 200% 100%;
+    animation: browseSkeletonPulse 1.5s ease-in-out infinite;
+  }
+
+  .browse-skeleton-media {
+    height: 170px;
+    width: 100%;
+  }
+
+  .browse-skeleton-body {
+    padding: 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    flex: 1;
+  }
+
+  .browse-skeleton-line {
+    border-radius: 6px;
+    height: 12px;
+  }
+
+  .browse-skeleton-pill {
+    width: 96px;
+    height: 20px;
+    border-radius: 999px;
+  }
+
+  .browse-skeleton-title {
+    width: 78%;
+    height: 18px;
+    border-radius: 6px;
+  }
+
+  .browse-skeleton-meta {
+    background: #F8FAFC;
+    border-radius: 8px;
+    padding: 10px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-top: 4px;
+    margin-bottom: 6px;
+  }
+
+  .browse-skeleton-btn {
+    height: 38px;
+    border-radius: 8px;
+    width: 100%;
+    margin-top: auto;
+  }
+
+  @keyframes browseSkeletonPulse {
+    0% { background-position: 200% 0; }
+    100% { background-position: -200% 0; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .browse-skeleton-shimmer {
+      animation: none;
+      background: #EEF2F7;
+    }
+  }
+
+  /* Tablet adjustments */
+  @media (max-width: 1024px) {
+    .browse-donations-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+      gap: 16px !important;
+    }
+  }
+
+  /* Mobile responsive layout */
+  @media (max-width: 768px) {
+    .browse-topbar {
+      height: auto !important;
+      min-height: 56px;
+      flex-wrap: wrap;
+      padding: 10px 14px !important;
+      gap: 8px 10px !important;
+      align-items: center;
+    }
+
+    .browse-topbar-left,
+    .browse-topbar-actions {
+      display: contents !important;
+    }
+
+    .browse-topbar .user-sidebar-toggle {
+      order: 1;
+    }
+
+    .browse-topbar .topbar-dropdown-wrap {
+      order: 2;
+      margin-left: auto;
+    }
+
+    .browse-topbar-title {
+      order: 3;
+      flex: 1 0 100%;
+      font-size: 18px !important;
+      line-height: 1.25 !important;
+      margin-top: 2px !important;
+    }
+
+    .browse-post-btn {
+      order: 4;
+      width: 100%;
+      justify-content: center;
+      text-align: center;
+      min-height: 40px;
+      padding: 8px 14px !important;
+      box-sizing: border-box;
+    }
+
+    .browse-intro-card {
+      padding: 14px 16px !important;
+      margin-bottom: 14px !important;
+      flex-direction: column !important;
+      align-items: stretch !important;
+      gap: 10px !important;
+    }
+
+    .browse-intro-card h2 {
+      font-size: 15.5px !important;
+      margin-bottom: 4px !important;
+    }
+
+    .browse-intro-card p {
+      font-size: 13px !important;
+      line-height: 1.4;
+    }
+
+    .browse-assist-btn {
+      width: 100%;
+      text-align: center;
+      justify-content: center;
+      box-sizing: border-box;
+    }
+
+    .browse-filters-card {
+      padding: 14px !important;
+      margin-bottom: 16px !important;
+    }
+
+    .browse-filters-grid {
+      display: grid !important;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) !important;
+      gap: 10px !important;
+      align-items: stretch !important;
+    }
+
+    .browse-filter-search {
+      grid-column: 1 / -1;
+      min-width: 0 !important;
+      width: 100%;
+    }
+
+    .browse-filter-category,
+    .browse-filter-condition {
+      grid-column: span 1;
+      min-width: 0 !important;
+      width: 100%;
+    }
+
+    .browse-filter-sort {
+      grid-column: 1 / -1;
+      min-width: 0 !important;
+      width: 100%;
+    }
+
+    .browse-filters-grid .form-input,
+    .browse-filters-grid .portal-select {
+      width: 100% !important;
+      min-width: 0 !important;
+      min-height: 42px;
+      box-sizing: border-box;
+    }
+
+    .browse-filter-actions {
+      grid-column: 1 / -1;
+      display: grid !important;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      gap: 8px !important;
+      width: 100%;
+    }
+
+    .browse-filter-actions .btn {
+      width: 100%;
+      height: 42px !important;
+      justify-content: center;
+    }
+
+    .browse-donations-grid {
+      grid-template-columns: minmax(0, 1fr) !important;
+      gap: 14px !important;
+    }
+
+    .browse-card-media,
+    .browse-skeleton-media {
+      height: 160px;
+    }
+
+    .browse-card-body,
+    .browse-skeleton-body {
+      padding: 14px 16px;
+    }
+  }
+
   @media (max-width: 680px) {
     #modalGridWrap {
       grid-template-columns: 1fr !important;
@@ -361,11 +629,102 @@
   }
 </style>
 
-<script src="../js/user-portal.js?v=ux3"></script>
+<script src="../js/user-portal.js?v=ux4"></script>
 <script>
   let activeBrowseItems = [];
   let browseAbortController = null;
   let browseDebounceTimer = null;
+  let browseRequestId = 0;
+
+  function safeEscapeHtml(value) {
+    if (typeof window.escapeHtml === 'function') {
+      return window.escapeHtml(value);
+    }
+    if (value === null || value === undefined) return '';
+    return String(value)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  function renderBrowseSkeletons(count = 6) {
+    return Array.from({ length: count }, () => `
+      <div class="browse-skeleton-card" aria-hidden="true">
+        <div class="browse-skeleton-media browse-skeleton-shimmer"></div>
+        <div class="browse-skeleton-body">
+          <div class="browse-skeleton-pill browse-skeleton-shimmer"></div>
+          <div class="browse-skeleton-title browse-skeleton-shimmer"></div>
+          <div class="browse-skeleton-line browse-skeleton-shimmer" style="width:94%;"></div>
+          <div class="browse-skeleton-line browse-skeleton-shimmer" style="width:72%;"></div>
+          <div class="browse-skeleton-meta">
+            <div class="browse-skeleton-line browse-skeleton-shimmer" style="width:65%;height:11px;"></div>
+            <div class="browse-skeleton-line browse-skeleton-shimmer" style="width:55%;height:11px;"></div>
+            <div class="browse-skeleton-line browse-skeleton-shimmer" style="width:78%;height:11px;"></div>
+          </div>
+          <div class="browse-skeleton-btn browse-skeleton-shimmer"></div>
+        </div>
+      </div>
+    `).join('');
+  }
+
+  function renderBrowseError(container, title, detail, isAuth) {
+    const safeTitle = safeEscapeHtml(title);
+    const safeDetail = safeEscapeHtml(detail);
+    container.innerHTML = `
+      <div style="grid-column: 1 / -1; background: #FEF2F2; padding: 36px 24px; text-align: center; border-radius: 12px; border: 1px solid #FECACA;">
+        <h3 style="font-size: 16px; font-weight: 700; color: #DC2626; margin: 0 0 6px;">${safeTitle}</h3>
+        <p style="color: #991B1B; font-size: 13px; margin: 0 0 14px;">${safeDetail}</p>
+        ${isAuth
+          ? '<a href="../login.html" class="btn btn-primary" style="font-size: 12.5px; padding: 8px 18px;">Log In</a>'
+          : '<button type="button" id="browse-retry-btn" class="btn btn-primary" style="font-size: 12.5px; padding: 8px 18px;">Retry</button>'}
+      </div>
+    `;
+    const retryBtn = document.getElementById('browse-retry-btn');
+    if (retryBtn) {
+      retryBtn.addEventListener('click', renderBrowseDonations);
+    }
+  }
+
+  function renderBrowseEmpty(container, hasActiveFilters) {
+    if (hasActiveFilters) {
+      container.innerHTML = `
+        <div style="grid-column: 1 / -1; background: #fff; padding: 40px 24px; text-align: center; border-radius: 12px; border: 1px solid var(--border, #E2E8F0);">
+          <div style="width: 48px; height: 48px; border-radius: 50%; background: #F1F5F9; display: flex; align-items: center; justify-content: center; margin: 0 auto 14px; color: #64748B;">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" x2="16.65" y1="21" y2="16.65"/></svg>
+          </div>
+          <h3 style="font-size: 17px; font-weight: 700; margin-bottom: 6px; color: var(--color-text, #1E293B);">No donations match your filters</h3>
+          <p style="color: #64748B; font-size: 13.5px; margin: 0 0 16px;">Try clearing your search or selecting a different category or condition.</p>
+          <button type="button" id="browse-empty-reset-btn" class="btn btn-outline" style="font-size: 13px; padding: 8px 18px;">Reset Filters</button>
+        </div>
+      `;
+      const emptyResetBtn = document.getElementById('browse-empty-reset-btn');
+      if (emptyResetBtn) {
+        emptyResetBtn.addEventListener('click', resetBrowseFilters);
+      }
+      return;
+    }
+
+    container.innerHTML = `
+      <div style="grid-column: 1 / -1; background: #fff; padding: 40px 24px; text-align: center; border-radius: 12px; border: 1px solid var(--border, #E2E8F0);">
+        <div style="width: 48px; height: 48px; border-radius: 50%; background: #F1F5F9; display: flex; align-items: center; justify-content: center; margin: 0 auto 14px; color: #64748B;">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 12 20 22 4 22 4 12"/><rect width="20" height="5" x="2" y="7"/><line x1="12" x2="12" y1="22" y2="7"/></svg>
+        </div>
+        <h3 style="font-size: 17px; font-weight: 700; margin-bottom: 6px; color: var(--color-text, #1E293B);">No available donations right now</h3>
+        <p style="color: #64748B; font-size: 13.5px; margin: 0 0 16px;">There are currently no verified donations available to claim. Check back soon or list a new donation.</p>
+        <a href="offer-donation.html" class="btn btn-primary" style="font-size: 13px; padding: 8px 18px;">Post a Donation</a>
+      </div>
+    `;
+  }
+
+  function resetBrowseFilters() {
+    if (document.getElementById('browse-search')) document.getElementById('browse-search').value = '';
+    if (document.getElementById('browse-category')) document.getElementById('browse-category').value = '0';
+    if (document.getElementById('browse-condition')) document.getElementById('browse-condition').value = 'all';
+    if (document.getElementById('browse-sort')) document.getElementById('browse-sort').value = 'newest';
+    renderBrowseDonations();
+  }
 
   async function renderBrowseDonations() {
     const query = (document.getElementById('browse-search')?.value || '').trim();
@@ -380,16 +739,13 @@
       try { browseAbortController.abort(); } catch (e) {}
     }
 
-    container.innerHTML = `
-      <div style="grid-column: 1 / -1; padding: 48px 24px; text-align: center; color: var(--color-text-muted, #64748B);">
-        <div style="width: 28px; height: 28px; border: 3px solid #E2E8F0; border-top-color: #1F4FA3; border-radius: 50%; margin: 0 auto 12px; animation: spin 0.8s linear infinite;"></div>
-        <div style="font-size: 14px; font-weight: 600;">Loading verified community donations...</div>
-      </div>
-    `;
-
+    const reqId = ++browseRequestId;
     const controller = new AbortController();
     browseAbortController = controller;
     const timeoutId = setTimeout(() => controller.abort(), 30000);
+
+    container.setAttribute('aria-busy', 'true');
+    container.innerHTML = renderBrowseSkeletons(6);
 
     try {
       const actionsBase = (typeof window.icd_actionsBase === 'function' ? window.icd_actionsBase() : '');
@@ -414,16 +770,21 @@
           signal: controller.signal
         });
       }
-      clearTimeout(timeoutId);
 
       const data = await res.json().catch(() => null);
+      if (reqId !== browseRequestId) return;
+
       if (!res.ok || !data || data.success !== true) {
         const err = new Error((data && data.message) || ('Server returned status ' + res.status));
         err.status = res.status;
         throw err;
       }
 
-      let items = Array.isArray(data.donations) ? data.donations : [];
+      if (!Array.isArray(data.donations)) {
+        throw new Error('Unexpected response format received from donations server.');
+      }
+
+      let items = data.donations;
 
       if (condFilter && condFilter !== 'all') {
         const normFilter = condFilter.toLowerCase().replace(/[\s_]+/g, '_');
@@ -435,63 +796,74 @@
 
       activeBrowseItems = items;
 
+      const hasActiveFilters = Boolean(query) || (Boolean(catVal) && catVal !== 'all' && catVal !== '0') || (Boolean(condFilter) && condFilter !== 'all');
       if (items.length === 0) {
-        container.innerHTML = `
-          <div style="grid-column: 1 / -1; background: #fff; padding: 48px 24px; text-align: center; border-radius: 12px; border: 1px solid var(--border, #E2E8F0);">
-            <div style="width: 48px; height: 48px; border-radius: 50%; background: #F1F5F9; display: flex; align-items: center; justify-content: center; margin: 0 auto 14px; color: #64748B;">
-              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" x2="16.65" y1="21" y2="16.65"/></svg>
-            </div>
-            <h3 style="font-size: 17px; font-weight: 700; margin-bottom: 6px; color: var(--color-text, #1E293B);">No available donations found</h3>
-            <p style="color: #64748B; font-size: 13.5px; margin: 0;">There are currently no matching verified donations in the database. Check back soon or list a new donation.</p>
-          </div>
-        `;
+        renderBrowseEmpty(container, hasActiveFilters);
         return;
       }
 
-      container.innerHTML = items.map(item => `
-        <div class="card" style="border-radius:12px;overflow:hidden;border:1px solid var(--border, #E2E8F0);display:flex;flex-direction:column;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,0.05);">
-          <div style="height:170px;background:#F1F5F9;position:relative;overflow:hidden;cursor:pointer;" onclick="window.location.href='view-item.html?id=${item.id}'">
-            <img src="${escapeHtml(resolveItemImage(item.image_url || item.primary_image))}" alt="${escapeHtml(item.title)}" loading="lazy" style="width:100%;height:100%;object-fit:cover;" onerror="this.onerror=null;this.src='../assets/images/placeholder.svg';">
-            <span class="badge badge-neutral" style="position:absolute;top:12px;left:12px;background:rgba(255,255,255,0.95);box-shadow:0 2px 4px rgba(0,0,0,0.1);font-weight:600;font-size:11px;">
-              ${escapeHtml(item.category_name || item.category || 'Goods')}
-            </span>
-          </div>
-          <div style="padding:18px;display:flex;flex-direction:column;flex:1;">
-            <div style="margin-bottom:6px;">
-              ${item.donor_verified ? `
-                <span style="display:inline-flex;align-items:center;gap:4px;font-size:11px;font-weight:600;background:var(--sky, #DCE8F7);color:var(--cobalt, #1F4FA3);padding:2px 8px;border-radius:999px;" title="Donor account reviewed and verified by an administrator.">
-                  <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>
-                  Verified Donor
-                </span>
-              ` : `
-                <span style="display:inline-flex;align-items:center;gap:4px;font-size:11px;font-weight:600;background:#ECFDF5;color:#065F46;padding:2px 8px;border-radius:999px;" title="Listing approved by community coordinators.">
-                  Approved Listing
-                </span>
-              `}
-            </div>
-            <h3 style="font-size:16px;font-weight:700;margin:0 0 8px;line-height:1.35;color:var(--text, #1E293B);">
-              <a href="view-item.html?id=${item.id}" style="color:inherit;text-decoration:none;">${escapeHtml(item.title)}</a>
-            </h3>
-            <p style="font-size:13px;color:#64748B;margin:0 0 14px;line-height:1.45;flex:1;">
-              ${escapeHtml(item.description && item.description.length > 95 ? item.description.substring(0, 95) + '...' : (item.description || 'Verified community donation'))}
-            </p>
-            <div style="font-size:12px;color:#475569;display:flex;flex-direction:column;gap:4px;margin-bottom:16px;background:#F8FAFC;padding:10px 12px;border-radius:8px;">
-              <div>Available: <strong>${item.quantity_total || item.quantity || 1} ${escapeHtml(item.unit || 'units')}</strong></div>
-              <div>Condition: <strong>${escapeHtml(condLabel(item.condition_type || item.item_condition))}</strong></div>
-              <div>Location: <strong>${escapeHtml(item.pickup_barangay ? item.pickup_barangay + ', ' : '')}${escapeHtml(item.pickup_city || 'Metro Manila')}</strong></div>
-            </div>
-            <div>
-              <a href="view-item.html?id=${item.id}" class="btn btn-primary" style="width:100%;text-align:center;font-size:13px;padding:10px 12px;display:block;box-sizing:border-box;">
-                View &amp; Request
-              </a>
-            </div>
-          </div>
-        </div>
-      `).join('');
+      const cardsHtml = items.map(item => {
+        const safeId = encodeURIComponent(String(item.id ?? ''));
+        const safeHref = `view-item.html?id=${safeId}`;
+        const safeImg = safeEscapeHtml(resolveItemImage(item.image_url || item.primary_image));
+        const safeTitle = safeEscapeHtml(item.title || 'Community Donation');
+        const safeCat = safeEscapeHtml(item.category_name || item.category || 'Goods');
+        const rawDesc = item.description ? String(item.description) : 'Verified community donation';
+        const shortDesc = rawDesc.length > 95 ? rawDesc.substring(0, 95) + '...' : rawDesc;
+        const safeDesc = safeEscapeHtml(shortDesc);
+        const qtyVal = Number(item.quantity_total ?? item.quantity ?? 1);
+        const safeQty = Number.isFinite(qtyVal) ? qtyVal : 1;
+        const safeUnit = safeEscapeHtml(item.unit || 'units');
+        const safeCond = safeEscapeHtml(condLabel(item.condition_type || item.item_condition));
+        const safeLoc = safeEscapeHtml((item.pickup_barangay ? item.pickup_barangay + ', ' : '') + (item.pickup_city || 'Metro Manila'));
 
+        return `
+          <div class="card browse-card">
+            <a href="${safeHref}" class="browse-card-media" aria-label="View ${safeTitle}">
+              <img src="${safeImg}" alt="${safeTitle}" loading="lazy" onerror="this.onerror=null;this.src='../assets/images/placeholder.svg';">
+              <span class="badge badge-neutral" style="position:absolute;top:12px;left:12px;background:rgba(255,255,255,0.95);box-shadow:0 2px 4px rgba(0,0,0,0.1);font-weight:600;font-size:11px;">
+                ${safeCat}
+              </span>
+            </a>
+            <div class="browse-card-body">
+              <div style="margin-bottom:6px;">
+                ${item.donor_verified ? `
+                  <span style="display:inline-flex;align-items:center;gap:4px;font-size:11px;font-weight:600;background:var(--sky, #DCE8F7);color:var(--cobalt, #1F4FA3);padding:2px 8px;border-radius:999px;" title="Donor account reviewed and verified by an administrator.">
+                    <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>
+                    Verified Donor
+                  </span>
+                ` : `
+                  <span style="display:inline-flex;align-items:center;gap:4px;font-size:11px;font-weight:600;background:#ECFDF5;color:#065F46;padding:2px 8px;border-radius:999px;" title="Listing approved by community coordinators.">
+                    Approved Listing
+                  </span>
+                `}
+              </div>
+              <h3 class="browse-card-title" style="font-size:16px;font-weight:700;margin:0 0 8px;line-height:1.35;color:var(--text, #1E293B);">
+                <a href="${safeHref}">${safeTitle}</a>
+              </h3>
+              <p style="font-size:13px;color:#64748B;margin:0 0 14px;line-height:1.45;flex:1;">
+                ${safeDesc}
+              </p>
+              <div style="font-size:12px;color:#475569;display:flex;flex-direction:column;gap:4px;margin-bottom:16px;background:#F8FAFC;padding:10px 12px;border-radius:8px;">
+                <div>Available: <strong>${safeQty} ${safeUnit}</strong></div>
+                <div>Condition: <strong>${safeCond}</strong></div>
+                <div>Location: <strong>${safeLoc}</strong></div>
+              </div>
+              <div>
+                <a href="${safeHref}" class="btn btn-primary" style="width:100%;text-align:center;font-size:13px;padding:10px 12px;display:block;box-sizing:border-box;">
+                  View &amp; Request
+                </a>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      container.innerHTML = cardsHtml;
     } catch (err) {
-      clearTimeout(timeoutId);
-      if (browseAbortController !== controller) return;
+      if (reqId !== browseRequestId) return;
+      if (err && err.name === 'AbortError' && browseAbortController !== controller) return;
+      console.error('Failed to render browse donations:', err);
       const isTimeout = err && err.name === 'AbortError';
       const isAuth = err && (err.status === 401 || /session expired|unauthorized/i.test(String(err.message || '')));
       const isNet = !isTimeout && err && /network|failed to fetch/i.test(String(err.message || ''));
@@ -501,13 +873,12 @@
         : (isTimeout
           ? 'The server took too long to respond. Please click Retry to load community donations.'
           : (isNet ? 'Could not reach the server. Check your connection and try again.' : (err.message || 'The server could not retrieve donations right now. Please try again.')));
-      container.innerHTML = `
-        <div style="grid-column: 1 / -1; background: #FEF2F2; padding: 36px 24px; text-align: center; border-radius: 12px; border: 1px solid #FECACA;">
-          <h3 style="font-size: 16px; font-weight: 700; color: #DC2626; margin: 0 0 6px;">${escapeHtml(title)}</h3>
-          <p style="color: #991B1B; font-size: 13px; margin: 0 0 14px;">${escapeHtml(detail)}</p>
-          ${isAuth ? '<a href="../login.html" class="btn btn-primary" style="font-size: 12.5px; padding: 6px 16px;">Log In</a>' : '<button type="button" onclick="renderBrowseDonations()" class="btn btn-primary" style="font-size: 12.5px; padding: 6px 16px;">Retry</button>'}
-        </div>
-      `;
+      renderBrowseError(container, title, detail, isAuth);
+    } finally {
+      clearTimeout(timeoutId);
+      if (reqId === browseRequestId) {
+        container.setAttribute('aria-busy', 'false');
+      }
     }
   }
 
@@ -729,13 +1100,7 @@
     if (filterBtn) filterBtn.addEventListener('click', renderBrowseDonations);
     const resetBtn = document.getElementById('browse-reset-btn');
     if (resetBtn) {
-      resetBtn.addEventListener('click', function() {
-        if (document.getElementById('browse-search')) document.getElementById('browse-search').value = '';
-        if (document.getElementById('browse-category')) document.getElementById('browse-category').value = '0';
-        if (document.getElementById('browse-condition')) document.getElementById('browse-condition').value = 'all';
-        if (document.getElementById('browse-sort')) document.getElementById('browse-sort').value = 'newest';
-        renderBrowseDonations();
-      });
+      resetBtn.addEventListener('click', resetBrowseFilters);
     }
     const searchInput = document.getElementById('browse-search');
     if (searchInput) {

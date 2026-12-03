@@ -247,6 +247,12 @@ if ($method === 'POST') {
         exit;
     }
 
+    if (function_exists('icd_is_honeypot_triggered') && icd_is_honeypot_triggered($payload)) {
+        http_response_code(400);
+        echo json_encode(['success' => false, 'message' => 'Submission could not be verified. Please try again.']);
+        exit;
+    }
+
     icd_enforce_rate_limit('support_msg_' . $userId, 25, 300);
 
     $action = trim((string)($payload['action'] ?? 'create'));
@@ -254,25 +260,60 @@ if ($method === 'POST') {
     try {
         // 1. Create New Conversation (User)
         if ($action === 'create') {
+            icd_enforce_rate_limit('support_create_hr_' . $userId, 3, 3600);
+            icd_enforce_rate_limit('support_create_day_' . $userId, 10, 86400);
+
             $subject    = trim((string)($payload['subject'] ?? ''));
-            $category   = trim((string)($payload['category'] ?? 'general'));
+            $category   = trim((string)($payload['category'] ?? 'General'));
             $message    = trim((string)($payload['message'] ?? ''));
-            $priority   = trim((string)($payload['priority'] ?? 'medium'));
+            $priority   = strtolower(trim((string)($payload['priority'] ?? 'medium')));
             $donationId = !empty($payload['donation_id']) ? (int)$payload['donation_id'] : null;
             $requestId  = !empty($payload['request_id']) ? (int)$payload['request_id'] : null;
 
-            if ($subject === '' || mb_strlen($subject) < 3 || mb_strlen($subject) > 200) {
+            $allowedCategories = [
+                'general'          => 'General',
+                'verification'     => 'Verification',
+                'logistics'        => 'Logistics',
+                'donation listing' => 'Donation Listing',
+                'account'          => 'Account',
+                'other'            => 'Other',
+            ];
+            $catKey = strtolower($category);
+            if (!isset($allowedCategories[$catKey])) {
                 http_response_code(422);
-                echo json_encode(['success' => false, 'message' => 'Subject must be between 3 and 200 characters.']);
+                echo json_encode(['success' => false, 'message' => 'Please select a valid support topic category.']);
                 exit;
             }
-            if ($message === '' || mb_strlen($message) < 5 || mb_strlen($message) > 3000) {
+            $category = $allowedCategories[$catKey];
+
+            if ($subject === '' || mb_strlen($subject) < 5 || mb_strlen($subject) > 100) {
                 http_response_code(422);
-                echo json_encode(['success' => false, 'message' => 'Message must be between 5 and 3,000 characters.']);
+                echo json_encode(['success' => false, 'message' => 'Subject must be between 5 and 100 characters.']);
+                exit;
+            }
+            if ($message === '' || mb_strlen($message) < 20 || mb_strlen($message) > 1000) {
+                http_response_code(422);
+                echo json_encode(['success' => false, 'message' => 'Description must be between 20 and 1,000 characters.']);
                 exit;
             }
             if (!in_array($priority, ['low', 'medium', 'high', 'urgent'], true)) {
-                $priority = 'medium';
+                http_response_code(422);
+                echo json_encode(['success' => false, 'message' => 'Invalid priority level selected.']);
+                exit;
+            }
+
+            // Duplicate submission prevention (same user & subject within 10 minutes)
+            $dupStmt = $pdo->prepare("
+                SELECT id FROM support_conversations
+                WHERE user_id = :uid AND LOWER(subject) = LOWER(:subj)
+                  AND created_at >= (NOW() - INTERVAL 10 MINUTE)
+                LIMIT 1
+            ");
+            $dupStmt->execute([':uid' => $userId, ':subj' => $subject]);
+            if ($dupStmt->fetch()) {
+                http_response_code(409);
+                echo json_encode(['success' => false, 'message' => 'A support conversation with this subject was already submitted recently. Please check My Support Inquiries.']);
+                exit;
             }
             if ($donationId !== null && $requestId !== null) {
                 http_response_code(422);

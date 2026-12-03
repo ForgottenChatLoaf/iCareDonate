@@ -58,13 +58,23 @@ if (icd_is_honeypot_triggered($mergedInput)) {
 
 icd_enforce_rate_limit('submit_request', 10, 900, $userId);
 
-// Verify account is active
-$stCheck = $pdo->prepare('SELECT status FROM users WHERE id = :uid LIMIT 1');
+// Verify account is active AND requester capability is enabled
+$stCheck = $pdo->prepare('SELECT status, phone, city, barangay FROM users WHERE id = :uid LIMIT 1');
 $stCheck->execute([':uid' => $userId]);
-$uStatus = strtolower((string)($stCheck->fetchColumn() ?: 'active'));
+$uCheckRow = $stCheck->fetch();
+$uStatus = strtolower((string)($uCheckRow['status'] ?? 'active'));
 if ($uStatus === 'suspended' || $uStatus === 'banned') {
     http_response_code(403);
     echo json_encode(['success' => false, 'message' => 'Your account is currently ' . $uStatus . ' and cannot submit requests.']);
+    exit;
+}
+if (!$uCheckRow || empty(trim((string)$uCheckRow['phone'])) || empty(trim((string)$uCheckRow['city'])) || empty(trim((string)$uCheckRow['barangay']))) {
+    http_response_code(403);
+    echo json_encode([
+        'success' => false,
+        'code'    => 'REQUESTER_DISABLED',
+        'message' => 'Please enable Assistance Requests in your Profile & Settings (mobile number, city, and barangay required) before submitting a request.',
+    ]);
     exit;
 }
 
@@ -95,6 +105,9 @@ $getReqScalar = static function (string $key, string $default = '') use ($jsonBo
 $requesterName   = $getReqScalar('requester_name');
 $contactRaw      = $getReqScalar('contact_number') ?: $getReqScalar('requester_phone');
 $contactDigits   = preg_replace('/\D/', '', $contactRaw);
+if (preg_match('/^63(9\d{9})$/', $contactDigits, $cm)) {
+    $contactDigits = '0' . $cm[1];
+}
 $contactNumber   = preg_match('/^09\d{9}$/', $contactDigits)
     ? substr($contactDigits, 0, 4) . '-' . substr($contactDigits, 4, 3) . '-' . substr($contactDigits, 7, 4)
     : $contactRaw;
@@ -160,15 +173,33 @@ if ($completeAddress === '' || mb_strlen($completeAddress) < 5) {
 // 5. Server-Side Validation: Request Details
 if ($itemTitle === '') {
     $itemTitle = 'Community Assistance Resource';
+} elseif (mb_strlen($itemTitle) < 5 || mb_strlen($itemTitle) > 100) {
+    $errors[] = 'Item or assistance needed must be between 5 and 100 characters.';
 }
 
+$allowedCategories = [
+    'food-groceries', 'school-supplies', 'clothing-shoes', 'medical-first-aid',
+    'medical-hygiene', 'household-goods', 'household-essentials', 'books-educational',
+    'toys-games', 'electronics-gadgets', 'electronics-devices', 'other-essentials'
+];
+if ($category !== '' && !in_array(strtolower($category), $allowedCategories, true)) {
+    $errors[] = 'Please select a valid assistance category.';
+}
+
+$allowedUnits = ['packs', 'pcs', 'pieces', 'boxes', 'bottles', 'sets', 'kg', 'liters', 'bags', 'items', 'units', 'bundles', 'pairs'];
+if (!in_array(strtolower($unit), $allowedUnits, true)) {
+    $errors[] = 'Please select a valid quantity unit.';
+}
+
+$maxQty = in_array(strtolower($category), ['food-groceries', 'medical-first-aid', 'medical-hygiene'], true) ? 50 : 20;
 if ($quantityRaw === '' || !ctype_digit($quantityRaw) || $quantity < 1) {
     $errors[] = 'Requested quantity must be a whole number of at least 1.';
+} elseif ($quantity > $maxQty) {
+    $errors[] = "Requested quantity cannot exceed {$maxQty} {$unit} for this category.";
 }
 
-
-if ($reason === '' || mb_strlen($reason) < 10) {
-    $errors[] = 'Please describe the specific situation or purpose of your request (at least 10 characters).';
+if ($reason === '' || mb_strlen($reason) < 20 || mb_strlen($reason) > 500) {
+    $errors[] = 'Please describe the specific situation or purpose of your request (20 to 500 characters).';
 }
 
 if (!empty($errors)) {
@@ -223,6 +254,21 @@ try {
         exit;
     }
 
+    // Duplicate request prevention (same requester & title within 10 minutes)
+    $dupReq = $pdo->prepare("
+        SELECT id FROM requests
+        WHERE requester_id = :uid AND LOWER(item_title) = LOWER(:title)
+          AND created_at >= (NOW() - INTERVAL 10 MINUTE)
+        LIMIT 1
+    ");
+    $dupReq->execute([':uid' => $userId, ':title' => $itemTitle]);
+    if ($dupReq->fetch()) {
+        $pdo->rollBack();
+        http_response_code(409);
+        echo json_encode(['success' => false, 'message' => 'A similar assistance request was already submitted recently.']);
+        exit;
+    }
+
     // Handle optional proof file upload (size, MIME, and Apache 2.4 execution-blocking)
     $proofFilePath = null;
     $proofFile = $_FILES['proof_file'] ?? ($_FILES['proof'] ?? ($_FILES['proof_doc'] ?? null));
@@ -231,6 +277,12 @@ try {
             $pdo->rollBack();
             http_response_code(422);
             echo json_encode(['success' => false, 'message' => 'Proof document upload failed. Please try again.']);
+            exit;
+        }
+        if (preg_match('/\.(php|phtml|phar|exe|sh|bat|cmd|js|html?|svg)\./i', (string)$proofFile['name'])) {
+            $pdo->rollBack();
+            http_response_code(422);
+            echo json_encode(['success' => false, 'message' => 'Invalid proof filename. Double extensions are not permitted.']);
             exit;
         }
         $maxProofBytes = 5 * 1024 * 1024;
@@ -259,7 +311,15 @@ try {
             echo json_encode(['success' => false, 'message' => 'Invalid proof file format. Allowed formats: PDF, JPG, PNG, or WEBP.']);
             exit;
         }
-        if (str_starts_with($mime, 'image/') && @getimagesize($proofFile['tmp_name']) === false) {
+        if ($mime === 'application/pdf') {
+            $pdfHead = @file_get_contents($proofFile['tmp_name'], false, null, 0, 5);
+            if ($pdfHead !== '%PDF-') {
+                $pdo->rollBack();
+                http_response_code(422);
+                echo json_encode(['success' => false, 'message' => 'Uploaded PDF document is invalid or corrupted.']);
+                exit;
+            }
+        } elseif (str_starts_with($mime, 'image/') && @getimagesize($proofFile['tmp_name']) === false) {
             $pdo->rollBack();
             http_response_code(422);
             echo json_encode(['success' => false, 'message' => 'Uploaded proof image is invalid or corrupted.']);

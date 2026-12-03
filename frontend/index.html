@@ -15,8 +15,9 @@
     try { localStorage.removeItem('icd-theme'); } catch (e) { }
   </script>
 
-  <!-- Favicon -->
+  <!-- Favicon & LCP Hero Preload -->
   <link rel="icon" type="image/svg+xml" href="assets/images/logo.svg">
+  <link rel="preload" as="image" href="assets/images/hero-community.jpg" imagesrcset="assets/images/hero-community-480w.jpg 480w, assets/images/hero-community.jpg 800w" imagesizes="(max-width: 768px) 100vw, 540px" fetchpriority="high">
 
   <!-- CSS Stylesheets -->
   <link rel="stylesheet" href="css/variables.css">
@@ -39,7 +40,7 @@
 
       <!-- Brand Logo -->
       <a href="index.html" class="logo" aria-label="iCareDonate Homepage">
-        <img src="assets/images/logo.svg" class="logo-icon" width="36" height="36" alt="iCareDonate Logo">
+        <img src="assets/images/logo.svg" class="logo-icon" width="36" height="36" alt="" aria-hidden="true">
         <span class="logo-wordmark">i<em>Care</em>Donate</span>
       </a>
 
@@ -91,11 +92,11 @@
     <div class="container">
 
       <!-- Hero Section -->
-      <section class="hero reveal-on-scroll">
+      <section class="hero">
         <div>
           <div class="hero-badge-wrap">
             <span class="logo">
-              <img src="assets/images/logo.svg" class="logo-icon" width="32" height="32" alt="iCareDonate">
+              <img src="assets/images/logo.svg" class="logo-icon" width="32" height="32" alt="" aria-hidden="true">
               <span class="logo-wordmark">i<em>Care</em>Donate</span>
             </span>
             <span class="badge badge-sky">
@@ -174,6 +175,10 @@
         <!-- Hero Graphic -->
         <div class="hero-frame">
           <img src="assets/images/hero-community.jpg"
+            srcset="assets/images/hero-community-480w.jpg 480w, assets/images/hero-community.jpg 800w"
+            sizes="(max-width: 768px) 100vw, 540px"
+            width="800" height="533"
+            fetchpriority="high" decoding="async"
             alt="Community members sharing donated goods at a local center" class="hero-frame-img"
             onerror="this.onerror=null; this.src='assets/images/who-we-serve.jpg';">
           <div class="hero-frame-overlay">
@@ -225,16 +230,16 @@
       <section class="impact-band reveal-on-scroll">
         <div>
           <a href="donations.html" style="text-decoration: none; color: inherit; display: block;" title="View Community Donations">
-            <div class="impact-stat-number" id="stat-donations">7+</div>
+            <div class="impact-stat-number" id="stat-donations">&mdash;</div>
             <div class="impact-stat-label">Approved Donations</div>
           </a>
         </div>
         <div>
-          <div class="impact-stat-number" id="stat-claimed">0+</div>
+          <div class="impact-stat-number" id="stat-claimed">&mdash;</div>
           <div class="impact-stat-label">Items Claimed &amp; Received</div>
         </div>
         <div>
-          <div class="impact-stat-number" id="stat-users">10+</div>
+          <div class="impact-stat-number" id="stat-users">&mdash;</div>
           <div class="impact-stat-label">Active Community Members</div>
         </div>
       </section>
@@ -255,12 +260,15 @@
           <article class="category-card reveal-on-scroll">
             <div class="category-card__photo-header" style="position: relative; aspect-ratio: 16 / 9; overflow: hidden; border-radius: 20px 20px 0 0; background: var(--surface-soft);">
               <img src="assets/images/ways_to_help_images/05_emergency-disaster-relief.jpg"
+                   srcset="assets/images/ways_to_help_images/05_emergency-disaster-relief-480w.jpg 480w, assets/images/ways_to_help_images/05_emergency-disaster-relief.jpg 800w"
+                   sizes="(max-width: 640px) 100vw, 380px"
+                   width="800" height="530"
                    alt="Emergency relief supplies, food packs, and disaster aid items ready for community support"
-                   loading="lazy"
+                   loading="lazy" decoding="async"
                    style="position: absolute; top: 0; left: 0; width: 100%; height: 100%; object-fit: cover; display: block;"
                    onerror="this.onerror=null; this.src='assets/images/categories/emergency-relief.jpg';">
               <div class="category-card__photo-overlay" style="position: absolute; inset: 0; background: linear-gradient(180deg, rgba(224, 85, 61, 0.35) 0%, rgba(20, 33, 61, 0.88) 100%); display: flex; flex-direction: column; justify-content: flex-end; padding: 18px 22px;">
-                <div class="category-card__tag" style="display: inline-block; align-self: flex-start; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; background: rgba(255, 255, 255, 0.22); color: #fff; padding: 3px 9px; border-radius: 999px; margin-bottom: 6px; backdrop-filter: blur(4px);">Area of Need</div>
+                <div class="category-card__tag" style="display: inline-block; align-self: flex-start; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; background: rgba(15, 23, 42, 0.72); color: #fff; padding: 3px 9px; border-radius: 999px; margin-bottom: 6px; backdrop-filter: blur(4px);">Area of Need</div>
                 <h3 class="category-card__title" style="margin: 0; color: #fff; font-size: 20px; font-weight: 700; line-height: 1.25;">Emergency<br>&amp; Relief</h3>
               </div>
             </div>
@@ -283,13 +291,16 @@
           <!-- Category 2: Healthcare -->
           <article class="category-card reveal-on-scroll">
             <div class="category-card__photo-header" style="position: relative; aspect-ratio: 16 / 9; overflow: hidden; border-radius: 20px 20px 0 0; background: var(--surface-soft);">
-              <img src="assets/images/ways_to_help_images/06_health-care-medical-aid.png"
+              <img src="assets/images/ways_to_help_images/06_health-care-medical-aid.jpg"
+                   srcset="assets/images/ways_to_help_images/06_health-care-medical-aid-480w.jpg 480w, assets/images/ways_to_help_images/06_health-care-medical-aid.jpg 800w"
+                   sizes="(max-width: 640px) 100vw, 380px"
+                   width="800" height="450"
                    alt="Healthcare and personal hygiene kits, first aid packs, and wellness supplies"
-                   loading="lazy"
+                   loading="lazy" decoding="async"
                    style="position: absolute; top: 0; left: 0; width: 100%; height: 100%; object-fit: cover; display: block;"
                    onerror="this.onerror=null; this.src='assets/images/categories/healthcare-hygiene.jpg';">
               <div class="category-card__photo-overlay" style="position: absolute; inset: 0; background: linear-gradient(180deg, rgba(31, 79, 163, 0.35) 0%, rgba(20, 33, 61, 0.88) 100%); display: flex; flex-direction: column; justify-content: flex-end; padding: 18px 22px;">
-                <div class="category-card__tag" style="display: inline-block; align-self: flex-start; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; background: rgba(255, 255, 255, 0.22); color: #fff; padding: 3px 9px; border-radius: 999px; margin-bottom: 6px; backdrop-filter: blur(4px);">Area of Need</div>
+                <div class="category-card__tag" style="display: inline-block; align-self: flex-start; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; background: rgba(15, 23, 42, 0.72); color: #fff; padding: 3px 9px; border-radius: 999px; margin-bottom: 6px; backdrop-filter: blur(4px);">Area of Need</div>
                 <h3 class="category-card__title" style="margin: 0; color: #fff; font-size: 20px; font-weight: 700; line-height: 1.25;">Healthcare<br>&amp; Hygiene</h3>
               </div>
             </div>
@@ -313,12 +324,15 @@
           <article class="category-card reveal-on-scroll">
             <div class="category-card__photo-header" style="position: relative; aspect-ratio: 16 / 9; overflow: hidden; border-radius: 20px 20px 0 0; background: var(--surface-soft);">
               <img src="assets/images/ways_to_help_images/07_education-youth-support.jpg"
+                   srcset="assets/images/ways_to_help_images/07_education-youth-support-480w.jpg 480w, assets/images/ways_to_help_images/07_education-youth-support.jpg 800w"
+                   sizes="(max-width: 640px) 100vw, 380px"
+                   width="800" height="450"
                    alt="Elementary and high school backpacks, textbooks, and learning supplies"
-                   loading="lazy"
+                   loading="lazy" decoding="async"
                    style="position: absolute; top: 0; left: 0; width: 100%; height: 100%; object-fit: cover; display: block;"
                    onerror="this.onerror=null; this.src='assets/images/categories/education-youth.jpg';">
               <div class="category-card__photo-overlay" style="position: absolute; inset: 0; background: linear-gradient(180deg, rgba(14, 116, 144, 0.35) 0%, rgba(20, 33, 61, 0.88) 100%); display: flex; flex-direction: column; justify-content: flex-end; padding: 18px 22px;">
-                <div class="category-card__tag" style="display: inline-block; align-self: flex-start; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; background: rgba(255, 255, 255, 0.22); color: #fff; padding: 3px 9px; border-radius: 999px; margin-bottom: 6px; backdrop-filter: blur(4px);">Area of Need</div>
+                <div class="category-card__tag" style="display: inline-block; align-self: flex-start; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; background: rgba(15, 23, 42, 0.72); color: #fff; padding: 3px 9px; border-radius: 999px; margin-bottom: 6px; backdrop-filter: blur(4px);">Area of Need</div>
                 <h3 class="category-card__title" style="margin: 0; color: #fff; font-size: 20px; font-weight: 700; line-height: 1.25;">Education<br>&amp; Youth</h3>
               </div>
             </div>
@@ -428,7 +442,7 @@
       <!-- Col 1: Brand & Social -->
       <div class="footer-public__col footer-public__col--brand">
         <a href="index.html" class="logo footer-logo" aria-label="iCareDonate: Home">
-          <img src="assets/images/logo.svg" class="logo-icon" alt="iCareDonate" width="36" height="36">
+          <img src="assets/images/logo.svg" class="logo-icon" alt="" aria-hidden="true" width="36" height="36">
           <span class="logo-wordmark">i<em>Care</em>Donate</span>
         </a>
         <p class="footer-tagline">Give what you can. Help where it matters.</p>
@@ -503,12 +517,12 @@
     </div>
   </footer>
 
-  <!-- Scripts -->
-  <script src="js/data.js"></script>
-  <script src="js/theme.js"></script>
-  <script src="js/nav.js"></script>
-  <script src="js/main.js"></script>
-  <script src="js/donations.js"></script>
+  <!-- Scripts (deferred to prevent render-blocking) -->
+  <script src="js/data.js" defer></script>
+  <script src="js/theme.js" defer></script>
+  <script src="js/nav.js" defer></script>
+  <script src="js/main.js" defer></script>
+  <script src="js/donations.js" defer></script>
 </body>
 
 </html>

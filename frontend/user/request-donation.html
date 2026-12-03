@@ -177,9 +177,10 @@
             <div style="font-size:13.5px;color:#78350F;line-height:1.5;" id="pending-restriction-msg">
               You already have a submission awaiting admin review. Please wait for the review to finish before submitting another donation or resource request.
             </div>
-            <div style="margin-top:10px;display:flex;gap:10px;flex-wrap:wrap;">
-              <a href="requests.html" class="btn btn-sm btn-outline" style="font-size:12px;padding:4px 12px;background:#fff;border-color:#D97706;color:#92400E;">View My Requests &rarr;</a>
-              <a href="donations.html" class="btn btn-sm btn-outline" style="font-size:12px;padding:4px 12px;background:#fff;border-color:#D97706;color:#92400E;">View My Donations &rarr;</a>
+            <div id="pending-restriction-actions" style="margin-top:10px;display:flex;gap:10px;flex-wrap:wrap;">
+              <a id="pending-item-link" href="donations.html" class="btn btn-sm btn-amber-outline" style="font-size:12px;padding:5px 12px;display:none;">View Pending Item &rarr;</a>
+              <a href="requests.html" class="btn btn-sm btn-amber-outline" style="font-size:12px;padding:5px 12px;">View My Requests &rarr;</a>
+              <a href="donations.html" class="btn btn-sm btn-amber-outline" style="font-size:12px;padding:5px 12px;">View My Donations &rarr;</a>
             </div>
           </div>
         </div>
@@ -505,16 +506,42 @@
     .then(res => res.json())
     .then(data => {
       if (data && data.restricted) {
-        applyPendingRestriction(data.message || 'You already have a submission awaiting admin review. Please wait for the review to finish before submitting another donation or resource request.');
+        applyPendingRestriction(data);
       }
     })
     .catch(() => {});
 
-    function applyPendingRestriction(msg) {
+    function applyPendingRestriction(data) {
+      const msg = (typeof data === 'string') ? data : (data.message || 'You already have a submission awaiting admin review. Please wait for the review to finish before submitting another donation or resource request.');
       if (banner) {
         banner.style.display = 'block';
         const msgEl = document.getElementById('pending-restriction-msg');
-        if (msgEl) msgEl.textContent = msg;
+        if (msgEl) {
+          if (data && typeof data === 'object' && data.pending_ref) {
+            const pType = data.pending_type === 'donation' ? 'Donation listing' : 'Assistance request';
+            const pTitle = data.pending_title ? ` "${data.pending_title}"` : '';
+            msgEl.textContent = `${pType} ${data.pending_ref}${pTitle} is currently awaiting administrator review. ${msg}`;
+          } else {
+            msgEl.textContent = msg;
+          }
+        }
+        const itemLink = document.getElementById('pending-item-link');
+        if (itemLink && data && typeof data === 'object' && data.pending_id) {
+          itemLink.style.display = 'inline-flex';
+          if (data.pending_type === 'donation') {
+            itemLink.href = 'view-item.html?id=' + encodeURIComponent(data.pending_id) + '&from=my-donations';
+            itemLink.textContent = 'View Pending Donation (' + (data.pending_ref || '') + ') →';
+          } else {
+            itemLink.href = 'requests.html';
+            itemLink.textContent = 'View Pending Request (' + (data.pending_ref || '') + ') →';
+          }
+        }
+      }
+      const reqForm = document.getElementById('assistance-request-form');
+      if (reqForm) {
+        reqForm.querySelectorAll('input, select, textarea, button').forEach(el => {
+          el.disabled = true;
+        });
       }
       if (submitBtn) {
         submitBtn.disabled = true;

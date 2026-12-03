@@ -28,6 +28,36 @@ if ($pdo === null) {
 
 $admin = requireAdminRoleApi($pdo, ['donation_admin']);
 
+function icd_admin_category_label(?string $raw): string {
+    $val = trim((string)$raw);
+    if ($val === '') return 'General';
+    $map = [
+        '1' => 'Food & Groceries',
+        '2' => 'School Supplies',
+        '3' => 'Clothing & Shoes',
+        '4' => 'Medical & First Aid',
+        '5' => 'Household Essentials',
+        '6' => 'Books & Educational',
+        '7' => 'Toys & Games',
+        '8' => 'Electronics & Devices',
+        '9' => 'Other Essentials',
+        'food-groceries' => 'Food & Groceries',
+        'school-supplies' => 'School Supplies',
+        'clothing-shoes' => 'Clothing & Shoes',
+        'medical-first-aid' => 'Medical & First Aid',
+        'medical-hygiene' => 'Medical & First Aid',
+        'household-goods' => 'Household Essentials',
+        'household-essentials' => 'Household Essentials',
+        'books-educational' => 'Books & Educational',
+        'toys-games' => 'Toys & Games',
+        'electronics-gadgets' => 'Electronics & Devices',
+        'electronics-devices' => 'Electronics & Devices',
+        'other-essentials' => 'Other Essentials',
+    ];
+    $key = strtolower($val);
+    return $map[$key] ?? $val;
+}
+
 // ─────────────────────────────────────────────────────────────
 // POST: Moderation Actions (Approve, Reject, Archive, Restore)
 // ─────────────────────────────────────────────────────────────
@@ -52,7 +82,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     try {
         // Find existing donation
-        $stmtFind = $pdo->prepare('SELECT id, donor_id, title, status FROM donations WHERE id = :id LIMIT 1');
+        $stmtFind = $pdo->prepare('SELECT id, donor_id, title, description, category, quantity, city, location, status FROM donations WHERE id = :id LIMIT 1');
         $stmtFind->execute([':id' => $donationId]);
         $donation = $stmtFind->fetch();
 
@@ -67,6 +97,33 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         switch ($action) {
             case 'approve':
+                $missingFields = [];
+                if (mb_strlen(trim((string)($donation['title'] ?? ''))) < 3) {
+                    $missingFields[] = 'title';
+                }
+                if (mb_strlen(trim((string)($donation['description'] ?? ''))) < 10) {
+                    $missingFields[] = 'description (min 10 characters)';
+                }
+                if (trim((string)($donation['category'] ?? '')) === '') {
+                    $missingFields[] = 'category';
+                }
+                if ((int)($donation['quantity'] ?? 0) < 1) {
+                    $missingFields[] = 'quantity';
+                }
+                $hasLoc = trim((string)($donation['city'] ?? '')) !== '' || trim((string)($donation['location'] ?? '')) !== '';
+                if (!$hasLoc) {
+                    $missingFields[] = 'pickup location/city';
+                }
+                if (!empty($missingFields)) {
+                    http_response_code(422);
+                    echo json_encode([
+                        'success' => false,
+                        'code'    => 'INCOMPLETE_LISTING',
+                        'message' => 'Cannot approve listing: missing or incomplete required fields (' . implode(', ', $missingFields) . '). Request clarification from the donor instead.',
+                    ]);
+                    exit;
+                }
+
                 $stmtUpdate = $pdo->prepare("UPDATE donations SET status = 'approved', updated_at = NOW() WHERE id = :id");
                 $stmtUpdate->execute([':id' => $donationId]);
 
@@ -201,6 +258,8 @@ try {
         } catch (PDOException $e) {
             $row['images'] = [];
         }
+
+        $row['category_name'] = icd_admin_category_label($row['category'] ?? '');
 
         echo json_encode(['success' => true, 'donation' => $row, 'data' => $row]);
         exit;

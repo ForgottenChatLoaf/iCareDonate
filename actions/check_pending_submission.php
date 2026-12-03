@@ -70,12 +70,16 @@ $isRestricted = ($pendingDonation !== null && $pendingDonation !== false) || ($p
 
 if ($isRestricted) {
     $type = ($pendingDonation !== null && $pendingDonation !== false) ? 'donation' : 'request';
+    $pendingId = ($type === 'donation') ? (int)($pendingDonation['id'] ?? 0) : (int)($pendingRequest['id'] ?? 0);
+    $pendingRef = ($type === 'donation' ? 'REF-' : 'REQ-') . str_pad((string)$pendingId, 5, '0', STR_PAD_LEFT);
     $title = ($type === 'donation') ? ($pendingDonation['title'] ?? 'Donation Item') : ($pendingRequest['item_title'] ?? 'Assistance Request');
     $status = ($type === 'donation') ? ($pendingDonation['status'] ?? 'pending') : ($pendingRequest['status'] ?? 'pending');
 
     echo json_encode([
         'success'        => true,
         'restricted'     => true,
+        'pending_id'     => $pendingId,
+        'pending_ref'    => $pendingRef,
         'pending_type'   => $type,
         'pending_title'  => $title,
         'pending_status' => $status,
