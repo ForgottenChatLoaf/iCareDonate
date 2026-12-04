@@ -8,6 +8,31 @@
 
   const FALLBACK_IMAGE = 'assets/images/placeholder.svg';
 
+  function resolveMediaUrl(raw) {
+    if (!raw) return FALLBACK_IMAGE;
+    const str = String(raw).trim();
+    if (!str) return FALLBACK_IMAGE;
+    if (str.startsWith('http://') || str.startsWith('https://') || str.startsWith('data:')) return str;
+    const clean = str.replace(/^(\.\.\/|\.\/|\/)+/, '');
+    if (clean.startsWith('actions/') || clean.startsWith('uploads/')) {
+      let base = '';
+      if (typeof window.icd_actionsBase === 'function') {
+        base = window.icd_actionsBase();
+      } else {
+        const host = window.location.hostname;
+        if (host !== 'localhost' && host !== '127.0.0.1') {
+          base = 'https://icaredonate.onrender.com';
+        } else {
+          const p = window.location.pathname;
+          const idx = p.indexOf('/frontend/');
+          base = idx !== -1 ? p.substring(0, idx) : '';
+        }
+      }
+      return base ? (base + '/' + clean) : clean;
+    }
+    return clean;
+  }
+
   function escapeHtml(str) {
     if (str === null || str === undefined) return '';
     return String(str)
@@ -38,7 +63,7 @@
       ? window.icd_formatCategoryLabel(rawCategory)
       : rawCategory;
     const city = item.pickup_city || item.location || 'Metro Manila';
-    const img = item.image_url || item.image || FALLBACK_IMAGE;
+    const img = resolveMediaUrl(item.image_url || item.image);
     const title = item.title || 'Donation Item';
     const id = item.id;
     const methodMap = { pickup: 'Pick-up only', delivery: 'Delivery available', meetup: 'Meetup available', both: 'Pick-up or Delivery' };
@@ -318,17 +343,20 @@
     const location = (item.pickup_barangay ? item.pickup_barangay + ', ' : '') + (item.pickup_city || item.location || 'Metro Manila');
     const pickupType = item.pickup_method === 'delivery' ? 'Direct Delivery' : (item.pickup_method === 'both' ? 'Pick-up or Delivery' : 'Direct Local Pick-up');
     const condition = item.condition_type === 'new' ? 'Brand New & Sealed' : (item.condition_type === 'like_new' ? 'Like New' : (item.condition_type === 'good' ? 'Good Condition' : (item.condition_type === 'fair' ? 'Fair Condition' : 'Clean & Verified')));
-    const img = item.image_url || item.image || FALLBACK_IMAGE;
+    const img = resolveMediaUrl(item.image_url || item.image);
     const instructions = item.instructions || `Pick-up arrangement will be coordinated at the designated public barangay hall in ${escapeHtml(item.pickup_city || 'the locality')} once request is verified.`;
 
     const hasMultipleImages = Array.isArray(item.images) && item.images.length > 1;
     const galleryThumbsHtml = hasMultipleImages ? `
       <div class="details-gallery-thumbs" style="display: flex; gap: 8px; padding: 12px; background: var(--surface-soft); overflow-x: auto; border-top: 1px solid var(--border);">
-        ${item.images.map((gImg, idx) => `
-          <button type="button" class="details-thumb-btn ${idx === 0 ? 'active' : ''}" data-src="${escapeHtml(gImg.url)}" style="border: 2px solid ${idx === 0 ? 'var(--cobalt)' : 'var(--border)'}; border-radius: 8px; overflow: hidden; padding: 0; background: none; cursor: pointer; width: 60px; height: 60px; flex-shrink: 0; transition: border-color 0.2s;">
-            <img src="${escapeHtml(gImg.url)}" alt="Thumbnail ${idx + 1}" style="width: 100%; height: 100%; object-fit: cover; display: block;" onerror="this.onerror=null; this.src='${FALLBACK_IMAGE}';">
+        ${item.images.map((gImg, idx) => {
+          const thumbUrl = resolveMediaUrl(gImg.url);
+          return `
+          <button type="button" class="details-thumb-btn ${idx === 0 ? 'active' : ''}" data-src="${escapeHtml(thumbUrl)}" style="border: 2px solid ${idx === 0 ? 'var(--cobalt)' : 'var(--border)'}; border-radius: 8px; overflow: hidden; padding: 0; background: none; cursor: pointer; width: 60px; height: 60px; flex-shrink: 0; transition: border-color 0.2s;">
+            <img src="${escapeHtml(thumbUrl)}" alt="Thumbnail ${idx + 1}" style="width: 100%; height: 100%; object-fit: cover; display: block;" onerror="this.onerror=null; this.src='${FALLBACK_IMAGE}';">
           </button>
-        `).join('')}
+        `;
+        }).join('')}
       </div>
     ` : '';
 

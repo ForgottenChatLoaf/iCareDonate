@@ -6,6 +6,18 @@
 (function() {
   'use strict';
 
+  if (typeof window.icd_actionsBase !== 'function') {
+    window.icd_actionsBase = function() {
+      const host = window.location.hostname;
+      if (host === 'localhost' || host === '127.0.0.1') {
+        const p = window.location.pathname;
+        const idx = p.indexOf('/frontend/');
+        return idx !== -1 ? p.substring(0, idx) : '';
+      }
+      return 'https://icaredonate.onrender.com';
+    };
+  }
+
   // ============================================================
   // TOAST NOTIFICATION SYSTEM
   // ============================================================
