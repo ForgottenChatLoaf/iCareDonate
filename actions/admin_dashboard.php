@@ -12,6 +12,7 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/../includes/admin_auth.php';
 require_once __DIR__ . '/../includes/categories.php';
+require_once __DIR__ . '/../includes/categories.php';
 
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store, no-cache, must-revalidate');
@@ -237,40 +238,91 @@ try {
 
     $monthlyTrends = array_values($months);
 
-    // 6. Category Distribution for Analytics Bars & Table
+    // 6. Category Distribution for Analytics Bars & Table (resolved via icd_resolve_category)
     $categoryDistribution = [];
     $categoryTable = [];
     $totalDonationsCount = 0;
     try {
-        $totalDonationsCount = (int)$pdo->query("SELECT COUNT(*) FROM donations")->fetchColumn();
-        $stmtCatTable = $pdo->query("
-            SELECT
-                c.name AS cat_name,
-                SUM(CASE WHEN d.status = 'approved' THEN 1 ELSE 0 END) AS active_count,
-                SUM(CASE WHEN d.status IN ('claimed', 'completed') THEN 1 ELSE 0 END) AS fulfilled_count,
-                SUM(CASE WHEN d.status = 'archived' THEN 1 ELSE 0 END) AS archived_count,
-                COUNT(d.id) AS total_items
-            FROM categories c
-            LEFT JOIN donations d ON (d.category_id = c.id OR d.category = c.slug OR d.category = c.name OR (c.slug = 'electronics-gadgets' AND d.category = 'electronics-devices'))
-            WHERE c.is_active = 1
-            GROUP BY c.id, c.name, c.sort_order
-            ORDER BY total_items DESC, c.sort_order ASC, c.name ASC
-        ");
-        while ($catRow = $stmtCatTable->fetch()) {
-            $catTotal = (int)$catRow['total_items'];
+        $catRows = $pdo->query("
+            SELECT id, name, slug, sort_order
+            FROM categories
+            WHERE is_active = 1
+            ORDER BY sort_order ASC, name ASC
+        ")->fetchAll(PDO::FETCH_ASSOC);
+
+        $buckets = [];
+        $byId = [];
+        $bySlug = [];
+        foreach ($catRows as $cr) {
+            $cid = (int)$cr['id'];
+            $cslug = strtolower((string)$cr['slug']);
+            $buckets[$cid] = [
+                'name'      => $cr['name'],
+                'active'    => 0,
+                'fulfilled' => 0,
+                'archived'  => 0,
+                'total'     => 0,
+                'sort'      => (int)$cr['sort_order'],
+            ];
+            $byId[$cid] = $cid;
+            $bySlug[$cslug] = $cid;
+        }
+
+        $donRows = $pdo->query("SELECT category_id, category, status FROM donations")->fetchAll(PDO::FETCH_ASSOC);
+        $totalDonationsCount = count($donRows);
+
+        foreach ($donRows as $dr) {
+            $resolved = icd_resolve_category($pdo, $dr['category'] ?? '', $dr['category_id'] ?? null);
+            $targetKey = null;
+            if (!empty($resolved['id']) && isset($buckets[(int)$resolved['id']])) {
+                $targetKey = (int)$resolved['id'];
+            } else {
+                $rSlug = strtolower((string)$resolved['slug']);
+                if (isset($bySlug[$rSlug])) {
+                    $targetKey = $bySlug[$rSlug];
+                }
+            }
+            if ($targetKey === null) {
+                $targetKey = 'other';
+                if (!isset($buckets['other'])) {
+                    $buckets['other'] = [
+                        'name'      => $resolved['name'] !== '' ? $resolved['name'] : 'Other / Uncategorized',
+                        'active'    => 0,
+                        'fulfilled' => 0,
+                        'archived'  => 0,
+                        'total'     => 0,
+                        'sort'      => 9999,
+                    ];
+                }
+            }
+
+            $st = strtolower((string)($dr['status'] ?? ''));
+            if ($st === 'approved') $buckets[$targetKey]['active']++;
+            elseif ($st === 'claimed' || $st === 'completed') $buckets[$targetKey]['fulfilled']++;
+            elseif ($st === 'archived' || $st === 'rejected') $buckets[$targetKey]['archived']++;
+            $buckets[$targetKey]['total']++;
+        }
+
+        usort($buckets, static function ($a, $b) {
+            if ($b['total'] !== $a['total']) return $b['total'] <=> $a['total'];
+            if ($a['sort'] !== $b['sort']) return $a['sort'] <=> $b['sort'];
+            return strcmp($a['name'], $b['name']);
+        });
+
+        foreach ($buckets as $b) {
+            $catTotal = $b['total'];
             $share = $totalDonationsCount > 0 ? round(($catTotal / $totalDonationsCount) * 100) : 0;
-            $entry = [
-                'name'      => $catRow['cat_name'],
-                'active'    => (int)$catRow['active_count'],
-                'fulfilled' => (int)$catRow['fulfilled_count'],
-                'archived'  => (int)$catRow['archived_count'],
+            $categoryTable[] = [
+                'name'      => $b['name'],
+                'active'    => $b['active'],
+                'fulfilled' => $b['fulfilled'],
+                'archived'  => $b['archived'],
                 'total'     => $catTotal,
                 'share_pct' => $share,
             ];
-            $categoryTable[] = $entry;
             if (count($categoryDistribution) < 5) {
                 $categoryDistribution[] = [
-                    'cat_name'    => $catRow['cat_name'],
+                    'cat_name'    => $b['name'],
                     'total_items' => $catTotal,
                 ];
             }

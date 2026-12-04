@@ -86,15 +86,15 @@ if ($fullName === '') {
 // ── 1. Validation ───────────────────────────────────────────────────────────
 $namePattern = "/^[\p{L}\s.'\x{2018}\x{2019}-]+$/u";
 
-if ($firstName !== '' && (mb_strlen($firstName) > 100 || !preg_match($namePattern, $firstName))) {
-    sendSignupResponse(false, 'First name must be 100 characters or fewer and contain only letters, spaces, periods, hyphens, or apostrophes.', '', null, $isJson);
+if ($firstName === '' || mb_strlen($firstName, 'UTF-8') < 2 || mb_strlen($firstName, 'UTF-8') > 100 || !preg_match($namePattern, $firstName)) {
+    sendSignupResponse(false, 'First name must be 2 to 100 characters and contain only letters, spaces, periods, hyphens, or apostrophes.', '', null, $isJson);
 }
 
-if ($lastName !== '' && (mb_strlen($lastName) > 100 || !preg_match($namePattern, $lastName))) {
-    sendSignupResponse(false, 'Last name must be 100 characters or fewer and contain only letters, spaces, periods, hyphens, or apostrophes.', '', null, $isJson);
+if ($lastName === '' || mb_strlen($lastName, 'UTF-8') < 2 || mb_strlen($lastName, 'UTF-8') > 100 || !preg_match($namePattern, $lastName)) {
+    sendSignupResponse(false, 'Last name must be 2 to 100 characters and contain only letters, spaces, periods, hyphens, or apostrophes.', '', null, $isJson);
 }
 
-if ($fullName === '' || mb_strlen($fullName) < 2 || mb_strlen($fullName) > 150 || !preg_match($namePattern, $fullName)) {
+if ($fullName === '' || mb_strlen($fullName, 'UTF-8') < 2 || mb_strlen($fullName, 'UTF-8') > 150 || !preg_match($namePattern, $fullName)) {
     sendSignupResponse(false, 'Please enter a valid first and last name (2 to 150 characters, letters only).', '', null, $isJson);
 }
 

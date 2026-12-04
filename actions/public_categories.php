@@ -11,6 +11,7 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/../includes/cors.php';
 require_once __DIR__ . '/../includes/database.php';
+require_once __DIR__ . '/../includes/categories.php';
 
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store, no-cache, must-revalidate');
@@ -42,18 +43,40 @@ try {
 
     if ($hasTable) {
         $stmt = $pdo->query("
-            SELECT c.id, c.name, c.slug, c.description, c.sort_order, c.is_active,
-                   COUNT(d.id) AS donation_count
-            FROM categories c
-            LEFT JOIN donations d
-              ON (d.category_id = c.id OR d.category = CAST(c.id AS CHAR) OR d.category = c.slug OR d.category = c.name)
-             AND d.status = 'approved'
-             AND (d.quantity - d.allocated_quantity) > 0
-            WHERE c.is_active = 1
-            GROUP BY c.id, c.name, c.slug, c.description, c.sort_order, c.is_active
-            ORDER BY c.sort_order ASC, c.name ASC
+            SELECT id, name, slug, description, sort_order, is_active
+            FROM categories
+            WHERE is_active = 1
+            ORDER BY sort_order ASC, name ASC
         ");
         $categories = $stmt->fetchAll(PDO::FETCH_ASSOC);
+
+        $countsById = [];
+        $countsBySlug = [];
+        $dStmt = $pdo->query("
+            SELECT category_id, category
+            FROM donations
+            WHERE status = 'approved'
+              AND (quantity - allocated_quantity) > 0
+        ");
+        if ($dStmt) {
+            foreach ($dStmt->fetchAll(PDO::FETCH_ASSOC) as $dRow) {
+                $resolved = icd_resolve_category($pdo, $dRow['category'] ?? '', $dRow['category_id'] ?? null);
+                if (!empty($resolved['id'])) {
+                    $cid = (int)$resolved['id'];
+                    $countsById[$cid] = ($countsById[$cid] ?? 0) + 1;
+                } else {
+                    $cslug = strtolower((string)$resolved['slug']);
+                    $countsBySlug[$cslug] = ($countsBySlug[$cslug] ?? 0) + 1;
+                }
+            }
+        }
+
+        foreach ($categories as &$cat) {
+            $cid = (int)$cat['id'];
+            $cslug = strtolower((string)$cat['slug']);
+            $cat['donation_count'] = ($countsById[$cid] ?? 0) + ($countsBySlug[$cslug] ?? 0);
+        }
+        unset($cat);
     } else {
         $stmt = $pdo->query("
             SELECT ROW_NUMBER() OVER (ORDER BY category ASC) AS id,

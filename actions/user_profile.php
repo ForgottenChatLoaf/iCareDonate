@@ -83,15 +83,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 echo json_encode(['success' => false, 'message' => 'Please complete all required fields.']);
                 exit;
             }
-            if (mb_strlen($firstName) > 100 || !preg_match($namePattern, $firstName)) {
+            if (mb_strlen($firstName, 'UTF-8') < 2 || mb_strlen($firstName, 'UTF-8') > 100 || !preg_match($namePattern, $firstName)) {
                 http_response_code(422);
-                echo json_encode(['success' => false, 'message' => 'First name must be 1 to 100 characters and contain only letters, spaces, periods, hyphens, or apostrophes.']);
+                echo json_encode(['success' => false, 'field' => 'first_name', 'message' => 'First name must be 2 to 100 characters and contain only letters, spaces, periods, hyphens, or apostrophes.']);
                 exit;
             }
 
-            if (mb_strlen($lastName) > 100 || !preg_match($namePattern, $lastName)) {
+            if (mb_strlen($lastName, 'UTF-8') < 2 || mb_strlen($lastName, 'UTF-8') > 100 || !preg_match($namePattern, $lastName)) {
                 http_response_code(422);
-                echo json_encode(['success' => false, 'message' => 'Last name must be 1 to 100 characters and contain only letters, spaces, periods, hyphens, or apostrophes.']);
+                echo json_encode(['success' => false, 'field' => 'last_name', 'message' => 'Last name must be 2 to 100 characters and contain only letters, spaces, periods, hyphens, or apostrophes.']);
                 exit;
             }
 

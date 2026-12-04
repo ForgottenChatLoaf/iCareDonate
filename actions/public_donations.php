@@ -14,6 +14,7 @@ declare(strict_types=1);
 require_once __DIR__ . '/../includes/cors.php';
 require_once __DIR__ . '/../includes/database.php';
 require_once __DIR__ . '/../includes/categories.php';
+require_once __DIR__ . '/../includes/categories.php';
 
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store, no-cache, must-revalidate');
@@ -200,11 +201,14 @@ try {
 
     $items = [];
     while ($row = $stmt->fetch()) {
+        $catResolved = icd_resolve_category($pdo, $row['category'] ?? '', $row['category_id'] ?? null);
         $items[] = [
             'id'                => (int)$row['id'],
             'title'             => (string)$row['title'],
             'description'       => (string)($row['description'] ?? ''),
-            'category_name'     => (string)($row['category'] ?? 'General'),
+            'category_id'       => $catResolved['id'],
+            'category_slug'     => $catResolved['slug'],
+            'category_name'     => $catResolved['name'],
             'quantity_total'    => (int)($row['quantity'] ?? 1),
             'quantity_reserved' => 0,
             'quantity_claimed'  => 0,

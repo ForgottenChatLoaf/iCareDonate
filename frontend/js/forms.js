@@ -376,7 +376,10 @@
         }
 
         if (!res.ok || !data || !data.success) {
-          const errMsg = (data && (data.message || data.error)) ? (data.message || data.error) : `Submission failed (${res.status}).`;
+          const rawErr = data && (data.message ?? data.error);
+          const errMsg = typeof rawErr === 'string'
+            ? rawErr
+            : (rawErr && typeof rawErr.message === 'string' ? rawErr.message : `Submission failed (${res.status}).`);
           throw new Error(errMsg);
         }
 

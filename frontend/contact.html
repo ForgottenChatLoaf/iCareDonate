@@ -338,9 +338,18 @@
                 message: submittedMsg
               })
             });
-            const data = await res.json();
+            let data = null;
+            try {
+              data = await res.json();
+            } catch (parseErr) {
+              throw new Error(`Unable to send inquiry (server returned status ${res.status}).`);
+            }
             if (!res.ok || !data || !data.success) {
-              throw new Error((data && (data.error || data.message)) || 'Unable to send inquiry.');
+              const rawErr = data && (data.error ?? data.message);
+              const errStr = typeof rawErr === 'string'
+                ? rawErr
+                : (rawErr && typeof rawErr.message === 'string' ? rawErr.message : 'Unable to send inquiry. Please try again.');
+              throw new Error(errStr);
             }
 
             const formWrap = document.getElementById('contact-form-wrap');
