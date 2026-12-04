@@ -401,7 +401,7 @@
               <div>
                 <div style="display:flex;gap:8px;align-items:center;margin-bottom:6px;">
                   <span class="badge ${roleCls}" style="font-size:11px;">${roleLabel}</span>
-                  <span style="font-size:12px;color:#64748B;">Allocation #${tx.allocation_id} &middot; ${escTx(String(tx.created_at || '').slice(0, 10))}</span>
+                  <span style="font-size:12px;color:#64748B;">${tx.allocation_id > 0 ? ('Allocation #' + tx.allocation_id) : ('Request #' + tx.request_id)} &middot; ${escTx(String(tx.created_at || '').slice(0, 10))}</span>
                 </div>
                 <h2 style="font-size:19px;font-weight:700;color:var(--text, #1E293B);margin:0 0 6px;">
                   ${escTx(tx.item_title)} (${tx.allocated_quantity} ${escTx(tx.unit)})
@@ -436,11 +436,11 @@
               </a>
               <div style="display:flex;gap:10px;flex-wrap:wrap;">
                 ${canReady
-                  ? `<button type="button" class="btn btn-outline" style="font-size:13px;padding:6px 14px;" onclick="updateHandover(${tx.allocation_id}, 'mark_ready')">Mark as Picked Up</button>`
+                  ? `<button type="button" class="btn btn-outline" style="font-size:13px;padding:6px 14px;" onclick="updateHandover(${tx.allocation_id}, 'mark_ready', ${tx.request_id})">Mark as Picked Up</button>`
                   : (tx.status === 'ready_for_handover'
                       ? `<button type="button" class="btn btn-outline" disabled aria-disabled="true" style="font-size:13px;padding:6px 14px;opacity:0.65;cursor:not-allowed;background:#F1F5F9;color:#475569;border-color:#CBD5E1;">&#10003; Picked Up</button>`
                       : '')}
-                ${canComplete ? `<button type="button" class="btn btn-primary" style="font-size:13px;padding:6px 14px;" onclick="updateHandover(${tx.allocation_id}, 'confirm_completed')">Confirm Handover Completed</button>` : ''}
+                ${canComplete ? `<button type="button" class="btn btn-primary" style="font-size:13px;padding:6px 14px;" onclick="updateHandover(${tx.allocation_id}, 'confirm_completed', ${tx.request_id})">Confirm Handover Completed</button>` : ''}
               </div>
             </div>
           </div>
@@ -455,7 +455,7 @@
       }
     }
 
-    async function updateHandover(allocationId, action) {
+    async function updateHandover(allocationId, action, requestId) {
       const base = window.icd_actionsBase ? window.icd_actionsBase() : '';
       const headers = { 'Content-Type': 'application/json', 'Accept': 'application/json' };
       try {
@@ -472,7 +472,7 @@
           method: 'POST',
           credentials: 'include',
           headers,
-          body: JSON.stringify({ allocation_id: allocationId, action })
+          body: JSON.stringify({ allocation_id: allocationId, request_id: requestId || 0, action })
         });
         const data = await res.json();
         if (!res.ok || !data || !data.success) {

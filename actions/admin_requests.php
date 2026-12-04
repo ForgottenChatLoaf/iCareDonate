@@ -100,6 +100,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         $pdo->prepare("UPDATE donations SET quantity = :rem, status = :st, updated_at = NOW() WHERE id = :did")
                             ->execute([':rem' => $remaining, ':st' => $newDonStatus, ':did' => $linkedDonationId]);
                     }
+                    $chkAlloc = $pdo->prepare("SELECT id FROM donation_allocations WHERE donation_id = :did AND request_id = :rid LIMIT 1");
+                    $chkAlloc->execute([':did' => $linkedDonationId, ':rid' => $requestId]);
+                    if (!$chkAlloc->fetch()) {
+                        $pdo->prepare("
+                            INSERT INTO donation_allocations (donation_id, request_id, allocated_quantity, status, notes, created_at, updated_at)
+                            VALUES (:did, :rid, :qty, 'approved', 'Approved via request proof review', NOW(), NOW())
+                        ")->execute([
+                            ':did' => $linkedDonationId,
+                            ':rid' => $requestId,
+                            ':qty' => max(1, $reqQty),
+                        ]);
+                    }
                 }
                 $pdo->commit();
 

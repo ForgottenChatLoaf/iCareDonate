@@ -77,6 +77,60 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
         $stmt->execute([':uid1' => $userId, ':uid2' => $userId]);
         $rows = $stmt->fetchAll();
 
+        // Also include approved/completed requests linked directly to a donation without a donation_allocations row
+        $stmtLinked = $pdo->prepare("
+            SELECT
+                0 AS allocation_id,
+                d.id AS donation_id,
+                r.id AS request_id,
+                r.quantity AS allocated_quantity,
+                CASE WHEN r.status = 'completed' THEN 'completed' ELSE 'approved' END AS allocation_status,
+                '' AS notes,
+                CASE WHEN r.status = 'completed' THEN r.updated_at ELSE NULL END AS completed_at,
+                r.created_at,
+                d.donor_id,
+                d.title AS donation_title,
+                d.unit AS donation_unit,
+                d.handover_method,
+                d.barangay AS donation_barangay,
+                d.city AS donation_city,
+                r.requester_id,
+                r.item_title AS request_title,
+                r.contact_number AS request_contact,
+                r.barangay AS request_barangay,
+                r.city AS request_city,
+                donor.name AS donor_name,
+                donor.phone AS donor_phone,
+                donor.email AS donor_email,
+                donor.barangay AS donor_barangay,
+                donor.city AS donor_city,
+                req_user.name AS requester_name,
+                req_user.phone AS requester_phone,
+                req_user.email AS requester_email,
+                h.scheduled_at,
+                h.status AS handover_status
+            FROM requests r
+            INNER JOIN donations d ON d.id = r.donation_id
+            INNER JOIN users donor ON donor.id = d.donor_id
+            INNER JOIN users req_user ON req_user.id = r.requester_id
+            LEFT JOIN handovers h ON h.donation_id = d.id AND h.request_id = r.id
+            WHERE (d.donor_id = :uid1 OR r.requester_id = :uid2)
+              AND r.status IN ('approved', 'completed')
+              AND NOT EXISTS (
+                  SELECT 1 FROM donation_allocations da2
+                  WHERE da2.request_id = r.id AND da2.donation_id = d.id
+              )
+            ORDER BY r.created_at DESC
+        ");
+        $stmtLinked->execute([':uid1' => $userId, ':uid2' => $userId]);
+        $linkedRows = $stmtLinked->fetchAll();
+        if (!empty($linkedRows)) {
+            $rows = array_merge($rows, $linkedRows);
+            usort($rows, static function (array $a, array $b): int {
+                return strcmp((string)($b['created_at'] ?? ''), (string)($a['created_at'] ?? ''));
+            });
+        }
+
         $transactions = [];
         foreach ($rows as $row) {
             $isDonor = ((int)$row['donor_id'] === $userId);
@@ -154,8 +208,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     $action       = trim((string)($payload['action'] ?? ''));
     $allocationId = (int)($payload['allocation_id'] ?? 0);
+    $requestId    = (int)($payload['request_id'] ?? 0);
 
-    if ($allocationId <= 0 || !in_array($action, ['mark_ready', 'confirm_completed'], true)) {
+    if (($allocationId <= 0 && $requestId <= 0) || !in_array($action, ['mark_ready', 'confirm_completed'], true)) {
         http_response_code(422);
         echo json_encode(['success' => false, 'message' => 'Invalid handover action or transaction reference.']);
         exit;
@@ -163,6 +218,50 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     try {
         $pdo->beginTransaction();
+
+        if ($allocationId <= 0 && $requestId > 0) {
+            $stReq = $pdo->prepare("
+                SELECT r.id AS request_id, r.donation_id, r.quantity, r.status AS req_status,
+                       r.requester_id, d.donor_id, d.title AS donation_title
+                FROM requests r
+                INNER JOIN donations d ON d.id = r.donation_id
+                WHERE r.id = :rid AND r.status IN ('approved', 'completed')
+                LIMIT 1
+                FOR UPDATE
+            ");
+            $stReq->execute([':rid' => $requestId]);
+            $reqRow = $stReq->fetch();
+            if (!$reqRow) {
+                $pdo->rollBack();
+                http_response_code(404);
+                echo json_encode(['success' => false, 'message' => 'Transaction record not found.']);
+                exit;
+            }
+            if ((int)$reqRow['donor_id'] !== $userId && (int)$reqRow['requester_id'] !== $userId) {
+                $pdo->rollBack();
+                http_response_code(403);
+                echo json_encode(['success' => false, 'message' => 'You are not authorized to update this transaction.']);
+                exit;
+            }
+            $chkEx = $pdo->prepare('SELECT id FROM donation_allocations WHERE donation_id = :did AND request_id = :rid LIMIT 1');
+            $chkEx->execute([':did' => (int)$reqRow['donation_id'], ':rid' => $requestId]);
+            $existingAid = (int)($chkEx->fetchColumn() ?: 0);
+            if ($existingAid > 0) {
+                $allocationId = $existingAid;
+            } else {
+                $initStatus = ($reqRow['req_status'] === 'completed') ? 'completed' : 'approved';
+                $pdo->prepare("
+                    INSERT INTO donation_allocations (donation_id, request_id, allocated_quantity, status, notes, created_at, updated_at)
+                    VALUES (:did, :rid, :qty, :st, 'Synced from approved linked request', NOW(), NOW())
+                ")->execute([
+                    ':did' => (int)$reqRow['donation_id'],
+                    ':rid' => $requestId,
+                    ':qty' => max(1, (int)$reqRow['quantity']),
+                    ':st'  => $initStatus,
+                ]);
+                $allocationId = (int)$pdo->lastInsertId();
+            }
+        }
 
         $stmt = $pdo->prepare("
             SELECT da.*, d.donor_id, d.title AS donation_title, r.requester_id
@@ -213,6 +312,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $newStatus = 'completed';
             $pdo->prepare("UPDATE donation_allocations SET status = 'completed', completed_at = NOW(), updated_at = NOW() WHERE id = :id")
                 ->execute([':id' => $allocationId]);
+
+            $pdo->prepare("UPDATE requests SET status = 'completed', updated_at = NOW() WHERE id = :rid AND status = 'approved'")
+                ->execute([':rid' => (int)$alloc['request_id']]);
 
             $pdo->prepare("
                 INSERT INTO handovers (request_id, donation_id, donor_id, requester_id, status, completed_at, confirmed_by, created_at, updated_at)

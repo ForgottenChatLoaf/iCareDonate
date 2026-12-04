@@ -199,8 +199,13 @@ if ($completeAddress === '' || mb_strlen($completeAddress) < 5) {
 }
 
 // 5. Server-Side Validation: Request Details
+$isLinkedDonation = ($donationId !== null && $donationId > 0);
 if ($itemTitle === '') {
     $itemTitle = 'Community Assistance Resource';
+} elseif ($isLinkedDonation) {
+    if (mb_strlen($itemTitle) < 3 || mb_strlen($itemTitle) > 150) {
+        $addFieldError('item_title', 'Referenced donation title must be between 3 and 150 characters.');
+    }
 } elseif (mb_strlen($itemTitle) < 5 || mb_strlen($itemTitle) > 100) {
     $addFieldError('item_title', 'Item or assistance needed must be between 5 and 100 characters.');
 } elseif (!icd_is_meaningful_text($itemTitle, 1)) {
