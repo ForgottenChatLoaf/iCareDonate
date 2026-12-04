@@ -708,7 +708,30 @@
   }
 
   window.addEventListener('pageshow', function (ev) {
-    if (ev.persisted) refreshSidebarNotifBadge();
+    let tok = null;
+    let usr = null;
+    try {
+      tok = localStorage.getItem('icd_token');
+      usr = localStorage.getItem('icd_user');
+    } catch (e) {}
+    if (!tok || !usr) {
+      document.documentElement.style.visibility = 'hidden';
+      const isSubdir = window.location.pathname.includes('/user') || window.location.pathname.includes('/admin');
+      window.location.replace(isSubdir ? '../login.html' : 'login.html');
+      return;
+    }
+    if (ev.persisted) {
+      refreshSidebarNotifBadge();
+      if (typeof window.fetchWithAuth === 'function') {
+        window.fetchWithAuth('/actions/user_profile.php').then(function (res) {
+          if (res && res.status === 401) {
+            try { localStorage.removeItem('icd_token'); localStorage.removeItem('icd_user'); } catch (e) {}
+            const isSubdir = window.location.pathname.includes('/user') || window.location.pathname.includes('/admin');
+            window.location.replace(isSubdir ? '../login.html' : 'login.html');
+          }
+        }).catch(function () {});
+      }
+    }
   });
 
   function filterNotifs(items, filter) {

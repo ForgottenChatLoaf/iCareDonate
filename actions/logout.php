@@ -9,6 +9,7 @@
 
 declare(strict_types=1);
 
+require_once __DIR__ . '/../includes/cors.php';
 require_once __DIR__ . '/../includes/auth.php';
 require_once __DIR__ . '/../includes/database.php';
 
@@ -19,7 +20,9 @@ header('Cache-Control: no-store, no-cache, must-revalidate');
 $authHeader = $_SERVER['HTTP_AUTHORIZATION'] ?? ($_SERVER['REDIRECT_HTTP_AUTHORIZATION'] ?? '');
 if ($authHeader === '' && function_exists('apache_request_headers')) {
     $headers = apache_request_headers();
-    $authHeader = $headers['Authorization'] ?? ($headers['authorization'] ?? '');
+    if (is_array($headers)) {
+        $authHeader = $headers['Authorization'] ?? ($headers['authorization'] ?? '');
+    }
 }
 
 if ($authHeader !== '' && preg_match('/Bearer\s+(\S+)/i', $authHeader, $matches)) {
@@ -36,19 +39,20 @@ if ($authHeader !== '' && preg_match('/Bearer\s+(\S+)/i', $authHeader, $matches)
     }
 }
 
-// Clear all session variables and expire the PHP session cookie
+// Clear all session variables and expire the PHP session cookie with matching SameSite/Secure params
 $_SESSION = [];
 if (ini_get('session.use_cookies')) {
     $params = session_get_cookie_params();
-    setcookie(
-        session_name(),
-        '',
-        time() - 42000,
-        $params['path'],
-        $params['domain'],
-        (bool)$params['secure'],
-        (bool)$params['httponly']
-    );
+    $isSecure = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
+        || (!empty($_SERVER['HTTP_X_FORWARDED_PROTO']) && $_SERVER['HTTP_X_FORWARDED_PROTO'] === 'https');
+    setcookie(session_name(), '', [
+        'expires'  => time() - 42000,
+        'path'     => $params['path'] ?: '/',
+        'domain'   => $params['domain'] ?: '',
+        'secure'   => (bool)($params['secure'] ?? $isSecure),
+        'httponly' => (bool)($params['httponly'] ?? true),
+        'samesite' => $params['samesite'] ?? ($isSecure ? 'None' : 'Lax'),
+    ]);
 }
 if (session_status() === PHP_SESSION_ACTIVE) {
     session_destroy();

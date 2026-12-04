@@ -338,7 +338,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $city     = $locCheck['city'];
             $barangay = $locCheck['barangay'];
 
-            $upd = $pdo->prepare("UPDATE users SET phone = :phone, city = :city, barangay = :brgy, updated_at = NOW() WHERE id = :uid");
+            $upd = $pdo->prepare("
+                UPDATE users
+                SET phone = :phone,
+                    city = :city,
+                    barangay = :brgy,
+                    requester_status = 'pending_review',
+                    requester_reviewed_by = NULL,
+                    requester_reviewed_at = NULL,
+                    requester_reason = NULL,
+                    updated_at = NOW()
+                WHERE id = :uid
+            ");
             $upd->execute([
                 ':phone' => $phone,
                 ':city'  => $city,
@@ -347,18 +358,21 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             ]);
 
             echo json_encode([
-                'success'      => true,
-                'message'      => 'Assistance requests enabled! You can now both offer donations and submit assistance requests.',
-                'role'         => $currentUser['role'],
-                'capabilities' => [
+                'success'          => true,
+                'message'          => 'Assistance request participation submitted and is pending administrator review.',
+                'role'             => $currentUser['role'],
+                'requester_status' => 'pending_review',
+                'capabilities'     => [
                     'can_donate'  => true,
-                    'can_request' => true,
+                    'can_request' => false,
                     'is_admin'    => $isAdminUser,
                 ],
-                'profile'      => [
-                    'phone'    => $phone,
-                    'city'     => $city,
-                    'barangay' => $barangay,
+                'profile'          => [
+                    'phone'            => $phone,
+                    'city'             => $city,
+                    'barangay'         => $barangay,
+                    'requester_status' => 'pending_review',
+                    'requester_reason' => null,
                 ],
             ]);
             exit;
@@ -437,7 +451,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 // GET: Safe user profile
 try {
     $stmt = $pdo->prepare("
-        SELECT id, name, first_name, last_name, email, phone, role, status, COALESCE(verification_status, 'unverified') AS verification_status, verified_at, verification_reason, city, barangay, province, department, recognition_opt_in, must_change_password, created_at, last_login_at
+        SELECT id, name, first_name, last_name, email, phone, role, status,
+               COALESCE(verification_status, 'unverified') AS verification_status, verified_at, verification_reason,
+               COALESCE(requester_status, 'not_requested') AS requester_status, requester_reviewed_at, requester_reason,
+               city, barangay, province, department, recognition_opt_in, must_change_password, created_at, last_login_at
         FROM users WHERE id = :uid LIMIT 1
     ");
     $stmt->execute([':uid' => $userId]);
@@ -449,7 +466,8 @@ try {
     }
     $adminRoles = ['admin', 'head_admin', 'superadmin', 'moderator', 'donation_admin', 'campaign_admin', 'support_admin'];
     $isAdminUser = in_array(strtolower((string)($profile['role'] ?? '')), $adminRoles, true);
-    $hasRequesterContact = !empty($profile['phone']) && !empty($profile['city']) && !empty($profile['barangay']);
+    $reqStatus = strtolower((string)($profile['requester_status'] ?? 'not_requested'));
+    $hasRequesterContact = ($reqStatus === 'approved') && !empty($profile['phone']) && !empty($profile['city']) && !empty($profile['barangay']);
     $profile['capabilities'] = [
         'can_donate'  => true,
         'can_request' => $hasRequesterContact,

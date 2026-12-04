@@ -163,6 +163,41 @@ try {
         error_log('urgentRequests query error: ' . $e->getMessage());
     }
 
+    // 3b. Separate Review Queues: Requester Participation Approvals & Account Identity Verifications
+    $pendingRequesterApprovals = 0;
+    $pendingIdentityVerifications = 0;
+    $requesterParticipationQueue = [];
+    $identityVerificationQueue = [];
+    try {
+        $pendingRequesterApprovals = (int)$pdo->query("SELECT COUNT(*) FROM users WHERE requester_status = 'pending_review'")->fetchColumn();
+        $requesterParticipationQueue = $pdo->query("
+            SELECT id, name, email, COALESCE(phone, '') AS phone, COALESCE(city, '') AS city, COALESCE(barangay, '') AS barangay,
+                   requester_status, updated_at
+            FROM users
+            WHERE requester_status = 'pending_review'
+            ORDER BY updated_at ASC
+            LIMIT 8
+        ")->fetchAll(PDO::FETCH_ASSOC);
+    } catch (PDOException $e) {}
+    try {
+        $pendingIdentityVerifications = (int)$pdo->query("SELECT COUNT(*) FROM users WHERE verification_status = 'pending_review'")->fetchColumn();
+        $identityVerificationQueue = $pdo->query("
+            SELECT u.id, u.name, u.email, u.role, u.verification_status,
+                   (SELECT uf.id FROM uploaded_files uf WHERE uf.purpose = 'verification_evidence' AND uf.entity_type = 'user_verification' AND uf.entity_id = u.id ORDER BY uf.id DESC LIMIT 1) AS verification_file_id,
+                   (SELECT uf.created_at FROM uploaded_files uf WHERE uf.purpose = 'verification_evidence' AND uf.entity_type = 'user_verification' AND uf.entity_id = u.id ORDER BY uf.id DESC LIMIT 1) AS verification_submitted_at
+            FROM users u
+            WHERE u.verification_status = 'pending_review'
+            ORDER BY u.updated_at ASC
+            LIMIT 8
+        ")->fetchAll(PDO::FETCH_ASSOC);
+        foreach ($identityVerificationQueue as &$iv) {
+            if (!empty($iv['verification_file_id'])) {
+                $iv['verification_image_url'] = 'actions/verification_image.php?user_id=' . (int)$iv['id'] . '&v=' . (int)$iv['verification_file_id'];
+            }
+        }
+        unset($iv);
+    } catch (PDOException $e) {}
+
     // 4. Recent System Operations (from audit_logs or recent donations/requests)
     $recentOperations = [];
     try {
@@ -387,8 +422,10 @@ try {
             'unscheduled_interviews' => $unscheduledInterviews,
             'ready_transactions'     => $readyTransactions,
             'open_inquiries'         => $openInquiries,
-            'total_members'          => $totalMembers,
-            'total_users'            => $totalUsers,
+            'total_members'                  => $totalMembers,
+            'total_users'                    => $totalUsers,
+            'pending_requester_approvals'    => $pendingRequesterApprovals,
+            'pending_identity_verifications' => $pendingIdentityVerifications,
         ],
         'user_roles' => [
             'donors_count'        => $donorsCount,
@@ -406,9 +443,11 @@ try {
         'category_distribution' => $categoryDistribution,
         'category_table'        => $categoryTable,
         'status_breakdown'      => $statusBreakdown,
-        'urgent_donations'      => $urgentDonations,
-        'urgent_requests'       => $urgentRequests,
-        'recent_operations'     => $recentOperations,
+        'urgent_donations'              => $urgentDonations,
+        'urgent_requests'               => $urgentRequests,
+        'requester_participation_queue' => $requesterParticipationQueue,
+        'identity_verification_queue'   => $identityVerificationQueue,
+        'recent_operations'             => $recentOperations,
     ]);
 
 } catch (Throwable $e) {

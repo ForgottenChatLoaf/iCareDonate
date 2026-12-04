@@ -59,7 +59,7 @@ if (icd_is_honeypot_triggered($mergedInput)) {
     exit;
 }
 
-icd_enforce_rate_limit('submit_donation', 10, 900, $userId);
+icd_abort_if_rate_limited('submit_donation', 10, 900, $userId);
 
 // Verify account is active
 $stCheck = $pdo->prepare('SELECT status FROM users WHERE id = :uid LIMIT 1');
@@ -381,6 +381,7 @@ try {
     } catch (PDOException $e) {}
 
     $pdo->commit();
+    icd_record_rate_limit_attempt('submit_donation', 900, $userId);
 
     http_response_code(200);
     echo json_encode([

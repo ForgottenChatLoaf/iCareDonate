@@ -231,6 +231,24 @@
   }
 
   // Auth & Role Guard for Admin Portal
+  window.addEventListener('pageshow', function (ev) {
+    let tok = null;
+    let usr = null;
+    try {
+      tok = localStorage.getItem('icd_token');
+      usr = localStorage.getItem('icd_user');
+    } catch (e) {}
+    if (!tok || !usr) {
+      document.documentElement.style.visibility = 'hidden';
+      const isSubdir = window.location.pathname.includes('/admin') || window.location.pathname.includes('/user');
+      window.location.replace(isSubdir ? '../login.html' : 'login.html');
+      return;
+    }
+    if (ev.persisted) {
+      checkAdminSession();
+    }
+  });
+
   function checkAdminSession() {
     // If PHP session is injected into window.ICD_SESSION, sync it to localStorage
     if (window.ICD_SESSION && window.ICD_SESSION.loggedIn) {

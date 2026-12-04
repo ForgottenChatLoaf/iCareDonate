@@ -139,11 +139,6 @@
         logoutBtn.setAttribute('aria-label', 'Log out of iCareDonate');
         logoutBtn.addEventListener('click', function(e) {
           e.preventDefault();
-          try {
-            localStorage.removeItem('icd_token');
-            localStorage.removeItem('icd_user');
-            sessionStorage.clear();
-          } catch(err) {}
           window.location.href = logoutTarget;
         });
         authActions.appendChild(logoutBtn);
@@ -160,17 +155,30 @@
         mobLogout.setAttribute('aria-label', 'Log out of iCareDonate');
         mobLogout.addEventListener('click', function(e) {
           e.preventDefault();
-          try {
-            localStorage.removeItem('icd_token');
-            localStorage.removeItem('icd_user');
-            sessionStorage.clear();
-          } catch(err) {}
           window.location.href = logoutTarget;
         });
         mobileMenu.appendChild(mobLogout);
       }
+    } else if (authBtns.length > 0) {
+      const loginHref = isSub ? '../login.html' : 'login.html';
+      authBtns.forEach(btn => {
+        if (btn.classList.contains('btn-pub-auth--authed')) {
+          btn.href = loginHref;
+          btn.textContent = 'Log in';
+          btn.removeAttribute('title');
+          btn.classList.remove('btn-pub-auth--authed');
+        }
+      });
+      const existingLogout = document.getElementById('nav-pub-logout-btn');
+      if (existingLogout) existingLogout.remove();
+      const existingMobLogout = document.getElementById('mobile-pub-logout-link');
+      if (existingMobLogout) existingMobLogout.remove();
     }
   }
+
+  window.addEventListener('pageshow', function (ev) {
+    if (ev.persisted) updateAuthNavigation();
+  });
 
   function initSlidingNavIndicator() {
     const navContainer = document.querySelector('.nav-public__links');

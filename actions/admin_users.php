@@ -151,7 +151,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 
     try {
-        $stmtUser = $pdo->prepare('SELECT id, name, first_name, last_name, email, phone, city, barangay, department, role, status, COALESCE(verification_status, "unverified") AS verification_status FROM users WHERE id = :id LIMIT 1');
+        $stmtUser = $pdo->prepare('SELECT id, name, first_name, last_name, email, phone, city, barangay, department, role, status, COALESCE(verification_status, "unverified") AS verification_status, COALESCE(requester_status, "not_requested") AS requester_status FROM users WHERE id = :id LIMIT 1');
         $stmtUser->execute([':id' => $targetId]);
         $target = $stmtUser->fetch();
 
@@ -478,7 +478,95 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 'message'             => "Account verification status updated to {$newVerif}.",
                 'verification_status' => $newVerif,
                 'verified_at'         => $verifAt,
+                'verified_by_name'    => $verifBy !== null ? $admin['name'] : null,
                 'verification_reason' => $verifReason,
+            ]);
+            exit;
+        }
+
+        // 4c. Update Requester Participation Approval Status (Separate from Identity Verification)
+        if ($action === 'update_requester_status') {
+            if ($targetIsAdmin && !$isHeadAdmin) {
+                http_response_code(403);
+                echo json_encode(['success' => false, 'message' => 'Forbidden. Moderators cannot review administrator accounts.']);
+                exit;
+            }
+            $newReqStatus = strtolower(trim((string)($payload['requester_status'] ?? '')));
+            $allowedReq = ['not_requested', 'pending_review', 'approved', 'rejected'];
+            if (!in_array($newReqStatus, $allowedReq, true)) {
+                http_response_code(422);
+                echo json_encode(['success' => false, 'message' => 'Invalid requester participation status specified.']);
+                exit;
+            }
+            if ($newReqStatus === 'rejected' && $reason === '') {
+                http_response_code(422);
+                echo json_encode(['success' => false, 'message' => 'Please provide a brief reason when rejecting requester participation.']);
+                exit;
+            }
+            if ($newReqStatus === 'approved') {
+                if (trim((string)($target['phone'] ?? '')) === '' || trim((string)($target['city'] ?? '')) === '' || trim((string)($target['barangay'] ?? '')) === '') {
+                    http_response_code(422);
+                    echo json_encode([
+                        'success' => false,
+                        'code'    => 'INCOMPLETE_REQUESTER_DETAILS',
+                        'message' => 'Cannot approve requester participation: mobile number, city, and barangay are required.',
+                    ]);
+                    exit;
+                }
+            }
+
+            $prevReqStatus = (string)($target['requester_status'] ?? 'not_requested');
+            $revBy = in_array($newReqStatus, ['approved', 'rejected'], true) ? (int)$admin['id'] : null;
+            $revAt = in_array($newReqStatus, ['approved', 'rejected'], true) ? date('Y-m-d H:i:s') : null;
+            $reqReason = $reason !== '' ? mb_substr($reason, 0, 255) : null;
+
+            $pdo->prepare("
+                UPDATE users
+                SET requester_status = :rs,
+                    requester_reviewed_by = :rb,
+                    requester_reviewed_at = :ra,
+                    requester_reason = :rr,
+                    updated_at = NOW()
+                WHERE id = :id
+            ")->execute([
+                ':rs' => $newReqStatus,
+                ':rb' => $revBy,
+                ':ra' => $revAt,
+                ':rr' => $reqReason,
+                ':id' => $targetId,
+            ]);
+
+            logAdminAction(
+                $pdo,
+                'REQUESTER_PARTICIPATION_UPDATED',
+                $admin['id'],
+                $admin['name'],
+                'user',
+                $targetId,
+                "Updated requester participation for {$target['name']} from {$prevReqStatus} to {$newReqStatus}",
+                $reqReason ?: 'Requester participation review'
+            );
+
+            try {
+                $msgMap = [
+                    'approved'       => 'Your request to submit assistance requests has been approved by an administrator.',
+                    'pending_review' => 'Your requester participation request is currently pending administrator review.',
+                    'rejected'       => 'Your requester participation request was not approved' . ($reqReason ? ': ' . $reqReason : '.'),
+                    'not_requested'  => 'Your requester participation status has been reset.',
+                ];
+                $pdo->prepare("
+                    INSERT INTO notifications (user_id, title, message, type, is_read, created_at)
+                    VALUES (:uid, 'Requester Participation Status Updated', :msg, 'system', 0, NOW())
+                ")->execute([':uid' => $targetId, ':msg' => $msgMap[$newReqStatus]]);
+            } catch (PDOException $e) {}
+
+            echo json_encode([
+                'success'                  => true,
+                'message'                  => "Requester participation status updated to {$newReqStatus}.",
+                'requester_status'         => $newReqStatus,
+                'requester_reviewed_at'    => $revAt,
+                'requester_reviewed_by_name' => $revBy !== null ? $admin['name'] : null,
+                'requester_reason'         => $reqReason,
             ]);
             exit;
         }
@@ -832,17 +920,21 @@ try {
 
     if ($singleId > 0) {
         $stmtUser = $pdo->prepare("
-            SELECT id, name, first_name, last_name, email, role,
-                   COALESCE(phone, '') AS phone,
-                   COALESCE(city, 'Metro Manila') AS city,
-                   COALESCE(barangay, '') AS barangay,
-                   COALESCE(department, '') AS department,
-                   status, status_reason,
-                   COALESCE(verification_status, 'unverified') AS verification_status,
-                   verified_by, verified_at, verification_reason,
-                   must_change_password, created_at, last_login_at
-            FROM users
-            WHERE id = :id
+            SELECT u.id, u.name, u.first_name, u.last_name, u.email, u.role,
+                   COALESCE(u.phone, '') AS phone,
+                   COALESCE(u.city, 'Metro Manila') AS city,
+                   COALESCE(u.barangay, '') AS barangay,
+                   COALESCE(u.department, '') AS department,
+                   u.status, u.status_reason,
+                   COALESCE(u.verification_status, 'unverified') AS verification_status,
+                   u.verified_by, vb.name AS verified_by_name, u.verified_at, u.verification_reason,
+                   COALESCE(u.requester_status, 'not_requested') AS requester_status,
+                   u.requester_reviewed_by, rb.name AS requester_reviewed_by_name, u.requester_reviewed_at, u.requester_reason,
+                   u.must_change_password, u.created_at, u.last_login_at
+            FROM users u
+            LEFT JOIN users vb ON vb.id = u.verified_by
+            LEFT JOIN users rb ON rb.id = u.requester_reviewed_by
+            WHERE u.id = :id
             LIMIT 1
         ");
         $stmtUser->execute([':id' => $singleId]);
@@ -859,6 +951,7 @@ try {
             $user['verification_file_id'] = (int)$vRow['id'];
             $user['verification_image_url'] = 'actions/verification_image.php?user_id=' . (int)$singleId . '&v=' . (int)$vRow['id'];
             $user['verification_file_name'] = (string)($vRow['original_name'] ?? 'verification_image');
+            $user['verification_submitted_at'] = (string)($vRow['created_at'] ?? '');
         }
 
         $userDonations = [];
@@ -939,7 +1032,9 @@ try {
                COALESCE(u.city, 'Metro Manila') AS city,
                COALESCE(u.barangay, '') AS barangay,
                COALESCE(u.department, '') AS department,
-               u.status, COALESCE(u.verification_status, 'unverified') AS verification_status, u.verified_at, u.must_change_password, u.created_at, u.last_login_at
+               u.status, COALESCE(u.verification_status, 'unverified') AS verification_status, u.verified_at,
+               COALESCE(u.requester_status, 'not_requested') AS requester_status, u.requester_reviewed_at,
+               u.must_change_password, u.created_at, u.last_login_at
         FROM users u
         {$baseWhere}{$statusWhere}
         ORDER BY u.id ASC LIMIT 200

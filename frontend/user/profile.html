@@ -772,25 +772,40 @@ document.addEventListener('DOMContentLoaded', function() {
     return String(role || 'Donor').replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
   }
 
-  function updateRequesterCapabilityUI(canRequest) {
+  function updateRequesterCapabilityUI(canRequest, requesterStatus, requesterReason) {
     const enableBtn = document.getElementById('btnEnableRequester');
     const goBtn     = document.getElementById('btnGoToRequests');
     const reqBadge  = document.getElementById('requesterCapabilityBadge');
     const pBadge    = document.getElementById('participationBadge');
     const noteEl    = document.getElementById('requesterCapabilityNote');
+    const st = String(requesterStatus || (canRequest ? 'approved' : 'not_requested')).toLowerCase();
 
-    if (canRequest) {
+    if (canRequest && st === 'approved') {
       if (enableBtn) enableBtn.style.display = 'none';
       if (goBtn)     goBtn.style.display = 'inline-flex';
-      if (reqBadge)  { reqBadge.className = 'badge badge-success'; reqBadge.textContent = 'Active'; }
+      if (reqBadge)  { reqBadge.className = 'badge badge-success'; reqBadge.textContent = 'Approved'; }
       if (pBadge)    pBadge.textContent = 'Donor & Requester';
-      if (noteEl)    noteEl.textContent = 'Your handover contact and location are complete. You can submit assistance requests at any time.';
-    } else {
-      if (enableBtn) enableBtn.style.display = 'inline-flex';
+      if (noteEl)    noteEl.textContent = 'Your requester participation has been approved by an administrator. You can submit assistance requests at any time.';
+    } else if (st === 'pending_review') {
+      if (enableBtn) { enableBtn.style.display = 'inline-flex'; enableBtn.textContent = 'Update Submitted Details'; }
       if (goBtn)     goBtn.style.display = 'none';
-      if (reqBadge)  { reqBadge.className = 'badge badge-warning'; reqBadge.textContent = 'Needs Setup'; }
+      if (reqBadge)  { reqBadge.className = 'badge badge-warning'; reqBadge.textContent = 'Pending Review'; }
+      if (pBadge)    pBadge.textContent = 'Donor (Requester Pending)';
+      if (noteEl)    noteEl.textContent = 'Your requester participation details have been submitted and are awaiting administrator review. Requester features will unlock once approved.';
+    } else if (st === 'rejected') {
+      if (enableBtn) { enableBtn.style.display = 'inline-flex'; enableBtn.textContent = 'Correct & Resubmit'; }
+      if (goBtn)     goBtn.style.display = 'none';
+      if (reqBadge)  { reqBadge.className = 'badge badge-danger'; reqBadge.textContent = 'Rejected'; }
       if (pBadge)    pBadge.textContent = 'Donor';
-      if (noteEl)    noteEl.textContent = 'To enable assistance requests, provide an active mobile number, City/Municipality, and Barangay for handover coordination.';
+      if (noteEl)    noteEl.textContent = requesterReason
+        ? ('Your requester participation request was not approved: ' + requesterReason + ' You may update your details and resubmit.')
+        : 'Your requester participation request was not approved. Please update your details and resubmit for administrator review.';
+    } else {
+      if (enableBtn) { enableBtn.style.display = 'inline-flex'; enableBtn.textContent = 'Request Assistance Participation'; }
+      if (goBtn)     goBtn.style.display = 'none';
+      if (reqBadge)  { reqBadge.className = 'badge badge-neutral'; reqBadge.textContent = 'Not Requested'; }
+      if (pBadge)    pBadge.textContent = 'Donor';
+      if (noteEl)    noteEl.textContent = 'To apply for assistance requests, submit your active mobile number, City/Municipality, and Barangay for administrator approval.';
     }
   }
 
@@ -828,10 +843,11 @@ document.addEventListener('DOMContentLoaded', function() {
       metaEl.textContent = `Member since ${memberSince} · Role: ${roleLabel}`;
     }
 
+    const reqStatus = (p.requester_status || 'not_requested').toLowerCase();
     const canRequest = (p.capabilities && typeof p.capabilities.can_request === 'boolean')
       ? p.capabilities.can_request
-      : Boolean(p.phone && p.city && p.barangay);
-    updateRequesterCapabilityUI(canRequest);
+      : (reqStatus === 'approved' && Boolean(p.phone && p.city && p.barangay));
+    updateRequesterCapabilityUI(canRequest, reqStatus, p.requester_reason || '');
 
     const emailBadge = document.getElementById('profEmailBadge');
     if (emailBadge) {
@@ -1413,10 +1429,10 @@ document.addEventListener('DOMContentLoaded', function() {
       <button type="button" onclick="closeRequesterOnboardModal()" aria-label="Close modal" style="background:none;border:none;font-size:20px;color:#64748B;cursor:pointer;line-height:1;">&times;</button>
     </div>
     <p style="font-size:13.5px;color:#475569;margin:0 0 14px;line-height:1.5;">
-      Activating <strong>Requester participation</strong> lets you submit assistance requests while keeping your <strong>Donor</strong> capability active.
+      Submitting your contact and location details applies for <strong>Requester participation</strong> while keeping your <strong>Donor</strong> capability active.
     </p>
     <div style="background:#EFF6FF;border:1px solid #BFDBFE;border-radius:10px;padding:12px 14px;margin-bottom:16px;font-size:12.5px;color:#1E3A8A;line-height:1.5;">
-      <strong>How review &amp; privacy work:</strong> Your mobile number, city, and barangay are used strictly for pickup/handover coordination and are kept private, visible only to community coordinators and donors once a claim match is confirmed. Account verification is separate and optional; you can submit requests once this step is enabled.
+      <strong>Admin review &amp; privacy:</strong> Submitting this form places your participation request in <em>Pending Review</em>. An administrator must review and approve your mobile number and official Metro Manila location before you can submit assistance requests. Account identity verification remains separate and optional.
     </div>
     <form id="requesterOnboardForm" novalidate>
       <div class="form-group" style="margin-bottom:14px;">
@@ -1440,7 +1456,7 @@ document.addEventListener('DOMContentLoaded', function() {
       <div id="requesterOnboardAlert" role="alert" style="display:none;margin-bottom:14px;padding:10px 12px;border-radius:8px;font-size:12.5px;"></div>
       <div style="display:flex;justify-content:flex-end;gap:10px;">
         <button type="button" class="btn btn-outline btn-sm" onclick="closeRequesterOnboardModal()">Cancel</button>
-        <button type="submit" class="btn btn-primary btn-sm" id="btnConfirmRequester">Confirm &amp; Enable</button>
+        <button type="submit" class="btn btn-primary btn-sm" id="btnConfirmRequester">Submit for Admin Review</button>
       </div>
     </form>
   </div>
@@ -1558,17 +1574,24 @@ document.addEventListener('DOMContentLoaded', function() {
         }
         try {
           const u = JSON.parse(localStorage.getItem('icd_user') || '{}');
-          u.phone = phone; u.city = city; u.barangay = brgy; u.can_request = true;
+          u.phone = phone; u.city = city; u.barangay = brgy; u.can_request = false; u.requester_status = 'pending_review';
           localStorage.setItem('icd_user', JSON.stringify(u));
         } catch (err) {}
 
-        updateRequesterCapabilityUI(true);
+        if (lastLoadedProfile) {
+          lastLoadedProfile.phone = phone;
+          lastLoadedProfile.city = city;
+          lastLoadedProfile.barangay = brgy;
+          lastLoadedProfile.requester_status = 'pending_review';
+          lastLoadedProfile.requester_reason = null;
+        }
+        updateRequesterCapabilityUI(false, 'pending_review', null);
         closeRequesterOnboardModal();
         if (window.showPortalFlash) window.showPortalFlash('success', data.message);
       } catch (err) {
-        showErr(err.message || 'Unable to enable assistance requests.');
+        showErr(err.message || 'Unable to submit requester participation request.');
       } finally {
-        if (btn) { btn.disabled = false; btn.textContent = 'Confirm & Enable'; }
+        if (btn) { btn.disabled = false; btn.textContent = 'Submit for Admin Review'; }
       }
     });
   })();

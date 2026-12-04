@@ -58,10 +58,10 @@ if (icd_is_honeypot_triggered($mergedInput)) {
     exit;
 }
 
-icd_enforce_rate_limit('submit_request', 10, 900, $userId);
+icd_abort_if_rate_limited('submit_request', 10, 900, $userId);
 
-// Verify account is active AND requester capability is enabled
-$stCheck = $pdo->prepare('SELECT status, phone, city, barangay FROM users WHERE id = :uid LIMIT 1');
+// Verify account is active AND requester participation is admin-approved
+$stCheck = $pdo->prepare("SELECT status, phone, city, barangay, COALESCE(requester_status, 'not_requested') AS requester_status FROM users WHERE id = :uid LIMIT 1");
 $stCheck->execute([':uid' => $userId]);
 $uCheckRow = $stCheck->fetch();
 $uStatus = strtolower((string)($uCheckRow['status'] ?? 'active'));
@@ -70,12 +70,31 @@ if ($uStatus === 'suspended' || $uStatus === 'banned') {
     echo json_encode(['success' => false, 'message' => 'Your account is currently ' . $uStatus . ' and cannot submit requests.']);
     exit;
 }
-if (!$uCheckRow || empty(trim((string)$uCheckRow['phone'])) || empty(trim((string)$uCheckRow['city'])) || empty(trim((string)$uCheckRow['barangay']))) {
+$reqStatus = strtolower((string)($uCheckRow['requester_status'] ?? 'not_requested'));
+if ($reqStatus === 'pending_review') {
+    http_response_code(403);
+    echo json_encode([
+        'success' => false,
+        'code'    => 'REQUESTER_PENDING_REVIEW',
+        'message' => 'Your requester participation request is currently pending administrator review.',
+    ]);
+    exit;
+}
+if ($reqStatus === 'rejected') {
+    http_response_code(403);
+    echo json_encode([
+        'success' => false,
+        'code'    => 'REQUESTER_REJECTED',
+        'message' => 'Your requester participation request was not approved. Please update your details in Profile & Settings and resubmit.',
+    ]);
+    exit;
+}
+if ($reqStatus !== 'approved' || !$uCheckRow || empty(trim((string)$uCheckRow['phone'])) || empty(trim((string)$uCheckRow['city'])) || empty(trim((string)$uCheckRow['barangay']))) {
     http_response_code(403);
     echo json_encode([
         'success' => false,
         'code'    => 'REQUESTER_DISABLED',
-        'message' => 'Please enable Assistance Requests in your Profile & Settings (mobile number, city, and barangay required) before submitting a request.',
+        'message' => 'Please submit Assistance Requests participation in your Profile & Settings and wait for administrator approval before submitting a request.',
     ]);
     exit;
 }
@@ -406,6 +425,7 @@ try {
     }
 
     $pdo->commit();
+    icd_record_rate_limit_attempt('submit_request', 900, $userId);
 
     http_response_code(200);
     echo json_encode([

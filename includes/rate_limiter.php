@@ -79,11 +79,10 @@ function icd_clear_rate_limit(string $actionKey, ?int $userId = null): void {
 }
 
 /**
- * Checks and records an attempt against a rate-limit bucket.
- * Sends HTTP 429 JSON response and exits if the limit is exceeded.
+ * Checks whether a rate-limit bucket is exceeded without recording a new attempt.
+ * Sends HTTP 429 JSON response and exits if throttled.
  */
-function icd_enforce_rate_limit(string $actionKey, int $maxAttempts = 10, int $windowSeconds = 900, ?int $userId = null): void {
-    // Allow isolated CLI unit tests to bypass unless explicitly testing rate limits
+function icd_abort_if_rate_limited(string $actionKey, int $maxAttempts = 10, int $windowSeconds = 900, ?int $userId = null): void {
     if (PHP_SAPI === 'cli' && getenv('ICD_TEST_RATE_LIMIT') !== '1') {
         return;
     }
@@ -99,7 +98,19 @@ function icd_enforce_rate_limit(string $actionKey, int $maxAttempts = 10, int $w
         ]);
         exit;
     }
+}
 
+/**
+ * Checks and records an attempt against a rate-limit bucket.
+ * Sends HTTP 429 JSON response and exits if the limit is exceeded.
+ */
+function icd_enforce_rate_limit(string $actionKey, int $maxAttempts = 10, int $windowSeconds = 900, ?int $userId = null): void {
+    // Allow isolated CLI unit tests to bypass unless explicitly testing rate limits
+    if (PHP_SAPI === 'cli' && getenv('ICD_TEST_RATE_LIMIT') !== '1') {
+        return;
+    }
+
+    icd_abort_if_rate_limited($actionKey, $maxAttempts, $windowSeconds, $userId);
     icd_record_rate_limit_attempt($actionKey, $windowSeconds, $userId);
 }
 

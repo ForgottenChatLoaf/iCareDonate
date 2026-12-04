@@ -343,10 +343,31 @@
             </a>
           </div>
 
+          <!-- Requester Participation Review Card (Separate from Identity Verification) -->
+          <div class="card" style="padding:22px;border:1px solid var(--color-border);border-radius:var(--radius-lg);background:#fff;">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:8px;flex-wrap:wrap;">
+              <h2 style="font-size:16px;font-weight:700;margin:0;color:var(--color-text);">Requester Participation Approval</h2>
+              <span id="u-req-status-badge" class="badge badge-neutral">Not Requested</span>
+            </div>
+            <p id="u-req-status-meta" style="font-size:12.5px;color:var(--color-text-muted);margin:0 0 10px;">
+              Controls whether this account can submit assistance requests. Separate from identity verification.
+            </p>
+            <div id="u-req-details-box" style="margin-bottom:12px;padding:10px 12px;border-radius:8px;border:1px solid var(--color-border, #E2E8F0);background:#F8FAFC;font-size:12.5px;color:#334155;">
+              Loading requester contact &amp; location details...
+            </div>
+            <div style="margin-bottom:12px;">
+              <input type="text" id="req-reason-input" class="form-input" placeholder="Approval note or rejection reason..." style="font-size:12.5px;height:36px;width:100%;box-sizing:border-box;">
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <button type="button" id="btn-approve-requester" class="btn btn-primary" style="font-size:12px;padding:6px 14px;" onclick="updateRequesterParticipation('approved')">Approve Requester</button>
+              <button type="button" class="btn btn-outline-danger" style="font-size:12px;padding:6px 14px;" onclick="updateRequesterParticipation('rejected')">Reject Requester</button>
+            </div>
+          </div>
+
           <!-- Account Verification Review Card -->
           <div class="card" style="padding:22px;border:1px solid var(--color-border);border-radius:var(--radius-lg);background:#fff;">
             <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:8px;flex-wrap:wrap;">
-              <h2 style="font-size:16px;font-weight:700;margin:0;color:var(--color-text);">Account Verification Status</h2>
+              <h2 style="font-size:16px;font-weight:700;margin:0;color:var(--color-text);">Account Identity Verification</h2>
               <span id="u-verif-badge" class="badge badge-neutral">Unverified</span>
             </div>
             <p id="u-verif-meta" style="font-size:12.5px;color:var(--color-text-muted);margin:0 0 12px;">
@@ -835,10 +856,40 @@
     const cfg = map[vs] || map.unverified;
     if (badge) { badge.textContent = cfg.text; badge.className = cfg.cls; }
     if (meta) {
-      const parts = ['Independent of donation/request counts.'];
-      if (targetUser.verified_at) parts.push('Reviewed: ' + String(targetUser.verified_at).slice(0, 16));
+      const parts = [`Account: ${targetUser.name || 'User'} (#${targetUser.id})`];
+      if (targetUser.verification_submitted_at) parts.push('Submitted: ' + String(targetUser.verification_submitted_at).slice(0, 16));
+      if (targetUser.verified_at) parts.push('Reviewed: ' + String(targetUser.verified_at).slice(0, 16) + (targetUser.verified_by_name ? (' by ' + targetUser.verified_by_name) : ''));
       if (targetUser.verification_reason) parts.push('Note: ' + targetUser.verification_reason);
       meta.textContent = parts.join(' • ');
+    }
+    const reqBadge = document.getElementById('u-req-status-badge');
+    const reqMeta  = document.getElementById('u-req-status-meta');
+    const reqBox   = document.getElementById('u-req-details-box');
+    const reqBtn   = document.getElementById('btn-approve-requester');
+    if (reqBadge) {
+      const rs = String(targetUser.requester_status || 'not_requested').toLowerCase();
+      const rMap = {
+        approved:       { text: 'Approved', cls: 'badge badge-success' },
+        pending_review: { text: 'Pending Review', cls: 'badge badge-warning' },
+        rejected:       { text: 'Rejected', cls: 'badge badge-danger' },
+        not_requested:  { text: 'Not Requested', cls: 'badge badge-neutral' }
+      };
+      const rc = rMap[rs] || rMap.not_requested;
+      reqBadge.textContent = rc.text;
+      reqBadge.className = rc.cls;
+    }
+    if (reqMeta) {
+      const rParts = [`Account: ${targetUser.name || 'User'} (#${targetUser.id})`];
+      if (targetUser.requester_reviewed_at) rParts.push('Reviewed: ' + String(targetUser.requester_reviewed_at).slice(0, 16) + (targetUser.requester_reviewed_by_name ? (' by ' + targetUser.requester_reviewed_by_name) : ''));
+      if (targetUser.requester_reason) rParts.push('Note: ' + targetUser.requester_reason);
+      reqMeta.textContent = rParts.join(' • ');
+    }
+    if (reqBox) {
+      const hasDetails = Boolean(targetUser.phone && targetUser.city && targetUser.barangay);
+      reqBox.innerHTML = hasDetails
+        ? `<div><strong>Mobile:</strong> ${escHtml(targetUser.phone)}</div><div><strong>Location:</strong> ${escHtml(targetUser.barangay)}, ${escHtml(targetUser.city)}</div>`
+        : '<span style="color:#B45309;font-weight:600;">Incomplete requester details.</span> Mobile number, city, and barangay are required before approving.';
+      if (reqBtn) reqBtn.disabled = !hasDetails;
     }
     const evBox = document.getElementById('u-verif-evidence-box');
     const verifyBtn = document.getElementById('btn-verify-account');
@@ -865,6 +916,39 @@
       verifyBtn.disabled = !hasEvidence;
       verifyBtn.title = hasEvidence ? '' : 'Cannot verify account without uploaded verification image evidence';
     }
+  }
+
+  async function updateRequesterParticipation(newStatus) {
+    if (!targetUser) return;
+    const reason = (document.getElementById('req-reason-input')?.value || '').trim();
+    if (newStatus === 'rejected' && !reason) {
+      window.showAdminFlash('error', 'Please enter a rejection reason before rejecting requester participation.');
+      document.getElementById('req-reason-input')?.focus();
+      return;
+    }
+    const labels = {
+      approved: ['Approve Requester Participation?', `Allow ${targetUser.name} to submit assistance requests? This does not grant an identity-verified badge.`, 'Approve Requester', 'primary'],
+      rejected: ['Reject Requester Participation?', `Reject requester participation for ${targetUser.name}? Reason: ${reason}`, 'Reject Requester', 'danger']
+    };
+    const [title, message, confirmText, variant] = labels[newStatus] || labels.rejected;
+    await window.adminConfirmModal({
+      title, message, confirmText, cancelText: 'Cancel', variant,
+      onConfirm: async () => {
+        const res = await window.AdminAPI.updateUserAccount({
+          action: 'update_requester_status',
+          id: targetUser.id,
+          requester_status: newStatus,
+          reason
+        });
+        if (!res || !res.success) throw new Error((res && res.message) || 'Failed to update requester status.');
+        targetUser.requester_status = res.requester_status;
+        targetUser.requester_reviewed_at = res.requester_reviewed_at;
+        targetUser.requester_reviewed_by_name = res.requester_reviewed_by_name;
+        targetUser.requester_reason = res.requester_reason;
+        renderVerificationBadge();
+        window.showAdminFlash('success', res.message || 'Requester participation updated.');
+      }
+    });
   }
 
   async function updateAccountVerification(newStatus) {
