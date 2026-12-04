@@ -13,6 +13,7 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/../includes/auth.php';
+require_once __DIR__ . '/../includes/locations_psgc.php';
 require_once __DIR__ . '/../includes/database.php';
 
 header('Content-Type: application/json; charset=utf-8');
@@ -138,26 +139,27 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 }
             }
 
-            if (array_key_exists('city', $payload)) {
-                $city = $getScalar($payload, 'city');
-                if ($city !== '' && (mb_strlen($city) > 100 || !preg_match($cityPattern, $city))) {
-                    http_response_code(422);
-                    echo json_encode(['success' => false, 'message' => 'City or Municipality contains invalid characters or exceeds 100 characters.']);
-                    exit;
+            if (array_key_exists('city', $payload) || array_key_exists('barangay', $payload)) {
+                $city = array_key_exists('city', $payload) ? $getScalar($payload, 'city') : (string)($currentUser['city'] ?? '');
+                $barangay = array_key_exists('barangay', $payload) ? $getScalar($payload, 'barangay') : (string)($currentUser['barangay'] ?? '');
+                if ($city !== '' || $barangay !== '') {
+                    $locCheck = icd_psgc_validate_location($city, $barangay, '', false);
+                    if (!$locCheck['valid']) {
+                        http_response_code(422);
+                        echo json_encode(['success' => false, 'field' => $locCheck['field'] ?? 'city', 'message' => $locCheck['error']]);
+                        exit;
+                    }
+                    $city = $locCheck['city'];
+                    $barangay = $locCheck['barangay'];
                 }
-                $setParts[] = 'city = :city';
-                $params[':city'] = $city !== '' ? $city : null;
-            }
-
-            if (array_key_exists('barangay', $payload)) {
-                $barangay = $getScalar($payload, 'barangay');
-                if (mb_strlen($barangay) > 100) {
-                    http_response_code(422);
-                    echo json_encode(['success' => false, 'message' => 'Barangay must not exceed 100 characters.']);
-                    exit;
+                if (array_key_exists('city', $payload)) {
+                    $setParts[] = 'city = :city';
+                    $params[':city'] = $city !== '' ? $city : null;
                 }
-                $setParts[] = 'barangay = :brgy';
-                $params[':brgy'] = $barangay !== '' ? $barangay : null;
+                if (array_key_exists('barangay', $payload)) {
+                    $setParts[] = 'barangay = :brgy';
+                    $params[':brgy'] = $barangay !== '' ? $barangay : null;
+                }
             }
 
             if ($isAdminUser && array_key_exists('department', $payload)) {
@@ -329,16 +331,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 echo json_encode(['success' => false, 'field' => 'phone', 'message' => 'Active PH mobile number (09XX-XXX-XXXX) is required for assistance handover coordination.']);
                 exit;
             }
-            if ($city === '' || mb_strlen($city) > 100 || !preg_match($cityPattern, $city)) {
+            $locCheck = icd_psgc_validate_location($city, $barangay, '', true);
+            if (!$locCheck['valid']) {
                 http_response_code(422);
-                echo json_encode(['success' => false, 'field' => 'city', 'message' => 'Please enter a valid City / Municipality (max 100 characters).']);
+                echo json_encode(['success' => false, 'field' => $locCheck['field'] ?? 'city', 'message' => $locCheck['error']]);
                 exit;
             }
-            if ($barangay === '' || mb_strlen($barangay) > 100) {
-                http_response_code(422);
-                echo json_encode(['success' => false, 'field' => 'barangay', 'message' => 'Please enter your Barangay / Locality (max 100 characters).']);
-                exit;
-            }
+            $city     = $locCheck['city'];
+            $barangay = $locCheck['barangay'];
 
             $upd = $pdo->prepare("UPDATE users SET phone = :phone, city = :city, barangay = :brgy, updated_at = NOW() WHERE id = :uid");
             $upd->execute([

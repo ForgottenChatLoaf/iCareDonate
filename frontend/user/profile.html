@@ -292,7 +292,7 @@
               <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
                 <input type="file" id="userAvatarInput" accept="image/jpeg,image/png,image/webp" style="display:none;">
                 <button type="button" id="btnUploadUserAvatar" class="btn btn-outline btn-sm" style="font-size:12px;padding:5px 12px;" onclick="document.getElementById('userAvatarInput').click()">Upload Photo</button>
-                <button type="button" id="btnRemoveUserAvatar" class="btn btn-outline btn-sm" style="font-size:12px;padding:5px 12px;color:#DC2626;border-color:#FCA5A5;display:none;" onclick="removeUserAvatar()">Remove</button>
+                <button type="button" id="btnRemoveUserAvatar" class="btn btn-outline-danger btn-sm" style="font-size:12px;padding:5px 12px;display:none;" onclick="removeUserAvatar()">Remove</button>
                 <label style="display:inline-flex;align-items:center;gap:6px;font-size:12px;color:#475569;cursor:pointer;margin-left:4px;" title="Private by default: only you and admins can see your photo unless enabled.">
                   <input type="checkbox" id="userAvatarPublicToggle" onchange="toggleUserAvatarVisibility(this.checked)" style="accent-color:#1F4FA3;">
                   <span>Visible to community (optional)</span>
@@ -672,7 +672,25 @@
   </div>
 </div>
 
+<script src="../js/locations-psgc.js"></script>
+<script src="../js/validator.js"></script>
 <script src="../js/user-portal.js?v=ux5"></script>
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+  if (window.ICD_LOCATIONS) {
+    window.ICD_LOCATIONS.attachLocationPair(
+      document.getElementById('profCity'),
+      document.getElementById('profBarangay'),
+      { cityListId: 'icd-psgc-cities-profile', barangayListId: 'icd-psgc-brgy-profile' }
+    );
+    window.ICD_LOCATIONS.attachLocationPair(
+      document.getElementById('onboardCity'),
+      document.getElementById('onboardBarangay'),
+      { cityListId: 'icd-psgc-cities-onboard', barangayListId: 'icd-psgc-brgy-onboard' }
+    );
+  }
+});
+</script>
 <script>
   function resolveActionsBase() {
     if (typeof window.icd_actionsBase === 'function') return window.icd_actionsBase();

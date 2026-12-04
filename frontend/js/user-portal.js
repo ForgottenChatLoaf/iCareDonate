@@ -978,9 +978,9 @@
 
         // Category filter (flexible normalized matching for display name, slug, or ampersand differences)
         if (categoryFilter !== 'all') {
-          const normItemCat = (item.category || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+          const normItemCat = ((item.category_name || '') + ' ' + (item.category || '')).toLowerCase().replace(/[^a-z0-9]/g, '');
           const normSelCat = categoryFilter.toLowerCase().replace(/[^a-z0-9]/g, '');
-          if (!normItemCat.includes(normSelCat) && !normSelCat.includes(normItemCat)) {
+          if (!normItemCat.includes(normSelCat)) {
             return false;
           }
         }
@@ -990,7 +990,7 @@
           const q = searchQuery.toLowerCase();
           const title = (item.title || '').toLowerCase();
           const ref = (item.ref_code || '').toLowerCase();
-          const cat = (item.category || '').toLowerCase();
+          const cat = ((item.category_name || '') + ' ' + (item.category || '')).toLowerCase();
           if (!title.includes(q) && !ref.includes(q) && !cat.includes(q)) return false;
         }
 
@@ -1078,7 +1078,7 @@
           return '../' + clean;
         })(rawImg);
 
-        const catLabel = formatCat(item.category);
+        const catLabel = item.category_name || formatCat(item.category);
         const condLabel = formatCond(item.item_condition);
         const refLabel = item.ref_code || ('REF-' + String(item.id).padStart(5, '0'));
 

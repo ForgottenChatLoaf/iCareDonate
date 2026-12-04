@@ -308,7 +308,7 @@
               <button type="button" class="btn btn-outline" style="font-size:12.5px;padding:7px 12px;flex:1;" onclick="requestMoreInfo()">
                 Request Info
               </button>
-              <button type="button" class="btn btn-outline" style="font-size:12.5px;padding:7px 12px;flex:1;color:#DC2626;border-color:#FCA5A5;" onclick="rejectCurrentDonation()">
+              <button type="button" class="btn btn-outline-danger" style="font-size:12.5px;padding:7px 12px;flex:1;" onclick="rejectCurrentDonation()">
                 Reject Offer
               </button>
             </div>
@@ -487,17 +487,19 @@
   function renderStatus() {
     if (!currentDonation) return;
     const badge = document.getElementById('top-status-badge');
-    const isArchived = currentDonation.status === 'archived' || currentDonation.status === 'rejected';
+    const isRejected = currentDonation.status === 'rejected';
+    const isArchivedOnly = currentDonation.status === 'archived' || currentDonation.status === 'cancelled';
+    const isArchived = isRejected || isArchivedOnly;
     const isApproved = currentDonation.status === 'approved' || currentDonation.status === 'available';
 
-    badge.className = `badge ${isApproved ? 'badge-success' : isArchived ? 'badge-danger' : 'badge-warning'}`;
-    badge.textContent = isApproved ? 'Approved / Available' : isArchived ? 'Archived / Rejected' : 'Pending Verification';
+    badge.className = `badge ${isApproved ? 'badge-success' : isRejected ? 'badge-danger' : isArchivedOnly ? 'badge-neutral' : 'badge-warning'}`;
+    badge.textContent = isApproved ? 'Approved / Available' : isRejected ? 'Rejected' : isArchivedOnly ? 'Archived' : 'Pending Verification';
 
     const archiveBox = document.getElementById('archived-box');
     if (archiveBox) {
       archiveBox.style.display = isArchived ? 'block' : 'none';
       if (isArchived) {
-        document.getElementById('archived-reason-display').textContent = currentDonation.rejection_reason || currentDonation.archive_reason || 'Administrative removal';
+        document.getElementById('archived-reason-display').textContent = (isRejected ? currentDonation.rejection_reason : (currentDonation.archived_reason || currentDonation.archive_reason || currentDonation.rejection_reason)) || 'Administrative removal';
       }
     }
 
@@ -555,9 +557,9 @@
     try {
       const res = await window.AdminAPI.updateDonation(currentDonation.id, 'restore');
       if (res && res.success) {
-        currentDonation.status = 'pending';
+        currentDonation.status = res.status || 'pending';
         renderStatus();
-        window.showAdminFlash('success', res.message || `Donation #${currentDonation.id} restored to pending queue.`);
+        window.showAdminFlash('success', res.message || `Donation #${currentDonation.id} restored.`);
       } else {
         alert((res && res.message) || 'Failed to restore donation.');
       }

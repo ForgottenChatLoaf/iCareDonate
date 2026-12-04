@@ -236,6 +236,27 @@ try {
         exit;
     }
 
+    $baseWhere = ' WHERE 1=1';
+    $baseParams = [];
+
+    if ($search !== '') {
+        $baseWhere .= ' AND (d.title LIKE :s OR r.message LIKE :s OR u.name LIKE :s OR d.city LIKE :s)';
+        $baseParams[':s'] = '%' . $search . '%';
+    }
+
+    $statusWhere = '';
+    if ($status === 'pending') {
+        $statusWhere = " AND r.status = 'pending'";
+    } elseif ($status === 'matched') {
+        $statusWhere = " AND r.status = 'approved' AND r.donation_id IS NOT NULL";
+    } elseif ($status === 'approved') {
+        $statusWhere = " AND r.status = 'approved'";
+    } elseif ($status === 'completed') {
+        $statusWhere = " AND r.status = 'completed'";
+    } elseif ($status === 'rejected') {
+        $statusWhere = " AND r.status = 'rejected'";
+    }
+
     $sql = "
         SELECT r.*, r.requester_id AS user_id,
                COALESCE(r.item_title, d.title, 'Community Request') AS item_title,
@@ -247,34 +268,15 @@ try {
         FROM requests r
         LEFT JOIN users u ON r.requester_id = u.id
         LEFT JOIN donations d ON r.donation_id = d.id
-        WHERE 1=1
+        {$baseWhere}{$statusWhere}
+        ORDER BY r.created_at DESC LIMIT 100
     ";
-    $params = [];
-
-    if ($status === 'pending') {
-        $sql .= " AND r.status = 'pending'";
-    } elseif ($status === 'matched') {
-        $sql .= " AND r.status = 'approved' AND r.donation_id IS NOT NULL";
-    } elseif ($status === 'approved') {
-        $sql .= " AND r.status = 'approved'";
-    } elseif ($status === 'completed') {
-        $sql .= " AND r.status = 'completed'";
-    } elseif ($status === 'rejected') {
-        $sql .= " AND r.status = 'rejected'";
-    }
-
-    if ($search !== '') {
-        $sql .= ' AND (d.title LIKE :s OR r.message LIKE :s OR u.name LIKE :s OR d.city LIKE :s)';
-        $params[':s'] = '%' . $search . '%';
-    }
-
-    $sql .= ' ORDER BY r.created_at DESC LIMIT 100';
 
     $stmt = $pdo->prepare($sql);
-    $stmt->execute($params);
+    $stmt->execute($baseParams);
     $items = $stmt->fetchAll();
 
-    // Compute status counts
+    // Compute status counts using the same base search filter
     $counts = [
         'pending'   => 0,
         'matched'   => 0,
@@ -283,15 +285,19 @@ try {
         'all'       => 0,
     ];
     try {
-        $cStmt = $pdo->query("
+        $cStmt = $pdo->prepare("
             SELECT
-                SUM(CASE WHEN status = 'pending' THEN 1 ELSE 0 END) AS pending,
-                SUM(CASE WHEN status = 'approved' AND donation_id IS NOT NULL THEN 1 ELSE 0 END) AS matched,
-                SUM(CASE WHEN status = 'completed' THEN 1 ELSE 0 END) AS completed,
-                SUM(CASE WHEN status = 'rejected' THEN 1 ELSE 0 END) AS rejected,
+                SUM(CASE WHEN r.status = 'pending' THEN 1 ELSE 0 END) AS pending,
+                SUM(CASE WHEN r.status = 'approved' AND r.donation_id IS NOT NULL THEN 1 ELSE 0 END) AS matched,
+                SUM(CASE WHEN r.status = 'completed' THEN 1 ELSE 0 END) AS completed,
+                SUM(CASE WHEN r.status = 'rejected' THEN 1 ELSE 0 END) AS rejected,
                 COUNT(*) AS total
-            FROM requests
+            FROM requests r
+            LEFT JOIN users u ON r.requester_id = u.id
+            LEFT JOIN donations d ON r.donation_id = d.id
+            {$baseWhere}
         ");
+        $cStmt->execute($baseParams);
         $cRow = $cStmt->fetch();
         if ($cRow) {
             $counts = [

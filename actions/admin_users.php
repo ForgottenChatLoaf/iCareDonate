@@ -576,6 +576,116 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 echo json_encode(['success' => true, 'message' => "Account #{$targetId} ({$targetName}) is now active.", 'status' => 'active']);
                 exit;
 
+            case 'delete_permanently':
+                if (!$isHeadAdmin) {
+                    http_response_code(403);
+                    echo json_encode(['success' => false, 'message' => 'Forbidden. Only Head Administrators or Superadmins can permanently delete accounts.']);
+                    exit;
+                }
+                if (in_array($target['role'], $headRoles, true)) {
+                    $headCount = (int)$pdo->query("SELECT COUNT(*) FROM users WHERE role IN ('admin', 'head_admin', 'superadmin') AND status = 'active'")->fetchColumn();
+                    if ($headCount <= 1) {
+                        http_response_code(409);
+                        echo json_encode(['success' => false, 'message' => 'Action blocked: Cannot delete the last active Head Administrator.']);
+                        exit;
+                    }
+                }
+                $confirmName = trim((string)($payload['confirm_name'] ?? ''));
+                if ($confirmName === '' || mb_strtolower($confirmName, 'UTF-8') !== mb_strtolower($targetName, 'UTF-8')) {
+                    http_response_code(422);
+                    echo json_encode(['success' => false, 'field' => 'confirm_name', 'message' => 'Please type the exact account name to confirm permanent deletion.']);
+                    exit;
+                }
+
+                // Safeguard: block permanent deletion if unresolved handovers/transactions exist
+                $unresolvedHandovers = 0;
+                try {
+                    $hStmt = $pdo->prepare("SELECT COUNT(*) FROM handovers WHERE (donor_id = :id1 OR requester_id = :id2) AND status IN ('scheduled', 'pending', 'in_progress')");
+                    $hStmt->execute([':id1' => $targetId, ':id2' => $targetId]);
+                    $unresolvedHandovers = (int)$hStmt->fetchColumn();
+                } catch (PDOException $e) {}
+                if ($unresolvedHandovers > 0) {
+                    http_response_code(409);
+                    echo json_encode([
+                        'success' => false,
+                        'code'    => 'UNRESOLVED_TRANSACTIONS',
+                        'message' => "Action blocked: Account #{$targetId} has {$unresolvedHandovers} unresolved handover/claim transaction(s). Complete or cancel them before permanent deletion."
+                    ]);
+                    exit;
+                }
+
+                $pdo->beginTransaction();
+
+                // Collect related donation & request IDs before cascade delete
+                $donIds = [];
+                try {
+                    $dStmt = $pdo->prepare('SELECT id FROM donations WHERE donor_id = :uid');
+                    $dStmt->execute([':uid' => $targetId]);
+                    $donIds = array_map('intval', $dStmt->fetchAll(PDO::FETCH_COLUMN));
+                } catch (PDOException $e) {}
+
+                $reqIds = [];
+                try {
+                    $rStmt = $pdo->prepare('SELECT id FROM requests WHERE requester_id = :uid');
+                    $rStmt->execute([':uid' => $targetId]);
+                    $reqIds = array_map('intval', $rStmt->fetchAll(PDO::FETCH_COLUMN));
+                } catch (PDOException $e) {}
+
+                $deletedFilesCount = 0;
+                // Clean up orphaned uploaded_files MEDIUMBLOBs for donations, requests, and avatar
+                if (!empty($donIds)) {
+                    $inDon = implode(',', array_fill(0, count($donIds), '?'));
+                    try {
+                        $ufDel = $pdo->prepare("DELETE FROM uploaded_files WHERE entity_type = 'donation' AND entity_id IN ({$inDon})");
+                        $ufDel->execute($donIds);
+                        $deletedFilesCount += $ufDel->rowCount();
+                    } catch (PDOException $e) {}
+                }
+                if (!empty($reqIds)) {
+                    $inReq = implode(',', array_fill(0, count($reqIds), '?'));
+                    try {
+                        $ufDelR = $pdo->prepare("DELETE FROM uploaded_files WHERE entity_type = 'request' AND entity_id IN ({$inReq})");
+                        $ufDelR->execute($reqIds);
+                        $deletedFilesCount += $ufDelR->rowCount();
+                    } catch (PDOException $e) {}
+                }
+                try {
+                    $ufDelA = $pdo->prepare("DELETE FROM uploaded_files WHERE entity_type IN ('avatar', 'user_avatar') AND entity_id = :uid");
+                    $ufDelA->execute([':uid' => $targetId]);
+                    $deletedFilesCount += $ufDelA->rowCount();
+                } catch (PDOException $e) {}
+
+                // Explicit cleanup of sessions, avatars, notifications, password resets
+                foreach (['user_sessions', 'user_avatars', 'notifications', 'password_resets', 'user_achievements'] as $tbl) {
+                    try {
+                        $pdo->prepare("DELETE FROM {$tbl} WHERE user_id = :uid")->execute([':uid' => $targetId]);
+                    } catch (PDOException $e) {}
+                }
+
+                // Physically delete user (cascades donations, requests, handovers, support_conversations)
+                $delUser = $pdo->prepare('DELETE FROM users WHERE id = :id');
+                $delUser->execute([':id' => $targetId]);
+                $pdo->commit();
+
+                // Non-PII audit record
+                logAdminAction(
+                    $pdo,
+                    'USER_PERMANENTLY_DELETED',
+                    $admin['id'],
+                    $admin['name'],
+                    'user',
+                    $targetId,
+                    "Permanently deleted account #{$targetId} (role={$target['role']}); removed " . count($donIds) . " donation(s), " . count($reqIds) . " request(s), {$deletedFilesCount} uploaded file(s)",
+                    $reason !== '' ? $reason : 'Permanent account deletion by Head Administrator'
+                );
+
+                echo json_encode([
+                    'success' => true,
+                    'message' => "Account #{$targetId} has been permanently deleted along with " . count($donIds) . " donation(s), " . count($reqIds) . " request(s), and {$deletedFilesCount} uploaded file(s).",
+                    'deleted_user_id' => $targetId,
+                ]);
+                exit;
+
             default:
                 http_response_code(400);
                 echo json_encode(['success' => false, 'message' => 'Invalid action requested.']);
@@ -603,6 +713,90 @@ $role     = trim((string)($_GET['role'] ?? ''));
 $roleExact = trim((string)($_GET['role_exact'] ?? ''));
 
 try {
+    if ($singleId > 0 && isset($_GET['action']) && $_GET['action'] === 'deletion_impact') {
+        if (!$isHeadAdmin) {
+            http_response_code(403);
+            echo json_encode(['success' => false, 'message' => 'Forbidden. Only Head Administrators can inspect account deletion impact.']);
+            exit;
+        }
+        $uStmt = $pdo->prepare('SELECT id, name, email, role, status FROM users WHERE id = :id LIMIT 1');
+        $uStmt->execute([':id' => $singleId]);
+        $uRow = $uStmt->fetch();
+        if (!$uRow) {
+            http_response_code(404);
+            echo json_encode(['success' => false, 'message' => 'User not found.']);
+            exit;
+        }
+
+        $impact = [
+            'donations_total'      => 0,
+            'donations_active'     => 0,
+            'requests_total'       => 0,
+            'requests_active'      => 0,
+            'donation_images'      => 0,
+            'user_avatars'         => 0,
+            'support_conversations'=> 0,
+            'notifications'        => 0,
+            'handovers_unresolved' => 0,
+        ];
+        try {
+            $d = $pdo->prepare("SELECT COUNT(*) AS tot, SUM(CASE WHEN status IN ('pending','approved','claimed') THEN 1 ELSE 0 END) AS act FROM donations WHERE donor_id = :uid");
+            $d->execute([':uid' => $singleId]);
+            $dr = $d->fetch();
+            $impact['donations_total'] = (int)($dr['tot'] ?? 0);
+            $impact['donations_active'] = (int)($dr['act'] ?? 0);
+        } catch (PDOException $e) {}
+        try {
+            $r = $pdo->prepare("SELECT COUNT(*) AS tot, SUM(CASE WHEN status IN ('pending','approved') THEN 1 ELSE 0 END) AS act FROM requests WHERE requester_id = :uid");
+            $r->execute([':uid' => $singleId]);
+            $rr = $r->fetch();
+            $impact['requests_total'] = (int)($rr['tot'] ?? 0);
+            $impact['requests_active'] = (int)($rr['act'] ?? 0);
+        } catch (PDOException $e) {}
+        try {
+            $im = $pdo->prepare("SELECT COUNT(*) FROM donation_images di INNER JOIN donations d ON di.donation_id = d.id WHERE d.donor_id = :uid");
+            $im->execute([':uid' => $singleId]);
+            $impact['donation_images'] = (int)$im->fetchColumn();
+        } catch (PDOException $e) {}
+        try {
+            $av = $pdo->prepare("SELECT COUNT(*) FROM user_avatars WHERE user_id = :uid");
+            $av->execute([':uid' => $singleId]);
+            $impact['user_avatars'] = (int)$av->fetchColumn();
+        } catch (PDOException $e) {}
+        try {
+            $sc = $pdo->prepare("SELECT COUNT(*) FROM support_conversations WHERE user_id = :uid");
+            $sc->execute([':uid' => $singleId]);
+            $impact['support_conversations'] = (int)$sc->fetchColumn();
+        } catch (PDOException $e) {}
+        try {
+            $nt = $pdo->prepare("SELECT COUNT(*) FROM notifications WHERE user_id = :uid");
+            $nt->execute([':uid' => $singleId]);
+            $impact['notifications'] = (int)$nt->fetchColumn();
+        } catch (PDOException $e) {}
+        try {
+            $ho = $pdo->prepare("SELECT COUNT(*) FROM handovers WHERE (donor_id = :uid1 OR requester_id = :uid2) AND status IN ('scheduled','pending','in_progress')");
+            $ho->execute([':uid1' => $singleId, ':uid2' => $singleId]);
+            $impact['handovers_unresolved'] = (int)$ho->fetchColumn();
+        } catch (PDOException $e) {}
+
+        $actorTier  = $getAuthorityTier((string)$admin['role']);
+        $targetTier = $getAuthorityTier((string)$uRow['role']);
+        $isSelf     = ((int)$uRow['id'] === (int)$admin['id']);
+        $blockReasons = [];
+        if ($isSelf) $blockReasons[] = 'You cannot permanently delete your own account.';
+        if ($actorTier <= $targetTier) $blockReasons[] = 'Insufficient authority for this account role.';
+        if ($impact['handovers_unresolved'] > 0) $blockReasons[] = "{$impact['handovers_unresolved']} unresolved handover(s) must be completed or cancelled first.";
+
+        echo json_encode([
+            'success'       => true,
+            'user'          => $uRow,
+            'impact'        => $impact,
+            'can_delete'    => empty($blockReasons),
+            'block_reasons' => $blockReasons,
+        ]);
+        exit;
+    }
+
     if ($singleId > 0) {
         $stmtUser = $pdo->prepare("
             SELECT id, name, first_name, last_name, email, role,
@@ -669,6 +863,36 @@ try {
     }
 
     $includeTest = (isset($_GET['include_test']) && $_GET['include_test'] === '1');
+    $baseWhere = ' WHERE 1=1';
+    if (!$includeTest) {
+        $baseWhere .= " AND LOWER(u.email) NOT LIKE '%@icaredonate.test'";
+    }
+    $baseParams = [];
+
+    if ($roleExact !== '') {
+        $baseWhere .= ' AND u.role = :role_exact';
+        $baseParams[':role_exact'] = $roleExact;
+    } elseif ($role === 'admin') {
+        $baseWhere .= " AND u.role IN ('admin', 'head_admin', 'donation_admin', 'campaign_admin', 'moderator', 'support_admin', 'superadmin')";
+    } elseif ($role === 'regular') {
+        $baseWhere .= " AND u.role IN ('donor', 'requester')";
+    } elseif ($role !== '') {
+        $baseWhere .= ' AND u.role = :role';
+        $baseParams[':role'] = $role;
+    }
+
+    if ($search !== '') {
+        $baseWhere .= ' AND (u.name LIKE :s OR u.email LIKE :s OR u.city LIKE :s)';
+        $baseParams[':s'] = '%' . $search . '%';
+    }
+
+    $statusWhere = '';
+    $listParams = $baseParams;
+    if ($status !== '' && $status !== 'all') {
+        $statusWhere = ' AND u.status = :status';
+        $listParams[':status'] = $status;
+    }
+
     $sql = "
         SELECT u.id, u.name, u.first_name, u.last_name, u.email, u.role,
                COALESCE(u.phone, '') AS phone,
@@ -677,39 +901,12 @@ try {
                COALESCE(u.department, '') AS department,
                u.status, COALESCE(u.verification_status, 'unverified') AS verification_status, u.verified_at, u.must_change_password, u.created_at, u.last_login_at
         FROM users u
-        WHERE 1=1
+        {$baseWhere}{$statusWhere}
+        ORDER BY u.id ASC LIMIT 200
     ";
-    if (!$includeTest) {
-        $sql .= " AND LOWER(u.email) NOT LIKE '%@icaredonate.test'";
-    }
-    $params = [];
-
-    if ($roleExact !== '') {
-        $sql .= ' AND u.role = :role_exact';
-        $params[':role_exact'] = $roleExact;
-    } elseif ($role === 'admin') {
-        $sql .= " AND u.role IN ('admin', 'head_admin', 'donation_admin', 'campaign_admin', 'moderator', 'support_admin', 'superadmin')";
-    } elseif ($role === 'regular') {
-        $sql .= " AND u.role IN ('donor', 'requester')";
-    } elseif ($role !== '') {
-        $sql .= ' AND u.role = :role';
-        $params[':role'] = $role;
-    }
-
-    if ($status !== '' && $status !== 'all') {
-        $sql .= ' AND u.status = :status';
-        $params[':status'] = $status;
-    }
-
-    if ($search !== '') {
-        $sql .= ' AND (u.name LIKE :s OR u.email LIKE :s OR u.city LIKE :s)';
-        $params[':s'] = '%' . $search . '%';
-    }
-
-    $sql .= ' ORDER BY u.id ASC LIMIT 200';
 
     $stmt = $pdo->prepare($sql);
-    $stmt->execute($params);
+    $stmt->execute($listParams);
     $users = $stmt->fetchAll();
     $actorTier = $getAuthorityTier((string)$admin['role']);
     foreach ($users as &$uRow) {
@@ -729,17 +926,17 @@ try {
         'banned'               => 0,
     ];
     try {
-        $whereCounts = $includeTest ? '1=1' : "LOWER(email) NOT LIKE '%@icaredonate.test'";
-        $cStmt = $pdo->query("
+        $cStmt = $pdo->prepare("
             SELECT
                 COUNT(*) AS total,
-                SUM(CASE WHEN status = 'active' THEN 1 ELSE 0 END) AS active_cnt,
-                SUM(CASE WHEN status = 'pending_verification' THEN 1 ELSE 0 END) AS pending_cnt,
-                SUM(CASE WHEN status = 'suspended' THEN 1 ELSE 0 END) AS suspended_cnt,
-                SUM(CASE WHEN status = 'banned' THEN 1 ELSE 0 END) AS banned_cnt
-            FROM users
-            WHERE {$whereCounts}
+                SUM(CASE WHEN u.status = 'active' THEN 1 ELSE 0 END) AS active_cnt,
+                SUM(CASE WHEN u.status = 'pending_verification' THEN 1 ELSE 0 END) AS pending_cnt,
+                SUM(CASE WHEN u.status = 'suspended' THEN 1 ELSE 0 END) AS suspended_cnt,
+                SUM(CASE WHEN u.status = 'banned' THEN 1 ELSE 0 END) AS banned_cnt
+            FROM users u
+            {$baseWhere}
         ");
+        $cStmt->execute($baseParams);
         $cRow = $cStmt->fetch();
         if ($cRow) {
             $counts['all']                  = (int)$cRow['total'];

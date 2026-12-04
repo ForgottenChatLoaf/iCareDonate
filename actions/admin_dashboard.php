@@ -11,6 +11,7 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/../includes/admin_auth.php';
+require_once __DIR__ . '/../includes/categories.php';
 
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store, no-cache, must-revalidate');
@@ -118,7 +119,7 @@ try {
     $urgentDonations = [];
     try {
         $stmtUrgentDon = $pdo->prepare("
-            SELECT d.id, d.title, d.category, d.quantity, 'pcs' AS unit,
+            SELECT d.id, d.title, d.category_id, d.category, d.quantity, COALESCE(d.unit, 'pcs') AS unit,
                    d.condition AS condition_type, COALESCE(d.city, d.location, 'Metro Manila') AS pickup_city,
                    d.created_at, u.name AS donor_name, u.email AS donor_email
             FROM donations d
@@ -129,6 +130,12 @@ try {
         ");
         $stmtUrgentDon->execute();
         $urgentDonations = $stmtUrgentDon->fetchAll();
+        foreach ($urgentDonations as &$ud) {
+            $rc = icd_resolve_category($pdo, $ud['category'] ?? '', $ud['category_id'] ?? null);
+            $ud['category_name'] = $rc['name'];
+            $ud['category'] = $rc['name'];
+        }
+        unset($ud);
     } catch (PDOException $e) {
         error_log('urgentDonations query error: ' . $e->getMessage());
     }
@@ -244,7 +251,7 @@ try {
                 SUM(CASE WHEN d.status = 'archived' THEN 1 ELSE 0 END) AS archived_count,
                 COUNT(d.id) AS total_items
             FROM categories c
-            LEFT JOIN donations d ON (d.category = c.slug OR d.category = c.name)
+            LEFT JOIN donations d ON (d.category_id = c.id OR d.category = c.slug OR d.category = c.name OR (c.slug = 'electronics-gadgets' AND d.category = 'electronics-devices'))
             WHERE c.is_active = 1
             GROUP BY c.id, c.name, c.sort_order
             ORDER BY total_items DESC, c.sort_order ASC, c.name ASC
@@ -270,12 +277,13 @@ try {
         }
     } catch (PDOException $e) {}
 
-    // 7. Fulfillment Status Breakdown
+    // 7. Fulfillment Status Breakdown (donations only; archived stays separate from completed)
     $statusBreakdown = [
         'pending'   => $pendingDonations,
         'approved'  => $activeDonations,
         'claimed'   => 0,
-        'completed' => $fulfilledTx,
+        'completed' => 0,
+        'archived'  => 0,
     ];
     try {
         $stmtStatus = $pdo->query("SELECT status, COUNT(*) AS cnt FROM donations GROUP BY status");
@@ -283,14 +291,17 @@ try {
             $st = strtolower((string)$r['status']);
             if (isset($statusBreakdown[$st])) {
                 $statusBreakdown[$st] = (int)$r['cnt'];
-            } elseif ($st === 'archived') {
-                $statusBreakdown['completed'] += (int)$r['cnt'];
             }
         }
     } catch (PDOException $e) {}
 
     // 8. Platform Health Rates
-    $totalRequestsCount = $pendingRequests + $fulfilledTx;
+    $totalRequestsCount = 0;
+    try {
+        $totalRequestsCount = (int)$pdo->query("SELECT COUNT(*) FROM requests")->fetchColumn();
+    } catch (PDOException $e) {
+        $totalRequestsCount = $pendingRequests + $fulfilledTx;
+    }
     $fulfillmentRate = $totalRequestsCount > 0 ? round(($fulfilledTx / $totalRequestsCount) * 100) : 0;
     $verifiedDonorsRate = $donorsCount > 0 ? 100 : 0;
     try {

@@ -46,7 +46,7 @@ try {
                    COUNT(d.id) AS donation_count
             FROM categories c
             LEFT JOIN donations d
-              ON (d.category = c.slug OR d.category = c.name)
+              ON (d.category_id = c.id OR d.category = CAST(c.id AS CHAR) OR d.category = c.slug OR d.category = c.name)
              AND d.status = 'approved'
              AND (d.quantity - d.allocated_quantity) > 0
             WHERE c.is_active = 1

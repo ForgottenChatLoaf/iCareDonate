@@ -58,7 +58,9 @@ try {
     $pdo->beginTransaction();
 
     $stmt = $pdo->prepare("
-        SELECT pr.id AS reset_id, pr.user_id, pr.expires_at, pr.used_at, u.name, u.email, u.status
+        SELECT pr.id AS reset_id, pr.user_id, pr.expires_at, pr.used_at,
+               (pr.expires_at <= NOW()) AS is_expired,
+               u.name, u.email, u.status
         FROM password_resets pr
         INNER JOIN users u ON u.id = pr.user_id
         WHERE pr.token_hash = :th
@@ -82,7 +84,7 @@ try {
         exit;
     }
 
-    if (strtotime((string)$row['expires_at']) < time()) {
+    if ((int)($row['is_expired'] ?? 1) === 1) {
         $pdo->rollBack();
         http_response_code(400);
         echo json_encode(['success' => false, 'message' => 'This password reset link has expired. Please request a new one.']);

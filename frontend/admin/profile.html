@@ -188,7 +188,7 @@
             <div style="display:flex;justify-content:center;gap:8px;margin-bottom:12px;flex-wrap:wrap;">
               <input type="file" id="adminAvatarInput" accept="image/jpeg,image/png,image/webp" style="display:none;">
               <button type="button" id="btnUploadAdminAvatar" class="btn btn-outline btn-sm" style="font-size:11.5px;padding:4px 10px;" onclick="document.getElementById('adminAvatarInput').click()">Upload Photo</button>
-              <button type="button" id="btnRemoveAdminAvatar" class="btn btn-outline btn-sm" style="font-size:11.5px;padding:4px 10px;color:#DC2626;border-color:#FCA5A5;display:none;" onclick="removeAdminAvatar()">Remove</button>
+              <button type="button" id="btnRemoveAdminAvatar" class="btn btn-outline-danger btn-sm" style="font-size:11.5px;padding:4px 10px;display:none;" onclick="removeAdminAvatar()">Remove</button>
             </div>
             <div style="font-size:11px;color:#64748B;margin-bottom:12px;">Optional &bull; Private to Admin Portal</div>
             <h2 id="display-name" style="font-size:18px;font-weight:700;color:var(--text, #1E293B);margin:0 0 4px;">&nbsp;</h2>
@@ -319,7 +319,7 @@
               <div id="adminPasswordAlert" role="alert" style="display:none;margin-bottom:14px;padding:10px 14px;border-radius:8px;font-size:13px;font-weight:500;"></div>
 
               <div style="display:flex;justify-content:flex-end;">
-                <button type="submit" id="btnAdminUpdatePassword" class="btn btn-outline" style="font-size:13px;padding:9px 22px;border-color:#DC2626;color:#DC2626;">Update Password</button>
+                <button type="submit" id="btnAdminUpdatePassword" class="btn btn-outline-danger" style="font-size:13px;padding:9px 22px;">Update Password</button>
               </div>
             </form>
           </div>

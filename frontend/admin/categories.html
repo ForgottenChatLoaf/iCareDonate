@@ -309,7 +309,7 @@ async function loadCategories() {
         <td style="padding:12px 16px;text-align:center;"><span class="badge ${c.is_active ? 'badge-success' : 'badge-neutral'}">${c.is_active ? 'Active' : 'Inactive'}</span></td>
         <td style="padding:12px 16px;text-align:right;white-space:nowrap;">
           <button type="button" class="btn btn-outline" style="font-size:12px;padding:3px 10px;margin-right:5px;" onclick="openEditCategory(${c.id})">Edit</button>
-          <button type="button" class="btn btn-outline" style="font-size:12px;padding:3px 10px;color:#DC2626;border-color:#FCA5A5;" onclick="deleteCategory(${c.id}, '${c.name.replace(/'/g, "\\'")}')">Delete</button>
+          <button type="button" class="btn btn-outline-danger" style="font-size:12px;padding:3px 10px;" onclick="deleteCategory(${c.id}, '${c.name.replace(/'/g, "\\'")}')">Delete</button>
         </td>
       </tr>
     `).join('');

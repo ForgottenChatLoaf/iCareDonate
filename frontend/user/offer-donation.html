@@ -373,8 +373,20 @@
 </div>
 
 <script src="../js/mock-data.js"></script>
+<script src="../js/locations-psgc.js"></script>
+<script src="../js/validator.js"></script>
 <script src="../js/forms.js"></script>
 <script src="../js/user-portal.js?v=ux5"></script>
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+  if (window.ICD_LOCATIONS) {
+    window.ICD_LOCATIONS.attachLocationPair(
+      document.getElementById('pickup_city'),
+      document.getElementById('pickup_barangay')
+    );
+  }
+});
+</script>
 <script>
 (function() {
   'use strict';
@@ -719,6 +731,7 @@
       const fd = new FormData();
       fd.append('title', title);
       fd.append('category', category);
+      fd.append('category_id', category);
       fd.append('description', description);
       fd.append('quantity_total', String(quantity));
       fd.append('unit', unit);

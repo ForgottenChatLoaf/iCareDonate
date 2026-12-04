@@ -13,6 +13,7 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/../includes/cors.php';
 require_once __DIR__ . '/../includes/database.php';
+require_once __DIR__ . '/../includes/categories.php';
 
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store, no-cache, must-revalidate');
@@ -60,6 +61,7 @@ try {
             SELECT d.id,
                    d.title,
                    d.description,
+                   d.category_id,
                    d.category,
                    d.quantity,
                    COALESCE(d.allocated_quantity, 0) AS allocated_quantity,
@@ -97,11 +99,14 @@ try {
         $imgStmt->execute([':did' => $singleId]);
         $imgs = $imgStmt->fetchAll(PDO::FETCH_ASSOC);
         $avail = max(0, (int)$row['quantity'] - (int)$row['allocated_quantity']);
+        $resolvedCat = icd_resolve_category($pdo, $row['category'], $row['category_id'] ?? null);
         $item = [
             'id'                  => (int)$row['id'],
             'title'               => (string)$row['title'],
             'description'         => (string)($row['description'] ?? ''),
-            'category_name'       => (string)($row['category'] ?? 'General'),
+            'category_id'         => $resolvedCat['id'],
+            'category_slug'       => $resolvedCat['slug'],
+            'category_name'       => $resolvedCat['name'],
             'quantity_total'      => (int)$row['quantity'],
             'quantity_reserved'   => (int)$row['allocated_quantity'],
             'quantity_claimed'    => 0,
@@ -138,13 +143,14 @@ try {
     }
 
     if ($category !== '' && strtolower($category) !== 'all') {
-        if (isset($categoryIdMap[$category])) {
-            $slug = $categoryIdMap[$category][0];
-            $name = $categoryIdMap[$category][1];
-            $where[] = "(LOWER(d.category) = LOWER(:cat_slug) OR LOWER(d.category) = LOWER(:cat_name) OR d.category LIKE :cat_like)";
-            $params[':cat_slug'] = $slug;
-            $params[':cat_name'] = $name;
-            $params[':cat_like'] = '%' . $name . '%';
+        $catResolved = icd_resolve_category($pdo, $category, ctype_digit($category) ? $category : null);
+        if ($catResolved['id'] !== null) {
+            $where[] = "(d.category_id = :cat_id OR d.category = :cat_id_str OR LOWER(d.category) = LOWER(:cat_slug) OR LOWER(d.category) = LOWER(:cat_name) OR d.category LIKE :cat_like)";
+            $params[':cat_id'] = $catResolved['id'];
+            $params[':cat_id_str'] = (string)$catResolved['id'];
+            $params[':cat_slug'] = $catResolved['slug'];
+            $params[':cat_name'] = $catResolved['name'];
+            $params[':cat_like'] = '%' . $catResolved['name'] . '%';
         } else {
             $where[] = "(LOWER(d.category) = LOWER(:cat) OR d.category LIKE :cat_like)";
             $params[':cat'] = $category;
@@ -167,6 +173,7 @@ try {
         SELECT d.id,
                d.title,
                d.description,
+               d.category_id,
                d.category,
                d.quantity,
                COALESCE(d.condition, 'good') AS condition_type,

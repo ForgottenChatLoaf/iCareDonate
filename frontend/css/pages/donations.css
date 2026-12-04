@@ -47,7 +47,13 @@
   gap: 8px;
   overflow-x: auto;
   padding-bottom: 4px;
-  scrollbar-width: thin;
+}
+
+@supports (-moz-appearance: none) {
+  .category-pills-wrap {
+    scrollbar-width: thin;
+    scrollbar-color: #CBD5E1 transparent;
+  }
 }
 
 .category-pill-btn {

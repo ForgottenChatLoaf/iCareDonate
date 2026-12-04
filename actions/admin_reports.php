@@ -10,6 +10,7 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/../includes/admin_auth.php';
+require_once __DIR__ . '/../includes/categories.php';
 
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store, no-cache, must-revalidate');
@@ -51,7 +52,7 @@ try {
 
     if ($type === 'donations') {
         $sql = '
-            SELECT d.id, d.title, d.category, u.name AS donor_name,
+            SELECT d.id, d.title, d.category_id, d.category, u.name AS donor_name,
                    d.quantity, d.status, DATE(d.created_at) AS date_posted
             FROM donations d
             LEFT JOIN users u ON d.donor_id = u.id
@@ -76,10 +77,11 @@ try {
         $raw = $stmt->fetchAll();
 
         foreach ($raw as $r) {
+            $catResolved = icd_resolve_category($pdo, $r['category'] ?? '', $r['category_id'] ?? null);
             $rows[] = [
                 (int)$r['id'],
                 $r['title'],
-                $r['category'],
+                $catResolved['name'],
                 $r['donor_name'] ?? 'Anonymous Donor',
                 (int)$r['quantity'],
                 $r['status'],

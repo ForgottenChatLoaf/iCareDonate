@@ -351,7 +351,19 @@
   </div>
 </div>
 
+<script src="../js/locations-psgc.js"></script>
+<script src="../js/validator.js"></script>
 <script src="../js/user-portal.js?v=ux5"></script>
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+  if (window.ICD_LOCATIONS) {
+    window.ICD_LOCATIONS.attachLocationPair(
+      document.getElementById('edit-city'),
+      document.getElementById('edit-barangay')
+    );
+  }
+});
+</script>
 <script>
   const donationId = Number(new URLSearchParams(window.location.search).get('id') || 0);
   let committedQtyFloor = 0;
@@ -414,7 +426,7 @@
             <div style="display:flex;gap:3px;">
               ${idx > 0 ? `<button type="button" class="btn btn-outline" style="font-size:11px;padding:3px 6px;" title="Move left" onclick="moveImage(${idx}, -1)">&larr;</button>` : ''}
               ${idx < currentImages.length - 1 ? `<button type="button" class="btn btn-outline" style="font-size:11px;padding:3px 6px;" title="Move right" onclick="moveImage(${idx}, 1)">&rarr;</button>` : ''}
-              <button type="button" class="btn btn-outline" style="font-size:11px;padding:3px 7px;color:#DC2626;border-color:#FECACA;" onclick="deleteExistingImage(${im.id})">Remove</button>
+              <button type="button" class="btn btn-outline-danger" style="font-size:11px;padding:3px 7px;" onclick="deleteExistingImage(${im.id})">Remove</button>
             </div>
           </div>
         ` : '<div style="font-size:11px;color:#64748B;">Legacy cover image</div>'}

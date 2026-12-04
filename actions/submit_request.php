@@ -13,6 +13,7 @@ declare(strict_types=1);
 require_once __DIR__ . '/../includes/auth.php';
 require_once __DIR__ . '/../includes/database.php';
 require_once __DIR__ . '/../includes/rate_limiter.php';
+require_once __DIR__ . '/../includes/locations_psgc.php';
 require_once __DIR__ . '/../includes/file_storage.php';
 
 header('Content-Type: application/json; charset=utf-8');
@@ -157,12 +158,12 @@ if ($contactNumber === '' || !preg_match('/^09\d{2}-\d{3}-\d{4}$/', $contactNumb
     $errors[] = 'Active contact number must follow the format 09XX-XXX-XXXX (e.g., 0960-213-2833).';
 }
 
-if ($barangay === '' || mb_strlen($barangay) > 100) {
-    $errors[] = 'Please provide your Barangay or locality (max 100 characters) for coordination.';
-}
-
-if ($city === '' || mb_strlen($city) > 100 || !preg_match($cityPattern, $city)) {
-    $errors[] = 'City or Municipality must be 100 characters or fewer and contain valid location characters.';
+$locCheck = icd_psgc_validate_location($city, $barangay, '', true);
+if (!$locCheck['valid']) {
+    $errors[] = $locCheck['error'] ?? 'Please specify a valid Philippine city/municipality and barangay.';
+} else {
+    $city     = $locCheck['city'];
+    $barangay = $locCheck['barangay'];
 }
 
 if ($completeAddress === '' || mb_strlen($completeAddress) < 5) {

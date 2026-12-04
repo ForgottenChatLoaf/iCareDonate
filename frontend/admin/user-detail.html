@@ -308,11 +308,14 @@
                   Suspending or banning this account will archive all of its active donations. Reactivating the account does not republish them.
                 </p>
                 <div style="display:flex;flex-wrap:wrap;gap:8px;">
-                  <button type="button" class="btn btn-outline" style="flex:1 1 120px;border-radius:8px;justify-content:center;white-space:nowrap;font-size:12.5px;padding:8px 12px;color:#DC2626;border-color:#FCA5A5;background:#fff;" onclick="openSuspendModal()">
+                  <button type="button" class="btn btn-outline-danger" style="flex:1 1 120px;border-radius:8px;justify-content:center;white-space:nowrap;font-size:12.5px;padding:8px 12px;" onclick="openSuspendModal()">
                     Suspend Account
                   </button>
                   <button type="button" class="btn" style="flex:1 1 120px;border-radius:8px;justify-content:center;white-space:nowrap;font-size:12.5px;padding:8px 12px;background:#1E293B;color:#fff;border:1px solid #1E293B;" onclick="openBanModal()">
                     Permanent Ban
+                  </button>
+                  <button type="button" id="btn-open-delete-account" class="btn btn-danger" style="flex:1 1 100%;border-radius:8px;justify-content:center;white-space:nowrap;font-size:12.5px;padding:8px 12px;margin-top:4px;" onclick="openDeleteAccountModal()">
+                    Delete Account Permanently
                   </button>
                 </div>
               </div>
@@ -355,7 +358,7 @@
             <div style="display:flex;gap:8px;flex-wrap:wrap;">
               <button type="button" class="btn btn-primary" style="font-size:12px;padding:6px 14px;" onclick="updateAccountVerification('verified')">Verify Account</button>
               <button type="button" class="btn btn-outline" style="font-size:12px;padding:6px 14px;" onclick="updateAccountVerification('pending_review')">Mark Pending Review</button>
-              <button type="button" class="btn btn-outline" style="font-size:12px;padding:6px 14px;color:#DC2626;border-color:#FCA5A5;" onclick="updateAccountVerification('rejected')">Reject Verification</button>
+              <button type="button" class="btn btn-outline-danger" style="font-size:12px;padding:6px 14px;" onclick="updateAccountVerification('rejected')">Reject Verification</button>
               <button type="button" class="btn btn-outline" style="font-size:12px;padding:6px 14px;" onclick="updateAccountVerification('unverified')">Reset Unverified</button>
             </div>
           </div>
@@ -418,6 +421,38 @@
         <button type="submit" id="btn-confirm-ban" class="btn" style="font-size:13px;padding:8px 20px;background:#111827;color:#fff;">Confirm Permanent Ban</button>
       </div>
     </form>
+  </div>
+</dialog>
+
+<!-- PERMANENT DELETE ACCOUNT MODAL -->
+<dialog id="delete-account-dialog" style="border:none;border-radius:var(--radius-lg);padding:0;background:transparent;max-width:520px;width:94%;">
+  <div class="card" style="padding:28px;border-radius:var(--radius-lg);background:#FFFFFF;box-shadow:0 25px 50px -12px rgba(0,0,0,0.28);border:1px solid #FCA5A5;">
+    <h2 style="font-size:18px;font-weight:700;margin:0 0 8px;color:#991B1B;">Permanently Delete Account</h2>
+    <p style="font-size:13px;color:#475569;margin:0 0 14px;line-height:1.45;">
+      This action physically removes the user account and cannot be undone. Unlike suspension or banning, all personal credentials and dependent records below will be permanently deleted.
+    </p>
+
+    <div id="delete-impact-summary" style="padding:12px 14px;border-radius:8px;background:#FEF2F2;border:1px solid #FECACA;font-size:12.5px;color:#7F1D1D;margin-bottom:14px;">
+      Loading impact summary...
+    </div>
+
+    <form id="delete-account-form" onsubmit="handlePermanentDeleteSubmit(event)" novalidate>
+      <div style="margin-bottom:12px;">
+        <label for="delete-account-reason" style="display:block;font-size:12.5px;font-weight:600;margin-bottom:5px;">Deletion Audit Reason (optional)</label>
+        <input type="text" id="delete-account-reason" class="form-input" maxlength="255" placeholder="e.g. Verified user deletion request / duplicate account" style="width:100%;font-size:13px;">
+      </div>
+      <div style="margin-bottom:16px;">
+        <label for="delete-confirm-name" style="display:block;font-size:12.5px;font-weight:600;margin-bottom:5px;">Type <strong id="delete-target-name-hint">the account name</strong> to confirm <span style="color:#DC2626;">*</span></label>
+        <input type="text" id="delete-confirm-name" class="form-input" autocomplete="off" placeholder="Enter exact account name..." style="width:100%;font-size:13px;" required>
+        <div id="delete-modal-err" class="admin-field-error" role="alert"></div>
+      </div>
+      <div style="display:flex;justify-content:flex-end;gap:10px;">
+        <button type="button" class="btn btn-outline" onclick="document.getElementById('delete-account-dialog').close()" style="font-size:13px;padding:8px 18px;">Cancel</button>
+        <button type="submit" id="btn-confirm-delete-account" class="btn btn-danger" style="font-size:13px;padding:8px 20px;">Delete Permanently</button>
+      </div>
+    </form>
+  </div>
+</dialog>
   </div>
 </dialog>
 
@@ -924,6 +959,83 @@
         window.showAdminFlash('success', res.message);
       }
     });
+  }
+
+  async function openDeleteAccountModal() {
+    if (!targetUser) return;
+    const dlg = document.getElementById('delete-account-dialog');
+    const summaryEl = document.getElementById('delete-impact-summary');
+    const hintEl = document.getElementById('delete-target-name-hint');
+    const confirmInput = document.getElementById('delete-confirm-name');
+    const reasonInput = document.getElementById('delete-account-reason');
+    const errEl = document.getElementById('delete-modal-err');
+    const submitBtn = document.getElementById('btn-confirm-delete-account');
+
+    if (hintEl) hintEl.textContent = targetUser.name || 'the account name';
+    if (confirmInput) confirmInput.value = '';
+    if (reasonInput) reasonInput.value = '';
+    if (errEl) errEl.textContent = '';
+    if (submitBtn) submitBtn.disabled = true;
+    if (summaryEl) summaryEl.textContent = 'Calculating dependent records and cascade impact...';
+    if (dlg) dlg.showModal();
+
+    try {
+      const res = await window.AdminAPI.request(`admin_users.php?action=deletion_impact&id=${encodeURIComponent(targetUser.id)}`);
+      if (!res || !res.success) {
+        throw new Error((res && res.message) || 'Unable to load deletion impact summary.');
+      }
+      const imp = res.impact || {};
+      const lines = [
+        `<strong>Account:</strong> ${escapeHtml(res.user.name)} (${escapeHtml(res.user.email)}, role: ${escapeHtml(res.user.role)})`,
+        `<strong>Donations to be removed:</strong> ${imp.donations_total ?? 0} (${imp.donations_active ?? 0} active)`,
+        `<strong>Requests to be removed:</strong> ${imp.requests_total ?? 0} (${imp.requests_active ?? 0} active)`,
+        `<strong>Images &amp; Avatars to be purged:</strong> ${(imp.donation_images ?? 0) + (imp.user_avatars ?? 0)}`,
+        `<strong>Support Conversations &amp; Notifications:</strong> ${imp.support_conversations ?? 0} conversation(s), ${imp.notifications ?? 0} notification(s)`
+      ];
+      if (!res.can_delete && Array.isArray(res.block_reasons) && res.block_reasons.length) {
+        lines.push(`<div style="margin-top:8px;font-weight:700;color:#B91C1C;">Blocked: ${escapeHtml(res.block_reasons.join(' '))}</div>`);
+        if (submitBtn) submitBtn.disabled = true;
+      } else if (submitBtn) {
+        submitBtn.disabled = false;
+      }
+      if (summaryEl) summaryEl.innerHTML = lines.join('<br>');
+    } catch (err) {
+      if (summaryEl) summaryEl.textContent = err.message || 'Failed to inspect deletion impact.';
+      if (submitBtn) submitBtn.disabled = true;
+    }
+  }
+
+  async function handlePermanentDeleteSubmit(e) {
+    e.preventDefault();
+    if (!targetUser) return;
+    const confirmName = (document.getElementById('delete-confirm-name').value || '').trim();
+    const reason = (document.getElementById('delete-account-reason').value || '').trim();
+    const errEl = document.getElementById('delete-modal-err');
+    const submitBtn = document.getElementById('btn-confirm-delete-account');
+    if (!confirmName) {
+      if (errEl) errEl.textContent = 'Please type the exact account name to confirm.';
+      return;
+    }
+    if (errEl) errEl.textContent = '';
+    if (submitBtn) submitBtn.disabled = true;
+
+    try {
+      const res = await window.AdminAPI.updateUserAccount({
+        action: 'delete_permanently',
+        id: targetUser.id,
+        confirm_name: confirmName,
+        reason
+      });
+      if (!res || !res.success) {
+        throw new Error((res && res.message) || 'Permanent deletion failed.');
+      }
+      document.getElementById('delete-account-dialog').close();
+      window.showAdminFlash('success', res.message || 'Account permanently deleted.');
+      setTimeout(() => { window.location.href = 'users.html'; }, 1200);
+    } catch (err) {
+      if (errEl) errEl.textContent = err.message || 'Failed to delete account.';
+      if (submitBtn) submitBtn.disabled = false;
+    }
   }
 </script>
 

@@ -269,12 +269,18 @@
 
     if (!isValid) {
       input.classList.add('is-invalid');
+      input.setAttribute('aria-invalid', 'true');
       if (errorEl) {
+        if (!errorEl.id) {
+          errorEl.id = 'err-' + (input.id || input.name || 'field').replace(/[^a-zA-Z0-9_-]/g, '_');
+        }
         errorEl.textContent = message;
         errorEl.style.display = 'block';
+        input.setAttribute('aria-describedby', errorEl.id);
       }
     } else {
       input.classList.remove('is-invalid');
+      input.removeAttribute('aria-invalid');
       if (errorEl) {
         errorEl.textContent = '';
         errorEl.style.display = 'none';
@@ -284,9 +290,12 @@
     return isValid;
   }
 
+  const _inFlightForms = new WeakSet();
+
   function handleFormSubmit(form, endpointPath, successTitle, successMsg, redirectUrl, options = {}) {
     form.addEventListener('submit', async function(e) {
       e.preventDefault();
+      if (_inFlightForms.has(form)) return;
 
       let isFormValid = true;
       let firstInvalid = null;
@@ -300,7 +309,8 @@
 
       if (!isFormValid) {
         if (firstInvalid) {
-          firstInvalid.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          const reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+          firstInvalid.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'center' });
           firstInvalid.focus({ preventScroll: true });
         }
         if (window.ICD_MAIN) {
@@ -308,6 +318,8 @@
         }
         return;
       }
+
+      _inFlightForms.add(form);
 
       // Submission UI state
       const submitBtn = form.querySelector('button[type="submit"]');
@@ -390,6 +402,7 @@
           alert(msg);
         }
       } finally {
+        _inFlightForms.delete(form);
         if (submitBtn) {
           submitBtn.disabled = false;
           submitBtn.innerHTML = originalBtnHTML;

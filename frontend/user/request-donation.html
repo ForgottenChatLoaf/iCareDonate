@@ -372,8 +372,20 @@
   </div>
 </div>
 
+<script src="../js/locations-psgc.js"></script>
+<script src="../js/validator.js"></script>
 <script src="../js/forms.js"></script>
 <script src="../js/user-portal.js?v=ux5"></script>
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+  if (window.ICD_LOCATIONS) {
+    window.ICD_LOCATIONS.attachLocationPair(
+      document.getElementById('req-city'),
+      document.getElementById('req-barangay')
+    );
+  }
+});
+</script>
 <script>
 (function() {
   'use strict';

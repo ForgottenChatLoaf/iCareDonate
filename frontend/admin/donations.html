@@ -409,7 +409,7 @@
         document.getElementById('count-pending').textContent = res.counts.pending ?? 0;
         document.getElementById('count-approved').textContent = res.counts.approved ?? 0;
         document.getElementById('count-archived').textContent = res.counts.archived ?? 0;
-        document.getElementById('count-all').textContent = res.counts.all ?? 0;
+        document.getElementById('count-all').textContent = res.counts.all_active ?? res.counts.all ?? 0;
       }
 
       allLoadedDonations = (res && (res.donations || res.data)) || [];
@@ -477,10 +477,12 @@
     }
 
     container.innerHTML = items.map(d => {
-      const isArchived = d.status === 'archived' || d.status === 'cancelled' || d.status === 'rejected';
+      const isRejected = d.status === 'rejected';
+      const isArchivedOnly = d.status === 'archived' || d.status === 'cancelled';
+      const isArchivedOrRejected = isRejected || isArchivedOnly;
       const isApproved = d.status === 'approved' || d.status === 'available';
-      const badgeClass = isApproved ? 'badge-success' : isArchived ? 'badge-danger' : 'badge-warning';
-      const statusLabel = isApproved ? 'Approved' : isArchived ? 'Archived' : 'Pending Verification';
+      const badgeClass = isApproved ? 'badge-success' : isRejected ? 'badge-danger' : isArchivedOnly ? 'badge-neutral' : 'badge-warning';
+      const statusLabel = isApproved ? 'Approved' : isRejected ? 'Rejected' : d.status === 'cancelled' ? 'Cancelled' : isArchivedOnly ? 'Archived' : 'Pending Verification';
       const imgRaw = d.primary_image || d.image_path || d.image_url || '';
       const imgPath = (function (raw) {
         if (!raw) return '';
@@ -494,7 +496,7 @@
       })(imgRaw);
 
       return `
-        <div class="card" style="padding:22px;border-radius:var(--radius-lg);border:1px solid ${isArchived ? '#FCA5A5' : 'var(--color-border)'};${isArchived ? 'opacity:0.92;background:#FAFAFA;' : ''}">
+        <div class="card" style="padding:22px;border-radius:var(--radius-lg);border:1px solid ${isRejected ? '#FCA5A5' : isArchivedOnly ? '#CBD5E1' : 'var(--color-border)'};${isArchivedOrRejected ? 'opacity:0.94;background:#FAFAFA;' : ''}">
           <div style="display:grid;grid-template-columns:120px 1fr auto;gap:20px;align-items:start;">
             
             <!-- Thumbnail Image -->
@@ -529,11 +531,11 @@
                 <div>Date: <strong>${(d.created_at || '').split(' ')[0]}</strong></div>
               </div>
 
-              <!-- Archival Banner Detail -->
-              ${isArchived ? `
-                <div style="margin-top:12px;font-size:12px;color:#991B1B;display:flex;flex-wrap:wrap;gap:14px;background:#FEF2F2;padding:10px 14px;border-radius:8px;border:1px solid #FEE2E2;">
-                  <span><strong>Archived:</strong> ${escapeHtml(d.updated_at || d.created_at)}</span>
-                  <span style="width:100%;"><strong>Reason:</strong> ${escapeHtml(d.rejection_reason || d.archive_reason || 'Archived by administrative team')}</span>
+              <!-- Archival / Rejection Banner Detail -->
+              ${isArchivedOrRejected ? `
+                <div style="margin-top:12px;font-size:12px;color:${isRejected ? '#991B1B' : '#334155'};display:flex;flex-wrap:wrap;gap:14px;background:${isRejected ? '#FEF2F2' : '#F8FAFC'};padding:10px 14px;border-radius:8px;border:1px solid ${isRejected ? '#FEE2E2' : '#E2E8F0'};">
+                  <span><strong>${isRejected ? 'Rejected' : 'Archived'}:</strong> ${escapeHtml(d.updated_at || d.created_at)}</span>
+                  <span style="width:100%;"><strong>${isRejected ? 'Rejection Reason' : 'Archival Reason'}:</strong> ${escapeHtml((isRejected ? d.rejection_reason : (d.archived_reason || d.archive_reason || d.rejection_reason)) || (isRejected ? 'Rejected during moderation review' : 'Archived by administrative team'))}</span>
                 </div>
               ` : ''}
             </div>
@@ -549,10 +551,10 @@
 
           <!-- Action Bar -->
           <div style="margin-top:16px;padding-top:14px;border-top:1px solid var(--color-border);display:flex;justify-content:flex-end;gap:10px;align-items:center;">
-            ${isArchived ? `
-              <button type="button" class="btn btn-outline" style="font-size:12.5px;padding:6px 14px;color:#15803D;border-color:#86EFAC;display:inline-flex;align-items:center;gap:6px;" onclick="openRestoreModal(${d.id}, '${escapeHtml(d.title).replace(/'/g, "\\'")}')">
+            ${isArchivedOrRejected ? `
+              <button type="button" class="btn btn-outline" style="font-size:12.5px;padding:6px 14px;color:#15803D;border-color:#86EFAC;display:inline-flex;align-items:center;gap:6px;" onclick="openRestoreModal(${d.id}, '${escapeHtml(d.title).replace(/'/g, "\\'")}', '${escapeHtml(d.status)}')">
                 <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
-                <span>Restore Donation</span>
+                <span>${isRejected ? 'Restore to Pending Review' : 'Restore Donation'}</span>
               </button>
             ` : `
               ${d.status === 'pending' || d.status === 'pending_verification' ? `
@@ -644,9 +646,15 @@
   }
 
   // Restore Modal Handlers
-  function openRestoreModal(id, title) {
+  function openRestoreModal(id, title, currentStatus) {
     activeRestoreId = id;
     document.getElementById('restore-modal-title').textContent = title;
+    const targetEl = document.getElementById('restore-modal-target-status');
+    if (targetEl) {
+      targetEl.textContent = currentStatus === 'rejected'
+        ? 'Pending Review (for renewed moderation)'
+        : 'its previously recorded valid status (or Pending Review)';
+    }
     document.getElementById('restore-dialog').showModal();
   }
 

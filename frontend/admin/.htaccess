@@ -1,6 +1,9 @@
 # iCareDonate — Admin Portal Access Control
 # Prevent direct access to static HTML files; force requests through the PHP gate
+# Allow login.html without prior session; preserve mount prefix (/iCareDonate or /)
 <IfModule mod_rewrite.c>
 RewriteEngine On
-RewriteRule ^(.*)\.html$ ../../admin/index.php?page=$1 [QSA,R=302,L]
+RewriteCond %{REQUEST_URI} !/frontend/admin/login\.html$
+RewriteCond %{REQUEST_URI} ^(.*)/frontend/admin/([^/]+)\.html$
+RewriteRule ^ %1/admin/index.php?page=%2 [QSA,R=302,L]
 </IfModule>

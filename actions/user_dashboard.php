@@ -78,7 +78,7 @@ try {
 
     // Check donations table
     try {
-        $stmtDonations = $pdo->prepare("SELECT COUNT(*) AS total, SUM(CASE WHEN status IN ('pending', 'approved') THEN 1 ELSE 0 END) AS in_prog, SUM(CASE WHEN status = 'archived' THEN 1 ELSE 0 END) AS comp FROM donations WHERE donor_id = :uid");
+        $stmtDonations = $pdo->prepare("SELECT COUNT(*) AS total, SUM(CASE WHEN status IN ('pending', 'approved') THEN 1 ELSE 0 END) AS in_prog, SUM(CASE WHEN status = 'completed' THEN 1 ELSE 0 END) AS comp FROM donations WHERE donor_id = :uid");
         $stmtDonations->execute([':uid' => $userId]);
         $donRow = $stmtDonations->fetch();
         if ($donRow) {

@@ -873,8 +873,13 @@
   word-break: break-word;
   max-height: 440px;
   padding-right: 8px;
-  scrollbar-width: thin;
-  scrollbar-color: #CBD5E1 transparent;
+}
+
+@supports (-moz-appearance: none) {
+  .review-card__content {
+    scrollbar-width: thin;
+    scrollbar-color: #CBD5E1 transparent;
+  }
 }
 
 .review-card__content::-webkit-scrollbar {
@@ -974,7 +979,24 @@ dialog#archive-dialog::backdrop {
   flex: 1 1 auto;
   padding-right: 6px;
   margin-bottom: 20px;
-  scrollbar-width: thin;
+}
+
+@supports (-moz-appearance: none) {
+  .admin-modal-body {
+    scrollbar-width: thin;
+    scrollbar-color: #CBD5E1 transparent;
+  }
+}
+
+.admin-modal-body::-webkit-scrollbar {
+  width: 6px;
+}
+.admin-modal-body::-webkit-scrollbar-track {
+  background: transparent;
+}
+.admin-modal-body::-webkit-scrollbar-thumb {
+  background: #CBD5E1;
+  border-radius: 4px;
 }
 
 /* ============================================================

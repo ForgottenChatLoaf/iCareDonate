@@ -296,7 +296,7 @@ function renderMyRequests() {
           <div style="display:flex;gap:8px;flex-wrap:wrap;">
             ${canEdit ? `<button type="button" class="btn btn-outline" onclick="openEditRequestModal(${r.id})" style="font-size:12px;padding:5px 12px;">Edit</button>` : ''}
             <a href="support.html?request_id=${r.id}" class="btn btn-outline" style="font-size:12px;padding:5px 12px;">Contact Support</a>
-            ${canCancel ? `<button type="button" class="btn btn-outline" onclick="cancelMyRequest(${r.id})" style="font-size:12px;padding:5px 12px;border-color:#DC2626;color:#DC2626;">Cancel</button>` : ''}
+            ${canCancel ? `<button type="button" class="btn btn-outline-danger" onclick="cancelMyRequest(${r.id})" style="font-size:12px;padding:5px 12px;">Cancel</button>` : ''}
           </div>
         </div>
         <div style="background:#F8FAFC;padding:12px 14px;border-radius:8px;font-size:13px;color:#475569;">

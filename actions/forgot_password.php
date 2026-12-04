@@ -15,6 +15,7 @@ require_once __DIR__ . '/../includes/auth.php';
 require_once __DIR__ . '/../includes/database.php';
 require_once __DIR__ . '/../includes/admin_auth.php';
 require_once __DIR__ . '/../includes/rate_limiter.php';
+require_once __DIR__ . '/../includes/mailer.php';
 
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store, no-cache, must-revalidate');
@@ -80,15 +81,36 @@ try {
     $host = strtolower((string)($_SERVER['HTTP_HOST'] ?? ''));
     $isLocal = str_contains($host, 'localhost') || str_starts_with($host, '127.0.0.1');
 
+    $scheme = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 'https' : 'http';
+    $scriptDir = str_replace('\\', '/', dirname((string)($_SERVER['SCRIPT_NAME'] ?? '/actions/forgot_password.php')));
+    $basePath = preg_replace('#/actions$#', '', $scriptDir);
+    $publicBase = rtrim((string)(getenv('APP_PUBLIC_URL') ?: ''), '/');
+    if ($publicBase === '') {
+        $publicBase = $scheme . '://' . ($host !== '' ? $host : 'localhost') . $basePath;
+    }
+    $resetUrl = $publicBase . '/frontend/reset-password.html?token=' . urlencode($rawToken);
+
+    // Attempt transactional email delivery when a provider is configured via env vars.
+    // Never expose internal delivery errors or production reset URLs in the API response.
+    $safeName = htmlspecialchars((string)$user['name'], ENT_QUOTES, 'UTF-8');
+    $safeUrl  = htmlspecialchars($resetUrl, ENT_QUOTES, 'UTF-8');
+    $htmlBody = "<p>Hello {$safeName},</p>"
+        . "<p>We received a request to reset your iCareDonate password. Click the link below within 1 hour:</p>"
+        . "<p><a href=\"{$safeUrl}\">{$safeUrl}</a></p>"
+        . "<p>If you did not request this, you can safely ignore this email.</p>";
+    $textBody = "Hello {$user['name']},\n\nReset your iCareDonate password within 1 hour:\n{$resetUrl}\n\nIf you did not request this, ignore this email.";
+
+    $mailRes = icd_send_email((string)$user['email'], (string)$user['name'], 'iCareDonate Password Reset', $htmlBody, $textBody);
+    if (!$mailRes['sent']) {
+        error_log('forgot_password email not sent (' . $mailRes['provider'] . '): ' . ($mailRes['error'] ?? 'unknown'));
+    }
+
     $response = [
         'success' => true,
         'message' => $genericMsg,
     ];
 
     if ($isLocal) {
-        $scheme = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 'https' : 'http';
-        $scriptDir = str_replace('\\', '/', dirname((string)($_SERVER['SCRIPT_NAME'] ?? '/actions/forgot_password.php')));
-        $basePath = preg_replace('#/actions$#', '', $scriptDir);
         $response['reset_url'] = $scheme . '://' . $host . $basePath . '/frontend/reset-password.html?token=' . urlencode($rawToken);
     }
 

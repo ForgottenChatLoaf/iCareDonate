@@ -12,7 +12,9 @@ declare(strict_types=1);
 require_once __DIR__ . '/../includes/auth.php';
 require_once __DIR__ . '/../includes/database.php';
 require_once __DIR__ . '/../includes/rate_limiter.php';
+require_once __DIR__ . '/../includes/locations_psgc.php';
 require_once __DIR__ . '/../includes/file_storage.php';
+require_once __DIR__ . '/../includes/categories.php';
 
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store, no-cache, must-revalidate');
@@ -75,7 +77,11 @@ $getScalar = static function (string $key, string $default = '') use ($jsonBody)
 };
 
 $title          = $getScalar('title') ?: $getScalar('item_title');
-$category       = $getScalar('category', 'other-essentials');
+$categoryRaw    = $getScalar('category', '') ?: $getScalar('category_id', 'other-essentials');
+$categoryIdIn   = $getScalar('category_id', '');
+$resolvedCat    = icd_resolve_category($pdo, $categoryRaw, $categoryIdIn);
+$category       = $resolvedCat['slug'];
+$categoryId     = $resolvedCat['id'];
 $description    = $getScalar('description');
 $quantityRaw    = $getScalar('quantity_total') !== '' ? $getScalar('quantity_total') : ($getScalar('quantity') !== '' ? $getScalar('quantity') : '1');
 $quantity       = ctype_digit($quantityRaw) ? (int)$quantityRaw : 0;
@@ -169,12 +175,12 @@ if (!isset($acceptedCondMap[$condNormalized])) {
     $errors[] = 'Please select a valid item condition (Brand New, Like New, Good, or Fair).';
 }
 
-if ($pickupCity === '' || mb_strlen($pickupCity) > 100) {
-    $errors[] = 'Please specify a valid city/municipality for handover coordination.';
-}
-
-if ($pickupBarangay === '' || mb_strlen($pickupBarangay) > 100) {
-    $errors[] = 'Please specify a valid barangay for handover coordination.';
+$locCheck = icd_psgc_validate_location($pickupCity, $pickupBarangay, '', true);
+if (!$locCheck['valid']) {
+    $errors[] = $locCheck['error'] ?? 'Please specify a valid Philippine city/municipality and barangay.';
+} else {
+    $pickupCity     = $locCheck['city'];
+    $pickupBarangay = $locCheck['barangay'];
 }
 
 if (!empty($errors)) {
@@ -284,16 +290,17 @@ try {
 
     $location = trim($pickupBarangay . ', ' . $pickupCity);
 
-    // Resolve category_id if exists
-    $categoryId = null;
-    try {
-        $catStmt = $pdo->prepare('SELECT id FROM categories WHERE slug = :cat OR name = :cat LIMIT 1');
-        $catStmt->execute([':cat' => $category]);
-        $catRow = $catStmt->fetch();
-        if ($catRow) {
-            $categoryId = (int)$catRow['id'];
-        }
-    } catch (PDOException $e) {}
+    // Resolve category_id if not yet resolved from lookup
+    if ($categoryId === null) {
+        try {
+            $catStmt = $pdo->prepare('SELECT id FROM categories WHERE slug = :cat OR name = :cat LIMIT 1');
+            $catStmt->execute([':cat' => $category]);
+            $catRow = $catStmt->fetch();
+            if ($catRow) {
+                $categoryId = (int)$catRow['id'];
+            }
+        } catch (PDOException $e) {}
+    }
 
     // 5. Insert the Donation Record
     $insertStmt = $pdo->prepare("

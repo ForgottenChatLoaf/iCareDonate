@@ -432,7 +432,7 @@ function renderAdmins() {
             <button type="button" class="btn btn-outline" onclick="openEditAdmin(${a.id})" style="font-size:12px;padding:4px 10px;">Edit</button>
             <button type="button" class="btn btn-outline" onclick="initiateAdminReset(${a.id}, '${escapeHtml(a.name)}')" style="font-size:12px;padding:4px 10px;">Reset PW</button>
             ${!isSelf ? (isActive
-              ? `<button type="button" class="btn btn-outline" onclick="toggleAdminStatus(${a.id}, 'suspend', '${escapeHtml(a.name)}')" style="font-size:12px;padding:4px 10px;border-color:#DC2626;color:#DC2626;">Deactivate</button>`
+              ? `<button type="button" class="btn btn-outline-danger" onclick="toggleAdminStatus(${a.id}, 'suspend', '${escapeHtml(a.name)}')" style="font-size:12px;padding:4px 10px;">Deactivate</button>`
               : `<button type="button" class="btn btn-outline" onclick="toggleAdminStatus(${a.id}, 'activate', '${escapeHtml(a.name)}')" style="font-size:12px;padding:4px 10px;border-color:#16A34A;color:#16A34A;">Activate</button>`
             ) : ''}
           </div>

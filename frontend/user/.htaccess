@@ -1,6 +1,8 @@
 # iCareDonate — User Portal Access Control
 # Prevent direct access to static HTML files; force requests through the PHP gate
+# Preserves mount prefix (e.g. /iCareDonate on localhost, empty on root /)
 <IfModule mod_rewrite.c>
 RewriteEngine On
-RewriteRule ^(.*)\.html$ ../../user/index.php?page=$1 [QSA,R=302,L]
+RewriteCond %{REQUEST_URI} ^(.*)/frontend/user/([^/]+)\.html$
+RewriteRule ^ %1/user/index.php?page=%2 [QSA,R=302,L]
 </IfModule>

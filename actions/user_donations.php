@@ -12,8 +12,10 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/../includes/auth.php';
+require_once __DIR__ . '/../includes/locations_psgc.php';
 require_once __DIR__ . '/../includes/database.php';
 require_once __DIR__ . '/../includes/file_storage.php';
+require_once __DIR__ . '/../includes/categories.php';
 
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store, no-cache, must-revalidate');
@@ -236,16 +238,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 exit;
             }
             $unit = $unitLower;
-            if ($city === '' || mb_strlen($city) > 100 || !preg_match("/^[\p{L}\s.'-]+$/u", $city)) {
+            $locCheck = icd_psgc_validate_location($city, $barangay, '', true);
+            if (!$locCheck['valid']) {
                 http_response_code(422);
-                echo json_encode(['success' => false, 'message' => 'City must contain letters only (max 100 characters).']);
+                echo json_encode(['success' => false, 'field' => $locCheck['field'] ?? 'city', 'message' => $locCheck['error']]);
                 exit;
             }
-            if ($barangay === '' || mb_strlen($barangay) > 100) {
-                http_response_code(422);
-                echo json_encode(['success' => false, 'message' => 'Barangay is required (max 100 characters).']);
-                exit;
-            }
+            $city     = $locCheck['city'];
+            $barangay = $locCheck['barangay'];
             if (mb_strlen($location) > 255) {
                 http_response_code(422);
                 echo json_encode(['success' => false, 'message' => 'Designated location must not exceed 255 characters.']);
@@ -686,7 +686,11 @@ try {
         $row['quantity_total']     = (int)($row['quantity'] ?? 1);
         $row['formatted_date']     = date('M j, Y', strtotime((string)$row['created_at']));
         $row['ref_code']           = 'REF-' . str_pad((string)$row['id'], 5, '0', STR_PAD_LEFT);
-        $row['category_name']      = $row['category'] ?? 'General Resource';
+        $resolvedCat = icd_resolve_category($pdo, $row['category'] ?? '', $row['category_id'] ?? null);
+        $row['category_id']        = $resolvedCat['id'];
+        $row['category']           = $resolvedCat['slug'];
+        $row['category_slug']      = $resolvedCat['slug'];
+        $row['category_name']      = $resolvedCat['name'];
         $row['donor_verified']     = (($row['donor_verification_status'] ?? 'unverified') === 'verified');
         unset($row['donor_verification_status']);
         $row['images']             = $images;
@@ -798,13 +802,16 @@ try {
     $items = [];
 
     while ($row = $stmt->fetch(PDO::FETCH_ASSOC)) {
+        $resolvedCat = icd_resolve_category($pdo, $row['category'] ?? '', $row['category_id'] ?? null);
         $items[] = [
             'id'                  => (int)$row['id'],
             'ref_code'            => 'REF-' . str_pad((string)$row['id'], 5, '0', STR_PAD_LEFT),
             'title'               => $row['title'],
             'description'         => $row['description'] ?? '',
-            'category'            => $row['category'] ?? 'General',
-            'category_name'       => $row['category'] ?? 'General',
+            'category_id'         => $resolvedCat['id'],
+            'category'            => $resolvedCat['slug'],
+            'category_slug'       => $resolvedCat['slug'],
+            'category_name'       => $resolvedCat['name'],
             'quantity'            => (int)($row['quantity'] ?? 1),
             'quantity_total'      => (int)($row['quantity'] ?? 1),
             'quantity_reserved'   => (int)($row['allocated_quantity'] ?? 0),
@@ -835,6 +842,8 @@ try {
                 COUNT(*) AS total,
                 SUM(CASE WHEN status = 'pending' THEN 1 ELSE 0 END) AS pending,
                 SUM(CASE WHEN status = 'approved' THEN 1 ELSE 0 END) AS approved,
+                SUM(CASE WHEN status = 'claimed' THEN 1 ELSE 0 END) AS matched,
+                SUM(CASE WHEN status = 'completed' THEN 1 ELSE 0 END) AS completed,
                 SUM(CASE WHEN status = 'archived' THEN 1 ELSE 0 END) AS archived,
                 SUM(CASE WHEN status = 'rejected' THEN 1 ELSE 0 END) AS rejected
             FROM donations
@@ -851,8 +860,8 @@ try {
             'all'       => (int)($counts['total'] ?? 0),
             'pending'   => (int)($counts['pending'] ?? 0),
             'approved'  => (int)($counts['approved'] ?? 0),
-            'matched'   => 0,
-            'completed' => (int)($counts['archived'] ?? 0),
+            'matched'   => (int)($counts['matched'] ?? 0),
+            'completed' => (int)($counts['completed'] ?? 0),
             'archived'  => (int)($counts['archived'] ?? 0),
             'cancelled' => (int)($counts['rejected'] ?? 0),
         ]

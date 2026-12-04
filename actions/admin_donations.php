@@ -11,6 +11,7 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/../includes/admin_auth.php';
 require_once __DIR__ . '/../includes/achievements.php';
+require_once __DIR__ . '/../includes/categories.php';
 
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store, no-cache, must-revalidate');
@@ -182,11 +183,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 if ($reason === '') {
                     $reason = 'Archived by administrator.';
                 }
+                $prevStatus = strtolower((string)($donation['status'] ?? 'pending'));
 
                 $stmtUpdate = $pdo->prepare("UPDATE donations SET status = 'archived', archived_reason = :reason, updated_at = NOW() WHERE id = :id");
                 $stmtUpdate->execute([':reason' => $reason, ':id' => $donationId]);
 
-                logAdminAction($pdo, 'DONATION_ARCHIVED', $admin['id'], $admin['name'], 'donation', $donationId, "Archived listing {$title}", $reason);
+                logAdminAction($pdo, 'DONATION_ARCHIVED', $admin['id'], $admin['name'], 'donation', $donationId, "Archived listing {$title} [prev_status={$prevStatus}]", $reason);
 
                 echo json_encode([
                     'success' => true,
@@ -196,15 +198,52 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 exit;
 
             case 'restore':
-                $stmtUpdate = $pdo->prepare("UPDATE donations SET status = 'approved', updated_at = NOW() WHERE id = :id");
-                $stmtUpdate->execute([':id' => $donationId]);
+                $currentStatus = strtolower((string)($donation['status'] ?? ''));
+                if (!in_array($currentStatus, ['rejected', 'archived', 'cancelled'], true)) {
+                    http_response_code(409);
+                    echo json_encode(['success' => false, 'message' => "Donation #{$donationId} is already active ({$currentStatus})."]);
+                    exit;
+                }
 
-                logAdminAction($pdo, 'DONATION_RESTORED', $admin['id'], $admin['name'], 'donation', $donationId, "Restored listing {$title}", 'Listing restored to active circulation');
+                // Rejected donations must return to pending review; archived donations return to their
+                // previously recorded valid status if safely established, otherwise pending review.
+                $targetStatus = 'pending';
+                if ($currentStatus === 'archived') {
+                    try {
+                        $prevStmt = $pdo->prepare("
+                            SELECT details
+                            FROM audit_logs
+                            WHERE action = 'DONATION_ARCHIVED' AND target_type = 'donation' AND target_id = :id
+                            ORDER BY id DESC
+                            LIMIT 1
+                        ");
+                        $prevStmt->execute([':id' => $donationId]);
+                        $prevDetails = (string)$prevStmt->fetchColumn();
+                        if (preg_match('/\[prev_status=(pending|approved)\]/', $prevDetails, $m)) {
+                            $targetStatus = $m[1];
+                        }
+                    } catch (PDOException $e) {}
+                }
+
+                $stmtUpdate = $pdo->prepare("UPDATE donations SET status = :st, updated_at = NOW() WHERE id = :id");
+                $stmtUpdate->execute([':st' => $targetStatus, ':id' => $donationId]);
+
+                $targetLabel = $targetStatus === 'approved' ? 'Approved / Active' : 'Pending Review';
+                logAdminAction(
+                    $pdo,
+                    'DONATION_RESTORED',
+                    $admin['id'],
+                    $admin['name'],
+                    'donation',
+                    $donationId,
+                    "Restored listing {$title} from {$currentStatus} to {$targetStatus}",
+                    $reason !== '' ? $reason : "Restored to {$targetLabel}"
+                );
 
                 echo json_encode([
                     'success' => true,
-                    'message' => "Donation #{$donationId} has been restored to active status.",
-                    'status'  => 'approved'
+                    'message' => "Donation #{$donationId} restored to {$targetLabel}.",
+                    'status'  => $targetStatus
                 ]);
                 exit;
 
@@ -259,10 +298,43 @@ try {
             $row['images'] = [];
         }
 
-        $row['category_name'] = icd_admin_category_label($row['category'] ?? '');
+        $resolvedCat = icd_resolve_category($pdo, $row['category'] ?? '', $row['category_id'] ?? null);
+        $row['category_name'] = $resolvedCat['name'];
+        $row['category_slug'] = $resolvedCat['slug'];
+        if (empty($row['category_id']) && !empty($resolvedCat['id'])) {
+            $row['category_id'] = $resolvedCat['id'];
+        }
 
         echo json_encode(['success' => true, 'donation' => $row, 'data' => $row]);
         exit;
+    }
+
+    // Shared filter conditions for both listing and counts (BUG 3.5-020 / 3.5-021)
+    $baseWhere = ' WHERE 1=1';
+    $baseParams = [];
+
+    if ($category !== '') {
+        $baseWhere .= ' AND d.category = :category';
+        $baseParams[':category'] = $category;
+    }
+
+    if ($search !== '') {
+        $baseWhere .= ' AND (d.title LIKE :s OR d.description LIKE :s OR u.name LIKE :s OR d.city LIKE :s OR d.location LIKE :s)';
+        $baseParams[':s'] = '%' . $search . '%';
+    }
+
+    $statusWhere = '';
+    if ($status === 'pending') {
+        $statusWhere = " AND d.status = 'pending'";
+    } elseif ($status === 'approved') {
+        $statusWhere = " AND d.status = 'approved'";
+    } elseif ($status === 'archived') {
+        // Rejected donations appear in the Archived admin view while retaining their 'rejected' status
+        $statusWhere = " AND d.status IN ('archived', 'rejected')";
+    } elseif ($status === 'rejected') {
+        $statusWhere = " AND d.status = 'rejected'";
+    } elseif ($status === 'all_active') {
+        $statusWhere = " AND d.status IN ('pending', 'approved')";
     }
 
     // List donations with filters
@@ -273,64 +345,55 @@ try {
                u.name AS donor_name, u.email AS donor_email
         FROM donations d
         LEFT JOIN users u ON d.donor_id = u.id
-        WHERE 1=1
+        {$baseWhere}{$statusWhere}
+        ORDER BY d.created_at DESC LIMIT 100
     ";
-    $params = [];
-
-    if ($status === 'pending') {
-        $sql .= " AND d.status = 'pending'";
-    } elseif ($status === 'approved') {
-        $sql .= " AND d.status = 'approved'";
-    } elseif ($status === 'archived') {
-        $sql .= " AND d.status = 'archived'";
-    } elseif ($status === 'rejected') {
-        $sql .= " AND d.status = 'rejected'";
-    } elseif ($status === 'all_active') {
-        $sql .= " AND d.status IN ('pending', 'approved')";
-    }
-
-    if ($category !== '') {
-        $sql .= ' AND d.category = :category';
-        $params[':category'] = $category;
-    }
-
-    if ($search !== '') {
-        $sql .= ' AND (d.title LIKE :s OR d.description LIKE :s OR u.name LIKE :s OR d.city LIKE :s OR d.location LIKE :s)';
-        $params[':s'] = '%' . $search . '%';
-    }
-
-    $sql .= ' ORDER BY d.created_at DESC LIMIT 100';
 
     $stmt = $pdo->prepare($sql);
-    $stmt->execute($params);
+    $stmt->execute($baseParams);
     $items = $stmt->fetchAll();
+    foreach ($items as &$itemRow) {
+        $resolvedCat = icd_resolve_category($pdo, $itemRow['category'] ?? '', $itemRow['category_id'] ?? null);
+        $itemRow['category_name'] = $resolvedCat['name'];
+        $itemRow['category_slug'] = $resolvedCat['slug'];
+        if (empty($itemRow['category_id']) && !empty($resolvedCat['id'])) {
+            $itemRow['category_id'] = $resolvedCat['id'];
+        }
+    }
+    unset($itemRow);
 
-    // Calculate queue totals
+    // Calculate queue totals using the same base filters
     $counts = [
-        'pending'   => 0,
-        'approved'  => 0,
-        'archived'  => 0,
-        'rejected'  => 0,
-        'all'       => 0,
+        'pending'    => 0,
+        'approved'   => 0,
+        'archived'   => 0,
+        'rejected'   => 0,
+        'all_active' => 0,
+        'all'        => 0,
     ];
     try {
-        $cStmt = $pdo->query("
+        $cStmt = $pdo->prepare("
             SELECT
-                SUM(CASE WHEN status = 'pending' THEN 1 ELSE 0 END) AS pending,
-                SUM(CASE WHEN status = 'approved' THEN 1 ELSE 0 END) AS approved,
-                SUM(CASE WHEN status = 'archived' THEN 1 ELSE 0 END) AS archived,
-                SUM(CASE WHEN status = 'rejected' THEN 1 ELSE 0 END) AS rejected,
+                SUM(CASE WHEN d.status = 'pending' THEN 1 ELSE 0 END) AS pending,
+                SUM(CASE WHEN d.status = 'approved' THEN 1 ELSE 0 END) AS approved,
+                SUM(CASE WHEN d.status IN ('archived', 'rejected') THEN 1 ELSE 0 END) AS archived,
+                SUM(CASE WHEN d.status = 'rejected' THEN 1 ELSE 0 END) AS rejected,
+                SUM(CASE WHEN d.status IN ('pending', 'approved') THEN 1 ELSE 0 END) AS all_active,
                 COUNT(*) AS total
-            FROM donations
+            FROM donations d
+            LEFT JOIN users u ON d.donor_id = u.id
+            {$baseWhere}
         ");
+        $cStmt->execute($baseParams);
         $cRow = $cStmt->fetch();
         if ($cRow) {
             $counts = [
-                'pending'   => (int)($cRow['pending'] ?? 0),
-                'approved'  => (int)($cRow['approved'] ?? 0),
-                'archived'  => (int)($cRow['archived'] ?? 0),
-                'rejected'  => (int)($cRow['rejected'] ?? 0),
-                'all'       => (int)($cRow['total'] ?? 0),
+                'pending'    => (int)($cRow['pending'] ?? 0),
+                'approved'   => (int)($cRow['approved'] ?? 0),
+                'archived'   => (int)($cRow['archived'] ?? 0),
+                'rejected'   => (int)($cRow['rejected'] ?? 0),
+                'all_active' => (int)($cRow['all_active'] ?? 0),
+                'all'        => (int)($cRow['total'] ?? 0),
             ];
         }
     } catch (PDOException $e) {}
