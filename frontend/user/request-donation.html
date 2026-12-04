@@ -687,6 +687,20 @@ document.addEventListener('DOMContentLoaded', function() {
         addErr(addressEl, 'Complete Address', 'Please provide your complete residential or delivery address (at least 5 characters).');
       }
 
+      const proofFileInput = document.getElementById('req-proof-file');
+      const proofFile = proofFileInput && proofFileInput.files ? proofFileInput.files[0] : null;
+      const dropzoneEl = document.getElementById('proof-dropzone');
+      if (!proofFile) {
+        if (dropzoneEl) dropzoneEl.style.borderColor = '#DC2626';
+        addErr(dropzoneEl || proofTypeEl, 'Proof of Need Document', 'Please upload a verification proof document or image (PDF, PNG, JPG, or WEBP up to 5MB).');
+      } else {
+        if (dropzoneEl) dropzoneEl.style.borderColor = '#CBD5E1';
+        if (proofFile.size > 5 * 1024 * 1024) {
+          if (dropzoneEl) dropzoneEl.style.borderColor = '#DC2626';
+          addErr(dropzoneEl || proofTypeEl, 'Proof of Need Document', 'Proof file exceeds the 5MB limit.');
+        }
+      }
+
       if (errors.length > 0) {
         const first = errors[0];
         if (first.el) {
@@ -705,24 +719,23 @@ document.addEventListener('DOMContentLoaded', function() {
         submitBtn.textContent = 'Submitting Request...';
       }
 
-      const payload = {
-        donation_id: donationId ? Number(donationId) : null,
-        item_title: itemTitle,
-        category: category,
-        quantity: quantity,
-        unit: unit || 'packs',
-        reason: reason,
-        proof_type: proofType,
-        requester_name: fullName,
-        contact_number: contact,
-        barangay: barangay,
-        city: city,
-        complete_address: address
-      };
+      const fd = new FormData();
+      if (donationId) fd.append('donation_id', String(Number(donationId)));
+      fd.append('item_title', itemTitle);
+      if (category) fd.append('category', category);
+      fd.append('quantity', String(quantity));
+      fd.append('unit', unit || 'packs');
+      fd.append('reason', reason);
+      fd.append('proof_type', proofType);
+      fd.append('requester_name', fullName);
+      fd.append('contact_number', contact);
+      fd.append('barangay', barangay);
+      fd.append('city', city);
+      fd.append('complete_address', address);
+      if (proofFile) fd.append('proof_file', proofFile);
 
       const actionsBase = (window.icd_actionsBase ? window.icd_actionsBase() : '');
       const reqHeaders = {
-        'Content-Type': 'application/json',
         'Accept': 'application/json'
       };
       const authToken = localStorage.getItem('icd_token');
@@ -741,7 +754,7 @@ document.addEventListener('DOMContentLoaded', function() {
           method: 'POST',
           headers: reqHeaders,
           credentials: 'include',
-          body: JSON.stringify(payload)
+          body: fd
         });
       })
       .then(res => res.json().then(data => ({ status: res.status, body: data })))

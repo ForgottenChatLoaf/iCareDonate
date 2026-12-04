@@ -68,7 +68,7 @@ if (!is_array($payload)) {
 }
 $action = trim((string)($payload['action'] ?? 'create'));
 
-$isGuestInquiry = ($method === 'POST' && $action === 'create' && !empty($payload['email']));
+$isGuestInquiry = ($method === 'POST' && $action === 'create');
 
 if ($memberUserId === null && !$isAdmin && !$isGuestInquiry) {
     http_response_code(401);

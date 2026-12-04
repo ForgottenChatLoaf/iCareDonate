@@ -275,20 +275,28 @@ try {
         exit;
     }
 
-    // Validate optional proof file BEFORE inserting request (stored in TiDB uploaded_files)
+    // Require and validate proof file BEFORE inserting request (stored in TiDB uploaded_files)
     $validatedProof = null;
     $proofFilePath = null;
     $proofFile = $_FILES['proof_file'] ?? ($_FILES['proof'] ?? ($_FILES['proof_doc'] ?? null));
-    if ($proofFile && is_array($proofFile) && !empty($proofFile['name'])) {
-        $vProof = icd_validate_uploaded_proof($proofFile, 5 * 1024 * 1024);
-        if (empty($vProof['ok'])) {
-            $pdo->rollBack();
-            http_response_code(422);
-            echo json_encode(['success' => false, 'message' => $vProof['error'] ?? 'Invalid proof document.']);
-            exit;
-        }
-        $validatedProof = $vProof;
+    if (!$proofFile || !is_array($proofFile) || empty($proofFile['name'])) {
+        $pdo->rollBack();
+        http_response_code(422);
+        echo json_encode([
+            'success' => false,
+            'field'   => 'proof_file',
+            'message' => 'Please upload a verification proof document or image (PDF, PNG, JPG, or WEBP up to 5MB).',
+        ]);
+        exit;
     }
+    $vProof = icd_validate_uploaded_proof($proofFile, 5 * 1024 * 1024);
+    if (empty($vProof['ok'])) {
+        $pdo->rollBack();
+        http_response_code(422);
+        echo json_encode(['success' => false, 'field' => 'proof_file', 'message' => $vProof['error'] ?? 'Invalid proof document.']);
+        exit;
+    }
+    $validatedProof = $vProof;
 
     // If donationId passed, verify it exists, is approved, and does NOT belong to the requester (F-04)
     $finalDonationId = null;

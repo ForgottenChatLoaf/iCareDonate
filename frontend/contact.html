@@ -315,10 +315,20 @@
 
           try {
             const base = (window.icd_actionsBase ? window.icd_actionsBase() : '');
+            const reqHeaders = { 'Content-Type': 'application/json', 'Accept': 'application/json' };
+            const authToken = localStorage.getItem('icd_token');
+            if (authToken) reqHeaders['Authorization'] = 'Bearer ' + authToken;
+            try {
+              const csrf = window.icd_ensureCsrfToken
+                ? await window.icd_ensureCsrfToken()
+                : await fetch(base + '/actions/csrf_token.php', { credentials: 'include' }).then(r => r.json()).then(d => d && d.csrf_token ? d.csrf_token : null);
+              if (csrf) reqHeaders['X-CSRF-Token'] = csrf;
+            } catch (e) {}
+
             const res = await fetch(base + '/actions/support_tickets.php', {
               method: 'POST',
               credentials: 'include',
-              headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+              headers: reqHeaders,
               body: JSON.stringify({
                 action: 'create',
                 name: submittedName,
