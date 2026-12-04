@@ -342,7 +342,7 @@
     const verifiedDate = item.created_at ? new Date(item.created_at).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' }) : (item.verifiedDate || 'Recently Verified');
     const location = (item.pickup_barangay ? item.pickup_barangay + ', ' : '') + (item.pickup_city || item.location || 'Metro Manila');
     const pickupType = item.pickup_method === 'delivery' ? 'Direct Delivery' : (item.pickup_method === 'both' ? 'Pick-up or Delivery' : 'Direct Local Pick-up');
-    const condition = item.condition_type === 'new' ? 'Brand New & Sealed' : (item.condition_type === 'like_new' ? 'Like New' : (item.condition_type === 'good' ? 'Good Condition' : (item.condition_type === 'fair' ? 'Fair Condition' : 'Clean & Verified')));
+    const condition = item.condition_type === 'new' ? 'Brand New & Sealed' : (item.condition_type === 'like_new' ? 'Like New' : (item.condition_type === 'good' ? 'Good' : (item.condition_type === 'fair' ? 'Fair Condition' : 'Clean & Verified')));
     const img = resolveMediaUrl(item.image_url || item.image);
     const instructions = item.instructions || `Pick-up arrangement will be coordinated at the designated public barangay hall in ${escapeHtml(item.pickup_city || 'the locality')} once request is verified.`;
 

@@ -512,13 +512,13 @@
   function resolveConditionText(cond) {
     const condMap = {
       'new': 'Brand New in original packaging',
-      'like_new': 'Like New / Barely Used',
-      'good': 'Good gently used condition',
+      'like_new': 'Like New',
+      'good': 'Good',
       'fair': 'Fair functional condition',
       'poor': 'Needs minor repair'
     };
     const key = String(cond || '').toLowerCase().replace(/[\s-]+/g, '_');
-    return condMap[key] || cond || 'Good gently used condition';
+    return condMap[key] || cond || 'Good';
   }
 
   function resolveHandoverText(method) {
