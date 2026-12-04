@@ -1021,7 +1021,11 @@ try {
 
     $statusWhere = '';
     $listParams = $baseParams;
-    if ($status !== '' && $status !== 'all') {
+    if ($status === 'pending_identity') {
+        $statusWhere = " AND u.verification_status = 'pending_review'";
+    } elseif ($status === 'pending_requester') {
+        $statusWhere = " AND u.requester_status = 'pending_review'";
+    } elseif ($status !== '' && $status !== 'all') {
         $statusWhere = ' AND u.status = :status';
         $listParams[':status'] = $status;
     }
@@ -1057,6 +1061,8 @@ try {
         'all'                  => 0,
         'active'               => 0,
         'pending_verification' => 0,
+        'pending_identity'     => 0,
+        'pending_requester'    => 0,
         'suspended'            => 0,
         'banned'               => 0,
     ];
@@ -1066,6 +1072,8 @@ try {
                 COUNT(*) AS total,
                 SUM(CASE WHEN u.status = 'active' THEN 1 ELSE 0 END) AS active_cnt,
                 SUM(CASE WHEN u.status = 'pending_verification' THEN 1 ELSE 0 END) AS pending_cnt,
+                SUM(CASE WHEN u.verification_status = 'pending_review' THEN 1 ELSE 0 END) AS pending_id_cnt,
+                SUM(CASE WHEN u.requester_status = 'pending_review' THEN 1 ELSE 0 END) AS pending_req_cnt,
                 SUM(CASE WHEN u.status = 'suspended' THEN 1 ELSE 0 END) AS suspended_cnt,
                 SUM(CASE WHEN u.status = 'banned' THEN 1 ELSE 0 END) AS banned_cnt
             FROM users u
@@ -1077,6 +1085,8 @@ try {
             $counts['all']                  = (int)$cRow['total'];
             $counts['active']               = (int)$cRow['active_cnt'];
             $counts['pending_verification'] = (int)$cRow['pending_cnt'];
+            $counts['pending_identity']     = (int)$cRow['pending_id_cnt'];
+            $counts['pending_requester']    = (int)$cRow['pending_req_cnt'];
             $counts['suspended']            = (int)$cRow['suspended_cnt'];
             $counts['banned']               = (int)$cRow['banned_cnt'];
         }

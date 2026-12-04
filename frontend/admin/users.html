@@ -192,6 +192,12 @@
             <button type="button" class="btn btn-outline btn-sm" style="height:34px;font-size:12.5px;padding:0 12px;" data-status="pending_verification" onclick="setUserFilter('pending_verification')">
               Pending (<span id="user-cnt-pending">0</span>)
             </button>
+            <button type="button" class="btn btn-outline btn-sm" style="height:34px;font-size:12.5px;padding:0 12px;" data-status="pending_identity" onclick="setUserFilter('pending_identity')">
+              ID Verification (<span id="user-cnt-pending-id">0</span>)
+            </button>
+            <button type="button" class="btn btn-outline btn-sm" style="height:34px;font-size:12.5px;padding:0 12px;" data-status="pending_requester" onclick="setUserFilter('pending_requester')">
+              Requester Approval (<span id="user-cnt-pending-req">0</span>)
+            </button>
             <button type="button" class="btn btn-outline btn-sm" style="height:34px;font-size:12.5px;padding:0 12px;" data-status="suspended" onclick="setUserFilter('suspended')">
               Suspended (<span id="user-cnt-suspended">0</span>)
             </button>
@@ -326,6 +332,10 @@
         document.getElementById('user-cnt-all').textContent = res.counts.all ?? 0;
         document.getElementById('user-cnt-active').textContent = res.counts.active ?? 0;
         document.getElementById('user-cnt-pending').textContent = res.counts.pending_verification ?? 0;
+        const idCntEl = document.getElementById('user-cnt-pending-id');
+        if (idCntEl) idCntEl.textContent = res.counts.pending_identity ?? 0;
+        const reqCntEl = document.getElementById('user-cnt-pending-req');
+        if (reqCntEl) reqCntEl.textContent = res.counts.pending_requester ?? 0;
         document.getElementById('user-cnt-suspended').textContent = res.counts.suspended ?? 0;
         document.getElementById('user-cnt-banned').textContent = res.counts.banned ?? 0;
       }
@@ -379,6 +389,23 @@
       const locLabel = formatUserLocation(u);
       const actionLabel = u.can_moderate ? 'Manage' : 'View';
 
+      const vs = String(u.verification_status || 'unverified').toLowerCase();
+      const rs = String(u.requester_status || 'not_requested').toLowerCase();
+      const idBadge = vs === 'verified'
+        ? '<span class="badge badge-success" style="font-size:10px;margin-top:3px;">ID Verified</span>'
+        : vs === 'pending_review'
+          ? '<span class="badge badge-warning" style="font-size:10px;margin-top:3px;">ID Pending</span>'
+          : vs === 'rejected'
+            ? '<span class="badge badge-danger" style="font-size:10px;margin-top:3px;">ID Rejected</span>'
+            : '';
+      const reqBadge = rs === 'approved'
+        ? '<span class="badge badge-info" style="font-size:10px;margin-top:3px;">Requester Approved</span>'
+        : rs === 'pending_review'
+          ? '<span class="badge badge-warning" style="font-size:10px;margin-top:3px;">Req Pending</span>'
+          : rs === 'rejected'
+            ? '<span class="badge badge-danger" style="font-size:10px;margin-top:3px;">Req Rejected</span>'
+            : '';
+
       return `
         <tr style="border-bottom:1px solid var(--color-border-light);">
           <td style="padding:14px 16px;font-weight:600;color:var(--color-text-muted);white-space:nowrap;">#${u.id}</td>
@@ -392,7 +419,12 @@
           <td style="padding:14px 16px;color:var(--color-text);overflow-wrap:anywhere;">${escapeHtml(u.email || '')}</td>
           <td style="padding:14px 16px;color:var(--color-text);">${escapeHtml(locLabel)}</td>
           <td style="padding:14px 16px;white-space:nowrap;"><span class="badge ${roleBadgeCls}" style="font-size:11px;">${escapeHtml(roleLabel)}</span></td>
-          <td style="padding:14px 16px;white-space:nowrap;"><span class="badge ${badgeClass}" style="font-size:11px;">${statusText}</span></td>
+          <td style="padding:14px 16px;white-space:nowrap;">
+            <div style="display:flex;flex-direction:column;align-items:flex-start;gap:2px;">
+              <span class="badge ${badgeClass}" style="font-size:11px;">${statusText}</span>
+              ${idBadge}${reqBadge}
+            </div>
+          </td>
           <td style="padding:14px 16px;color:var(--color-text-muted);font-size:12.5px;white-space:nowrap;">${registeredDate}</td>
           <td style="padding:14px 16px;text-align:right;white-space:nowrap;">
             <a href="user-detail.html?id=${u.id}" class="btn btn-outline" style="font-size:12px;padding:4px 12px;" title="${u.can_moderate ? 'View & moderate account' : 'View account details (moderation restricted)'}">
