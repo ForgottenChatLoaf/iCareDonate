@@ -165,39 +165,46 @@ if ($requesterName === '') {
 
 // 4. Server-Side Validation: Personal & Contact Information
 $errors = [];
+$fieldErrors = [];
+$addFieldError = static function (string $field, string $msg) use (&$errors, &$fieldErrors): void {
+    $errors[] = $msg;
+    if (!isset($fieldErrors[$field])) {
+        $fieldErrors[$field] = $msg;
+    }
+};
 $namePattern = "/^[\p{L}\s.'\x{2018}\x{2019}-]+$/u";
 $cityPattern = "/^[\p{L}\p{N}\s.,'-]+$/u";
 
 if ($requesterName === '' || mb_strlen($requesterName) < 2 || mb_strlen($requesterName) > 150 || !preg_match($namePattern, $requesterName)) {
-    $errors[] = 'Full legal name must be 2 to 150 characters and contain only letters, spaces, periods, hyphens, or apostrophes.';
+    $addFieldError('requester_name', 'Full legal name must be 2 to 150 characters and contain only letters, spaces, periods, hyphens, or apostrophes.');
 }
 
 // Philippine mobile format: 09XX-XXX-XXXX (e.g., 0960-213-2833)
 if ($contactNumber === '' || !preg_match('/^09\d{2}-\d{3}-\d{4}$/', $contactNumber)) {
-    $errors[] = 'Active contact number must follow the format 09XX-XXX-XXXX (e.g., 0960-213-2833).';
+    $addFieldError('contact_number', 'Active contact number must follow the format 09XX-XXX-XXXX (e.g., 0960-213-2833).');
 }
 
 $locCheck = icd_psgc_validate_location($city, $barangay, '', true);
 if (!$locCheck['valid']) {
-    $errors[] = $locCheck['error'] ?? 'Please specify a valid Philippine city/municipality and barangay.';
+    $addFieldError($locCheck['field'] ?? 'city', $locCheck['error'] ?? 'Please specify a valid Philippine city/municipality and barangay.');
 } else {
     $city     = $locCheck['city'];
     $barangay = $locCheck['barangay'];
 }
 
 if ($completeAddress === '' || mb_strlen($completeAddress) < 5) {
-    $errors[] = 'Please provide your complete residential or delivery coordination address.';
+    $addFieldError('complete_address', 'Please provide your complete residential or delivery coordination address.');
 } elseif (mb_strlen($completeAddress) > 1000) {
-    $errors[] = 'Complete address must not exceed 1,000 characters.';
+    $addFieldError('complete_address', 'Complete address must not exceed 1,000 characters.');
 }
 
 // 5. Server-Side Validation: Request Details
 if ($itemTitle === '') {
     $itemTitle = 'Community Assistance Resource';
 } elseif (mb_strlen($itemTitle) < 5 || mb_strlen($itemTitle) > 100) {
-    $errors[] = 'Item or assistance needed must be between 5 and 100 characters.';
+    $addFieldError('item_title', 'Item or assistance needed must be between 5 and 100 characters.');
 } elseif (!icd_is_meaningful_text($itemTitle, 1)) {
-    $errors[] = 'Please enter a meaningful item or assistance title.';
+    $addFieldError('item_title', 'Please enter a meaningful item or assistance title.');
 }
 
 $allowedCategories = [
@@ -206,33 +213,36 @@ $allowedCategories = [
     'toys-games', 'electronics-gadgets', 'electronics-devices', 'other-essentials'
 ];
 if ($category !== '' && !in_array(strtolower($category), $allowedCategories, true)) {
-    $errors[] = 'Please select a valid assistance category.';
+    $addFieldError('category', 'Please select a valid assistance category.');
 }
 
 $allowedUnits = ['packs', 'pcs', 'pieces', 'boxes', 'bottles', 'sets', 'kg', 'liters', 'bags', 'items', 'units', 'bundles', 'pairs'];
 if (!in_array(strtolower($unit), $allowedUnits, true)) {
-    $errors[] = 'Please select a valid quantity unit.';
+    $addFieldError('unit', 'Please select a valid quantity unit.');
 }
 
 $maxQty = in_array(strtolower($category), ['food-groceries', 'medical-first-aid', 'medical-hygiene'], true) ? 50 : 20;
 if ($quantityRaw === '' || !ctype_digit($quantityRaw) || $quantity < 1) {
-    $errors[] = 'Requested quantity must be a whole number of at least 1.';
+    $addFieldError('quantity', 'Requested quantity must be a whole number of at least 1.');
 } elseif ($quantity > $maxQty) {
-    $errors[] = "Requested quantity cannot exceed {$maxQty} {$unit} for this category.";
+    $addFieldError('quantity', "Requested quantity cannot exceed {$maxQty} {$unit} for this category.");
 }
 
 if ($reason === '' || mb_strlen($reason) < 20 || mb_strlen($reason) > 500) {
-    $errors[] = 'Please describe the specific situation or purpose of your request (20 to 500 characters).';
+    $addFieldError('reason', 'Please describe the specific situation or purpose of your request (20 to 500 characters).');
 } elseif (!icd_is_meaningful_text($reason, 2)) {
-    $errors[] = 'Please describe your situation in clear words (avoid keyboard-mash or repeated characters).';
+    $addFieldError('reason', 'Please describe your situation in clear words (avoid keyboard-mash or repeated characters).');
 }
 
 if (!empty($errors)) {
+    $firstField = array_key_first($fieldErrors);
     http_response_code(422);
     echo json_encode([
-        'success' => false,
-        'message' => $errors[0],
-        'errors'  => $errors,
+        'success'      => false,
+        'field'        => $firstField,
+        'field_errors' => $fieldErrors,
+        'message'      => $errors[0],
+        'errors'       => $errors,
     ]);
     exit;
 }
