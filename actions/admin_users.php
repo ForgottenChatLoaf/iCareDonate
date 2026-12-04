@@ -12,6 +12,9 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/../includes/admin_auth.php';
+require_once __DIR__ . '/../includes/disposable_domains.php';
+require_once __DIR__ . '/../includes/locations_psgc.php';
+require_once __DIR__ . '/../includes/file_storage.php';
 
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store, no-cache, must-revalidate');
@@ -75,11 +78,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $allowedCreateRoles = ['admin', 'head_admin', 'donation_admin', 'campaign_admin', 'moderator', 'support_admin'];
         $assignedRole = in_array($reqRole, $allowedCreateRoles, true) ? $reqRole : 'donation_admin';
 
-        if ($name === '' || mb_strlen($name) < 2 || !preg_match("/^[\p{L}\s.'\x{2018}\x{2019}-]+$/u", $name) || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
+        if ($name === '' || mb_strlen($name) < 2 || !preg_match("/^[\p{L}\s.'\x{2018}\x{2019}-]+$/u", $name)) {
             http_response_code(422);
-            echo json_encode(['success' => false, 'message' => 'Valid letter-only display name and email address are required.']);
+            echo json_encode(['success' => false, 'message' => 'Valid letter-only display name is required.']);
             exit;
         }
+        $emailCheck = icd_validate_email_strict($email);
+        if (!$emailCheck['valid']) {
+            http_response_code(422);
+            echo json_encode(['success' => false, 'field' => 'email', 'message' => $emailCheck['error']]);
+            exit;
+        }
+        $email = $emailCheck['email'];
         if ($phone !== '' && !preg_match('/^09\d{2}-\d{3}-\d{4}$/', $phone)) {
             http_response_code(422);
             echo json_encode(['success' => false, 'message' => 'Mobile phone must follow the format 09XX-XXX-XXXX.']);
@@ -184,11 +194,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 echo json_encode(['success' => false, 'message' => 'Department must contain letters only.']);
                 exit;
             }
-            if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
+            $emailCheck = icd_validate_email_strict($email);
+            if (!$emailCheck['valid']) {
                 http_response_code(422);
-                echo json_encode(['success' => false, 'message' => 'Valid email address is required.']);
+                echo json_encode(['success' => false, 'field' => 'email', 'message' => $emailCheck['error']]);
                 exit;
             }
+            $email = $emailCheck['email'];
             $allowedAdminRoles = ['admin', 'head_admin', 'donation_admin', 'campaign_admin', 'moderator', 'support_admin'];
             if (!in_array($newRole, $allowedAdminRoles, true)) {
                 http_response_code(422);
@@ -274,11 +286,21 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 echo json_encode(['success' => false, 'message' => 'Mobile phone must follow the format 09XX-XXX-XXXX.']);
                 exit;
             }
-            if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
+            $locCheck = icd_psgc_validate_location($city, $barangay, '', true);
+            if (!$locCheck['valid']) {
                 http_response_code(422);
-                echo json_encode(['success' => false, 'message' => 'Valid email address is required.']);
+                echo json_encode(['success' => false, 'field' => $locCheck['field'] ?? 'city', 'message' => $locCheck['error']]);
                 exit;
             }
+            $city     = $locCheck['city'];
+            $barangay = $locCheck['barangay'];
+            $emailCheck = icd_validate_email_strict($email);
+            if (!$emailCheck['valid']) {
+                http_response_code(422);
+                echo json_encode(['success' => false, 'field' => 'email', 'message' => $emailCheck['error']]);
+                exit;
+            }
+            $email = $emailCheck['email'];
 
             $dup = $pdo->prepare('SELECT id FROM users WHERE LOWER(email) = LOWER(:email) AND id != :id LIMIT 1');
             $dup->execute([':email' => $email, ':id' => $targetId]);
@@ -393,6 +415,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 http_response_code(422);
                 echo json_encode(['success' => false, 'message' => 'Please provide a brief reason when rejecting account verification.']);
                 exit;
+            }
+            if ($newVerif === 'verified') {
+                if (icd_get_latest_uploaded_file($pdo, 'verification_evidence', 'user_verification', $targetId, false) === null) {
+                    http_response_code(422);
+                    echo json_encode([
+                        'success' => false,
+                        'code'    => 'INCOMPLETE_EVIDENCE',
+                        'message' => 'Cannot verify account: user has not uploaded required verification image evidence.',
+                    ]);
+                    exit;
+                }
             }
 
             $prevVerif = (string)($target['verification_status'] ?? 'unverified');
@@ -819,6 +852,13 @@ try {
             http_response_code(404);
             echo json_encode(['success' => false, 'message' => 'User not found.']);
             exit;
+        }
+
+        $vRow = icd_get_latest_uploaded_file($pdo, 'verification_evidence', 'user_verification', $singleId, false);
+        if ($vRow !== null) {
+            $user['verification_file_id'] = (int)$vRow['id'];
+            $user['verification_image_url'] = 'actions/verification_image.php?user_id=' . (int)$singleId . '&v=' . (int)$vRow['id'];
+            $user['verification_file_name'] = (string)($vRow['original_name'] ?? 'verification_image');
         }
 
         $userDonations = [];

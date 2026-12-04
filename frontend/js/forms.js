@@ -218,12 +218,26 @@
     }
 
 
-    // Email check
+    // Email check (strict syntax + disposable domain blocking)
     else if (input.type === 'email' && val) {
-      const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-      if (!emailRegex.test(val)) {
+      const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+      const domainPart = val.includes('@') ? val.split('@').pop().toLowerCase() : '';
+      const DISPOSABLE_DOMAINS = new Set([
+        'mailinator.com','guerrillamail.com','guerrillamail.org','guerrillamail.net',
+        'tempmail.com','temp-mail.org','temp-mail.io','10minutemail.com','10minutemail.net',
+        'yopmail.com','yopmail.fr','yopmail.net','throwawaymail.com','trashmail.com',
+        'trashmail.net','fakeinbox.com','getnada.com','nada.email','dispostable.com',
+        'maildrop.cc','mintemail.com','sharklasers.com','grr.la','pokemail.net',
+        'spam4.me','mohmal.com','emailondeck.com','burnermail.io','tempail.com',
+        'tmpmail.org','tmpmail.net','inboxbear.com','harakirimail.com','mailnesia.com',
+        'mytemp.email','dropmail.me','mailsac.com','trashmail.me'
+      ]);
+      if (val.length > 255 || !emailRegex.test(val) || domainPart.includes('..') || val.indexOf('@') !== val.lastIndexOf('@')) {
         isValid = false;
         message = 'Please enter a valid email address.';
+      } else if (DISPOSABLE_DOMAINS.has(domainPart)) {
+        isValid = false;
+        message = 'Temporary or disposable email addresses are not accepted. Please use a regular email address.';
       }
     }
     // Phone / Tel check
@@ -258,12 +272,28 @@
       isValid = false;
       message = `Must not exceed ${input.maxLength} characters.`;
     }
+    // Strong Password policy check (skip login forms and current_password)
+    else if (input.type === 'password' && val && input.id !== 'signup-confirm-password' && input.name !== 'confirm_password' && input.name !== 'current_password' && !input.closest('#user-login-form, #admin-login-form')) {
+      if (val.length < 8) {
+        isValid = false;
+        message = 'Password must be at least 8 characters long.';
+      } else if (!/[A-Z]/.test(val)) {
+        isValid = false;
+        message = 'Password must include at least one uppercase letter (A-Z).';
+      } else if (!/[0-9]/.test(val)) {
+        isValid = false;
+        message = 'Password must include at least one number (0-9).';
+      } else if (!/[^A-Za-z0-9\s]/.test(val)) {
+        isValid = false;
+        message = 'Password must include at least one special character (e.g. @, #, $, !, %, &, *).';
+      }
+    }
     // Password match check
     else if (input.id === 'signup-confirm-password' || input.name === 'confirm_password') {
       const pass = document.getElementById('signup-password') || document.querySelector('input[name="password"]');
       if (pass && pass.value !== val) {
         isValid = false;
-        message = 'Passwords do not match.';
+        message = 'Confirm Password must exactly match Password.';
       }
     }
 

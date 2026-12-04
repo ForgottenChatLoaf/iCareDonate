@@ -12,6 +12,7 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/../includes/auth.php';
 require_once __DIR__ . '/../includes/database.php';
+require_once __DIR__ . '/../includes/disposable_domains.php';
 
 $isJson = (
     (!empty($_SERVER['HTTP_ACCEPT']) && str_contains($_SERVER['HTTP_ACCEPT'], 'application/json')) ||
@@ -98,9 +99,11 @@ if ($fullName === '' || mb_strlen($fullName, 'UTF-8') < 2 || mb_strlen($fullName
     sendSignupResponse(false, 'Please enter a valid first and last name (2 to 150 characters, letters only).', '', null, $isJson);
 }
 
-if ($email === '' || mb_strlen($email) > 255 || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
-    sendSignupResponse(false, 'Please enter a valid email address.', '', null, $isJson);
+$emailCheck = icd_validate_email_strict($email);
+if (!$emailCheck['valid']) {
+    sendSignupResponse(false, $emailCheck['error'] ?? 'Please enter a valid email address.', '', null, $isJson);
 }
+$email = $emailCheck['email'];
 
 $pwErr = icd_validate_password_policy($password);
 if ($pwErr !== null) {

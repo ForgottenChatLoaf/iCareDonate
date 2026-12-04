@@ -391,8 +391,115 @@
     };
   }
 
+  function populateCitySelect(cityEl, selectedCity) {
+    if (!cityEl || cityEl.tagName !== 'SELECT') return;
+    const prev = selectedCity !== undefined ? selectedCity : cityEl.value;
+    const matched = findCity(prev);
+    const cityNames = Object.keys(PSGC_DATA).sort((a, b) => a.localeCompare(b));
+    cityEl.innerHTML = '<option value="">Select City / Municipality</option>';
+    cityNames.forEach(name => {
+      const opt = document.createElement('option');
+      opt.value = name;
+      opt.textContent = name;
+      cityEl.appendChild(opt);
+    });
+    cityEl.value = matched ? matched.name : '';
+  }
+
+  function populateBarangaySelect(cityEl, barangayEl, clearSelection) {
+    if (!cityEl || !barangayEl || barangayEl.tagName !== 'SELECT') return;
+    const prev = clearSelection ? '' : barangayEl.value;
+    const cityMatch = findCity(cityEl.value);
+
+    if (!cityMatch) {
+      barangayEl.innerHTML = '<option value="">Select a city first</option>';
+      barangayEl.value = '';
+      barangayEl.disabled = true;
+      return;
+    }
+
+    barangayEl.disabled = false;
+    barangayEl.innerHTML = '<option value="">Select Barangay</option>';
+
+    (cityMatch.barangays || []).forEach(b => {
+      const opt = document.createElement('option');
+      opt.value = b;
+      opt.textContent = b;
+      barangayEl.appendChild(opt);
+    });
+
+    if (cityMatch.numbered && cityMatch.numbered.max >= cityMatch.numbered.min) {
+      const grp = document.createElement('optgroup');
+      grp.label = 'Numbered Barangays';
+      for (let n = cityMatch.numbered.min; n <= cityMatch.numbered.max; n++) {
+        const opt = document.createElement('option');
+        opt.value = 'Barangay ' + n;
+        opt.textContent = 'Barangay ' + n;
+        grp.appendChild(opt);
+      }
+      barangayEl.appendChild(grp);
+    }
+
+    if (!clearSelection && prev) {
+      const check = validateBarangay(cityMatch.name, prev, true);
+      barangayEl.value = check.valid ? check.barangay : '';
+    } else {
+      barangayEl.value = '';
+    }
+  }
+
+  function setLocationPair(cityEl, barangayEl, rawCity, rawBarangay) {
+    if (!cityEl || !barangayEl) return;
+    const cityCheck = validateCity(rawCity);
+    const canonicalCity = cityCheck.valid ? cityCheck.city : '';
+    if (cityEl.tagName === 'SELECT') {
+      if (cityEl.options.length <= 1) {
+        populateCitySelect(cityEl, canonicalCity);
+      } else {
+        cityEl.value = canonicalCity;
+      }
+    } else {
+      cityEl.value = canonicalCity;
+    }
+
+    if (barangayEl.tagName === 'SELECT') {
+      populateBarangaySelect(cityEl, barangayEl, false);
+      if (canonicalCity && rawBarangay) {
+        const brgyCheck = validateBarangay(canonicalCity, rawBarangay, true);
+        barangayEl.value = brgyCheck.valid ? brgyCheck.barangay : '';
+      } else {
+        barangayEl.value = '';
+      }
+    } else if (canonicalCity && rawBarangay) {
+      const brgyCheck = validateBarangay(canonicalCity, rawBarangay, true);
+      barangayEl.value = brgyCheck.valid ? brgyCheck.barangay : '';
+    } else {
+      barangayEl.value = '';
+    }
+  }
+
   function attachLocationPair(cityEl, barangayEl) {
     if (!cityEl || !barangayEl) return;
+
+    if (cityEl.tagName === 'SELECT' && barangayEl.tagName === 'SELECT') {
+      if (cityEl.dataset.icdLocPairInit === '1') return;
+      cityEl.dataset.icdLocPairInit = '1';
+
+      const initialCity = cityEl.value;
+      const initialBrgy = barangayEl.value;
+      populateCitySelect(cityEl, initialCity);
+      populateBarangaySelect(cityEl, barangayEl, false);
+      if (initialCity && initialBrgy) {
+        const brgyCheck = validateBarangay(cityEl.value, initialBrgy, true);
+        barangayEl.value = brgyCheck.valid ? brgyCheck.barangay : '';
+      }
+
+      cityEl.addEventListener('change', () => {
+        populateBarangaySelect(cityEl, barangayEl, true);
+        barangayEl.dispatchEvent(new Event('change', { bubbles: true }));
+      });
+      return;
+    }
 
     const cityItems = Object.entries(PSGC_DATA)
       .sort((a, b) => a[0].localeCompare(b[0]))
@@ -443,17 +550,7 @@
     function syncBarangays(clearIncompatible) {
       const cityMatch = findCity(cityEl.value);
       if (barangayEl.tagName === 'SELECT') {
-        const prev = barangayEl.value;
-        barangayEl.innerHTML = '<option value="">Select Barangay</option>';
-        if (cityMatch) {
-          (cityMatch.barangays || []).forEach(b => {
-            const opt = document.createElement('option');
-            opt.value = b;
-            opt.textContent = b;
-            barangayEl.appendChild(opt);
-          });
-        }
-        if (!clearIncompatible && prev) barangayEl.value = prev;
+        populateBarangaySelect(cityEl, barangayEl, clearIncompatible);
       }
 
       if (clearIncompatible && barangayEl.value.trim()) {
@@ -477,6 +574,7 @@
     validateBarangay,
     formatLocation,
     createSearchableDropdown,
-    attachLocationPair
+    attachLocationPair,
+    setLocationPair
   };
 })(window);

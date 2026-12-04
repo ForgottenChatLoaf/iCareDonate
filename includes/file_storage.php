@@ -245,3 +245,38 @@ function icd_stream_binary_response(
     echo $bytes;
     exit;
 }
+
+/**
+ * Retrieves the latest file row from `uploaded_files` for a given purpose + entity.
+ * Set $includeBlob = false for lightweight metadata/existence checks.
+ */
+function icd_get_latest_uploaded_file(
+    PDO $pdo,
+    string $purpose,
+    string $entityType,
+    int $entityId,
+    bool $includeBlob = false
+): ?array {
+    if ($entityId <= 0) {
+        return null;
+    }
+    $cols = $includeBlob
+        ? 'id, file_uuid, owner_user_id, mime_type, file_size_bytes, sha256_hex, original_name, file_data, created_at'
+        : 'id, file_uuid, owner_user_id, mime_type, file_size_bytes, sha256_hex, original_name, created_at';
+    $stmt = $pdo->prepare("
+        SELECT {$cols}
+        FROM uploaded_files
+        WHERE purpose = :purpose
+          AND entity_type = :etype
+          AND entity_id = :eid
+        ORDER BY id DESC
+        LIMIT 1
+    ");
+    $stmt->execute([
+        ':purpose' => $purpose,
+        ':etype'   => $entityType,
+        ':eid'     => $entityId,
+    ]);
+    $row = $stmt->fetch(PDO::FETCH_ASSOC);
+    return $row ?: null;
+}

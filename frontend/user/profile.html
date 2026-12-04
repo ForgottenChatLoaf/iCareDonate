@@ -332,12 +332,16 @@
 
           <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:24px;">
             <div class="form-group">
-              <label class="form-label" for="profCity">City / Municipality</label>
-              <input type="text" id="profCity" class="form-input" maxlength="100" value="">
+              <label class="form-label" for="profCity">City / Municipality <span style="color:#E0553D;">*</span></label>
+              <select id="profCity" class="form-input" required>
+                <option value="">Select City / Municipality</option>
+              </select>
             </div>
             <div class="form-group">
-              <label class="form-label" for="profBarangay">Barangay / Locality</label>
-              <input type="text" id="profBarangay" class="form-input" value="">
+              <label class="form-label" for="profBarangay">Barangay / Locality <span style="color:#E0553D;">*</span></label>
+              <select id="profBarangay" class="form-input" required disabled>
+                <option value="">Select a city first</option>
+              </select>
             </div>
           </div>
 
@@ -417,18 +421,27 @@
           <ul style="margin:0;padding-left:18px;display:flex;flex-direction:column;gap:4px;">
             <li><strong>Why verify:</strong> Verified accounts receive a Verified badge on listings and priority matching on assistance requests.</li>
             <li><strong>Accepted documents:</strong> Valid government-issued ID, Barangay Certificate / Certificate of Indigency, or organizational proof.</li>
-            <li><strong>Formats &amp; limit:</strong> JPEG, PNG, WebP, or PDF up to 5 MB.</li>
-            <li><strong>Review process:</strong> Submitting a document sets your status to <em>Pending Review</em>. If an administrator approves it, your account becomes <em>Verified</em>; if rejected, you will see the reason above and can upload a corrected document.</li>
+            <li><strong>Formats &amp; limit:</strong> Clear JPG, PNG, or WebP image up to 5 MB.</li>
+            <li><strong>Review process:</strong> Submitting an image sets your status to <em>Pending Review</em>. If an administrator approves it, your account becomes <em>Verified</em>; if rejected, you will see the reason above and can upload a replacement image.</li>
             <li><strong>Privacy &amp; access:</strong> Uploaded verification documents are stored privately and are accessible only to authorized administrators for identity review. Status updates appear here and in Notifications.</li>
           </ul>
         </div>
 
+        <div id="verifPreviewBox" style="display:none;margin-bottom:16px;padding:12px 14px;border:1px solid #E2E8F0;border-radius:10px;background:#F8FAFC;align-items:center;gap:14px;">
+          <img id="verifPreviewImg" src="" alt="Submitted verification evidence" style="width:68px;height:68px;object-fit:cover;border-radius:8px;border:1px solid #CBD5E1;flex-shrink:0;">
+          <div style="flex:1;min-width:0;">
+            <div style="font-size:13px;font-weight:700;color:#1E293B;">Submitted Verification Image</div>
+            <div id="verifPreviewMeta" style="font-size:12px;color:#64748B;margin-top:2px;">Stored privately for administrator review.</div>
+          </div>
+          <a id="verifPreviewLink" href="#" target="_blank" rel="noopener noreferrer" class="btn btn-outline btn-sm" style="font-size:12px;white-space:nowrap;">View Image</a>
+        </div>
+
         <div style="border:1px dashed #CBD5E1;border-radius:10px;padding:20px;text-align:center;">
-          <div id="verifUploadHeading" style="font-size:14px;font-weight:600;color:#1E293B;margin-bottom:4px;">Submit your verification document</div>
-          <p id="verifUploadSub" style="font-size:13px;color:#64748B;margin:0 0 12px;">Upload a clear photo or PDF of your valid ID or residency certificate (max 5 MB).</p>
-          <input type="file" id="resubmitProofFile" accept="image/jpeg,image/png,image/webp,application/pdf" style="display:none;" onchange="handleProofUpload(this)">
+          <div id="verifUploadHeading" style="font-size:14px;font-weight:600;color:#1E293B;margin-bottom:4px;">Submit your verification image</div>
+          <p id="verifUploadSub" style="font-size:13px;color:#64748B;margin:0 0 12px;">Upload a clear image (JPG, PNG, or WEBP, max 5 MB) of your valid ID or residency certificate.</p>
+          <input type="file" id="resubmitProofFile" accept="image/jpeg,image/png,image/webp" style="display:none;" onchange="handleProofUpload(this)">
           <button type="button" id="btnUploadVerificationDoc" class="btn btn-outline btn-sm" onclick="document.getElementById('resubmitProofFile').click()">
-            Upload Certificate / ID
+            Upload Verification Image
           </button>
         </div>
       </section>
@@ -447,11 +460,13 @@
           <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:20px;">
             <div class="form-group">
               <label class="form-label" for="newPassword">New Password</label>
-              <input type="password" id="newPassword" class="form-input" required minlength="8" placeholder="At least 8 characters">
+              <input type="password" id="newPassword" class="form-input" required minlength="8" placeholder="Enter your password">
+              <div style="font-size:11.5px;color:#64748B;margin-top:4px;">At least 8 characters, including 1 uppercase letter, 1 number, and 1 special character.</div>
             </div>
             <div class="form-group">
               <label class="form-label" for="confirmPassword">Confirm New Password</label>
-              <input type="password" id="confirmPassword" class="form-input" required minlength="8" placeholder="Re-type new password">
+              <input type="password" id="confirmPassword" class="form-input" required minlength="8" placeholder="Re-enter your password">
+              <div style="font-size:11.5px;color:#64748B;margin-top:4px;">Must match your password.</div>
             </div>
           </div>
 
@@ -791,8 +806,17 @@ document.addEventListener('DOMContentLoaded', function() {
     if (document.getElementById('profLastName')) document.getElementById('profLastName').value = ln;
     if (document.getElementById('profEmail')) document.getElementById('profEmail').value = p.email || '';
     if (document.getElementById('profPhone')) document.getElementById('profPhone').value = p.phone || '';
-    if (document.getElementById('profCity')) document.getElementById('profCity').value = p.city || '';
-    if (document.getElementById('profBarangay')) document.getElementById('profBarangay').value = p.barangay || '';
+    if (window.ICD_LOCATIONS && typeof window.ICD_LOCATIONS.setLocationPair === 'function') {
+      window.ICD_LOCATIONS.setLocationPair(
+        document.getElementById('profCity'),
+        document.getElementById('profBarangay'),
+        p.city || '',
+        p.barangay || ''
+      );
+    } else {
+      if (document.getElementById('profCity')) document.getElementById('profCity').value = p.city || '';
+      if (document.getElementById('profBarangay')) document.getElementById('profBarangay').value = p.barangay || '';
+    }
 
     if (document.getElementById('profileDisplayName')) document.getElementById('profileDisplayName').textContent = full;
     if (document.getElementById('profileAvatarBig')) document.getElementById('profileAvatarBig').textContent = ini;
@@ -893,6 +917,24 @@ document.addEventListener('DOMContentLoaded', function() {
         const verifAt = p.verified_at ? (' • Reviewed: ' + fmtProfileDate(p.verified_at)) : '';
         const memSince = p.created_at ? (' • Member since ' + fmtProfileDate(p.created_at)) : '';
         verifDet.textContent = 'Account Role: ' + fmtProfileRole(p.role) + memSince + verifAt;
+      }
+      const previewBox = document.getElementById('verifPreviewBox');
+      const previewImg = document.getElementById('verifPreviewImg');
+      const previewLink = document.getElementById('verifPreviewLink');
+      const previewMeta = document.getElementById('verifPreviewMeta');
+      if (previewBox && previewImg && previewLink) {
+        if (p.verification_image_url) {
+          const actionsBase = resolveActionsBase();
+          const fullUrl = actionsBase ? (actionsBase + '/' + String(p.verification_image_url).replace(/^\/+/, '')) : ('../' + String(p.verification_image_url).replace(/^\/+/, ''));
+          previewImg.src = fullUrl;
+          previewLink.href = fullUrl;
+          if (previewMeta) {
+            previewMeta.textContent = p.verification_file_name ? ('File: ' + p.verification_file_name) : 'Stored privately for administrator review.';
+          }
+          previewBox.style.display = 'flex';
+        } else {
+          previewBox.style.display = 'none';
+        }
       }
     }
 
@@ -1137,6 +1179,12 @@ document.addEventListener('DOMContentLoaded', function() {
       if (window.showPortalFlash) window.showPortalFlash('error', m);
       return;
     }
+    if (newPwd.length < 8 || !/[A-Z]/.test(newPwd) || !/[0-9]/.test(newPwd) || !/[^A-Za-z0-9\s]/.test(newPwd)) {
+      const m = 'Password must be at least 8 characters and include 1 uppercase letter, 1 number, and 1 special character.';
+      setPwAlert('error', m);
+      if (window.showPortalFlash) window.showPortalFlash('error', m);
+      return;
+    }
     if (newPwd !== conf) {
       const m = 'Your passwords do not match.';
       setPwAlert('error', m);
@@ -1271,6 +1319,17 @@ document.addEventListener('DOMContentLoaded', function() {
     if (btn) { btn.disabled = true; btn.textContent = 'Uploading...'; }
 
     try {
+      const allowedTypes = ['image/jpeg', 'image/png', 'image/webp'];
+      if (!allowedTypes.includes((file.type || '').toLowerCase())) {
+        if (window.showPortalFlash) window.showPortalFlash('error', 'Unsupported format. Only JPG, PNG, or WEBP images are allowed.');
+        input.value = '';
+        return;
+      }
+      if (file.size > 5 * 1024 * 1024) {
+        if (window.showPortalFlash) window.showPortalFlash('error', 'Verification image must be under 5 MB.');
+        input.value = '';
+        return;
+      }
       const fd = new FormData();
       fd.append('action', 'upload_verification');
       fd.append('verification_doc', file, file.name);
@@ -1285,11 +1344,14 @@ document.addEventListener('DOMContentLoaded', function() {
       }
       const data = await res.json().catch(() => null);
       if (!res.ok || !data || !data.success) {
-        throw new Error((data && data.message) || 'Failed to upload verification document.');
+        throw new Error((data && data.message) || 'Failed to upload verification image.');
       }
       if (lastLoadedProfile) {
         lastLoadedProfile.verification_status = 'pending_review';
         lastLoadedProfile.verification_reason = null;
+        if (data.verification_image_url) lastLoadedProfile.verification_image_url = data.verification_image_url;
+        if (data.verification_file_id) lastLoadedProfile.verification_file_id = data.verification_file_id;
+        lastLoadedProfile.verification_file_name = file.name;
         applyUserProfileToUI(lastLoadedProfile);
       }
       if (window.showPortalFlash) window.showPortalFlash('success', data.message || 'Verification document uploaded.');
@@ -1364,11 +1426,15 @@ document.addEventListener('DOMContentLoaded', function() {
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:16px;">
         <div class="form-group">
           <label class="form-label" for="onboardCity">City / Municipality <span style="color:#E0553D;">*</span></label>
-          <input type="text" id="onboardCity" class="form-input" maxlength="100" placeholder="e.g. Quezon City">
+          <select id="onboardCity" class="form-input" required>
+            <option value="">Select City / Municipality</option>
+          </select>
         </div>
         <div class="form-group">
           <label class="form-label" for="onboardBarangay">Barangay / Locality <span style="color:#E0553D;">*</span></label>
-          <input type="text" id="onboardBarangay" class="form-input" maxlength="100" placeholder="e.g. Central">
+          <select id="onboardBarangay" class="form-input" required disabled>
+            <option value="">Select a city first</option>
+          </select>
         </div>
       </div>
       <div id="requesterOnboardAlert" role="alert" style="display:none;margin-bottom:14px;padding:10px 12px;border-radius:8px;font-size:12.5px;"></div>
@@ -1388,8 +1454,16 @@ document.addEventListener('DOMContentLoaded', function() {
     const cityEl  = document.getElementById('onboardCity');
     const brgyEl  = document.getElementById('onboardBarangay');
     if (phoneEl && !phoneEl.value) phoneEl.value = (document.getElementById('profPhone')?.value || '');
-    if (cityEl && !cityEl.value)   cityEl.value  = (document.getElementById('profCity')?.value || '');
-    if (brgyEl && !brgyEl.value)   brgyEl.value  = (document.getElementById('profBarangay')?.value || '');
+    if (cityEl && brgyEl && !cityEl.value) {
+      const pCity = document.getElementById('profCity')?.value || '';
+      const pBrgy = document.getElementById('profBarangay')?.value || '';
+      if (window.ICD_LOCATIONS && typeof window.ICD_LOCATIONS.setLocationPair === 'function') {
+        window.ICD_LOCATIONS.setLocationPair(cityEl, brgyEl, pCity, pBrgy);
+      } else {
+        cityEl.value = pCity;
+        brgyEl.value = pBrgy;
+      }
+    }
     const alertEl = document.getElementById('requesterOnboardAlert');
     if (alertEl) { alertEl.style.display = 'none'; alertEl.textContent = ''; }
     modal.style.display = 'flex';
@@ -1471,8 +1545,17 @@ document.addEventListener('DOMContentLoaded', function() {
 
         // Sync updated contact info to profile form & localStorage
         if (document.getElementById('profPhone')) document.getElementById('profPhone').value = phone;
-        if (document.getElementById('profCity')) document.getElementById('profCity').value = city;
-        if (document.getElementById('profBarangay')) document.getElementById('profBarangay').value = brgy;
+        if (window.ICD_LOCATIONS && typeof window.ICD_LOCATIONS.setLocationPair === 'function') {
+          window.ICD_LOCATIONS.setLocationPair(
+            document.getElementById('profCity'),
+            document.getElementById('profBarangay'),
+            city,
+            brgy
+          );
+        } else {
+          if (document.getElementById('profCity')) document.getElementById('profCity').value = city;
+          if (document.getElementById('profBarangay')) document.getElementById('profBarangay').value = brgy;
+        }
         try {
           const u = JSON.parse(localStorage.getItem('icd_user') || '{}');
           u.phone = phone; u.city = city; u.barangay = brgy; u.can_request = true;

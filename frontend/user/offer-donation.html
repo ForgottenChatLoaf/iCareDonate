@@ -316,12 +316,16 @@
             <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:16px;">
               <div class="form-group">
                 <label class="form-label" for="pickup_city">City / Municipality <span style="color:var(--coral, #E0553D);">*</span></label>
-                <input type="text" id="pickup_city" name="pickup_city" class="form-input" required value="Quezon City">
+                <select id="pickup_city" name="pickup_city" class="form-input" required>
+                  <option value="">Select City / Municipality</option>
+                </select>
               </div>
 
               <div class="form-group">
                 <label class="form-label" for="pickup_barangay">Barangay <span style="color:var(--coral, #E0553D);">*</span></label>
-                <input type="text" id="pickup_barangay" name="pickup_barangay" class="form-input" required value="Barangay Central">
+                <select id="pickup_barangay" name="pickup_barangay" class="form-input" required disabled>
+                  <option value="">Select a city first</option>
+                </select>
               </div>
             </div>
           </div>
@@ -329,7 +333,8 @@
           <!-- 4. Photo Upload -->
           <div style="margin-bottom:32px;">
             <h3 style="font-size:16px;font-weight:700;color:var(--text, #1E293B);border-bottom:1px solid var(--border, #E2E8F0);padding-bottom:8px;margin-bottom:16px;">
-              4. Item Photo
+              4. Item Photo <span style="color:var(--coral, #E0553D);">*</span>
+              <span class="badge badge-danger" style="font-size:11px;vertical-align:middle;margin-left:6px;">Photo Required</span>
             </h3>
 
             <div class="file-dropzone" id="offer-dropzone" style="border:2px dashed #CBD5E1;border-radius:10px;padding:32px 20px;text-align:center;background:#F8FAFC;cursor:pointer;transition:all 0.2s ease;">
@@ -406,11 +411,10 @@ document.addEventListener('DOMContentLoaded', function() {
       if (donorPhone && (!donorPhone.value || donorPhone.value === '0917-555-0192')) {
         donorPhone.value = u.phone || '0917-555-0192';
       }
-      if (city && (!city.value || city.value === 'Quezon City')) {
-        city.value = u.city || 'Quezon City';
-      }
-      if (brgy && (!brgy.value || brgy.value === 'Barangay Central')) {
-        brgy.value = u.barangay || 'Barangay Central';
+      if (city && brgy && !city.value) {
+        if (window.ICD_LOCATIONS && typeof window.ICD_LOCATIONS.setLocationPair === 'function') {
+          window.ICD_LOCATIONS.setLocationPair(city, brgy, u.city || '', u.barangay || '');
+        }
       }
     } catch(e) {}
   }
@@ -582,6 +586,10 @@ document.addEventListener('DOMContentLoaded', function() {
       }
     });
 
+    window.icd_getOfferPhotoCount = function() {
+      return selectedPhotos.length;
+    };
+
     window.icd_resetOfferPhotos = function() {
       selectedPhotos = [];
       fileInput.value = '';
@@ -707,6 +715,28 @@ document.addEventListener('DOMContentLoaded', function() {
       }
       if (!barangay) {
         addErr(brgyEl, 'Barangay', 'Please enter your barangay.');
+      }
+
+      const photoInputEl = document.getElementById('item-image');
+      const offerDzEl = document.getElementById('offer-dropzone');
+      const offerFileErrEl = document.getElementById('offer-file-error');
+      const photoCnt = (typeof window.icd_getOfferPhotoCount === 'function')
+        ? window.icd_getOfferPhotoCount()
+        : (photoInputEl && photoInputEl.files ? photoInputEl.files.length : 0);
+      if (photoCnt < 1) {
+        const photoMsg = 'Please upload at least 1 photo of the donated item (JPG, PNG, or WEBP up to 5MB).';
+        if (offerDzEl) offerDzEl.style.borderColor = '#DC2626';
+        if (offerFileErrEl) {
+          offerFileErrEl.textContent = photoMsg;
+          offerFileErrEl.style.display = 'block';
+        }
+        errors.push({ el: offerDzEl || photoInputEl, label: 'Item Photo', msg: photoMsg });
+      } else {
+        if (offerDzEl) offerDzEl.style.borderColor = '#CBD5E1';
+        if (offerFileErrEl) {
+          offerFileErrEl.textContent = '';
+          offerFileErrEl.style.display = 'none';
+        }
       }
 
       if (errors.length > 0) {

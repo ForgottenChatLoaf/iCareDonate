@@ -14,6 +14,8 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/../includes/auth.php';
 require_once __DIR__ . '/../includes/locations_psgc.php';
+require_once __DIR__ . '/../includes/disposable_domains.php';
+require_once __DIR__ . '/../includes/file_storage.php';
 require_once __DIR__ . '/../includes/database.php';
 
 header('Content-Type: application/json; charset=utf-8');
@@ -142,24 +144,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             if (array_key_exists('city', $payload) || array_key_exists('barangay', $payload)) {
                 $city = array_key_exists('city', $payload) ? $getScalar($payload, 'city') : (string)($currentUser['city'] ?? '');
                 $barangay = array_key_exists('barangay', $payload) ? $getScalar($payload, 'barangay') : (string)($currentUser['barangay'] ?? '');
-                if ($city !== '' || $barangay !== '') {
-                    $locCheck = icd_psgc_validate_location($city, $barangay, '', false);
-                    if (!$locCheck['valid']) {
-                        http_response_code(422);
-                        echo json_encode(['success' => false, 'field' => $locCheck['field'] ?? 'city', 'message' => $locCheck['error']]);
-                        exit;
-                    }
-                    $city = $locCheck['city'];
-                    $barangay = $locCheck['barangay'];
+                $locCheck = icd_psgc_validate_location($city, $barangay, '', true);
+                if (!$locCheck['valid']) {
+                    http_response_code(422);
+                    echo json_encode(['success' => false, 'field' => $locCheck['field'] ?? 'city', 'message' => $locCheck['error']]);
+                    exit;
                 }
-                if (array_key_exists('city', $payload)) {
-                    $setParts[] = 'city = :city';
-                    $params[':city'] = $city !== '' ? $city : null;
-                }
-                if (array_key_exists('barangay', $payload)) {
-                    $setParts[] = 'barangay = :brgy';
-                    $params[':brgy'] = $barangay !== '' ? $barangay : null;
-                }
+                $city = $locCheck['city'];
+                $barangay = $locCheck['barangay'];
+                $setParts[] = 'city = :city';
+                $params[':city'] = $city;
+                $setParts[] = 'barangay = :brgy';
+                $params[':brgy'] = $barangay;
             }
 
             if ($isAdminUser && array_key_exists('department', $payload)) {
@@ -180,11 +176,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
 
             if (array_key_exists('email', $payload)) {
-                if ($email === '' || mb_strlen($email) > 255 || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
+                $emailCheck = icd_validate_email_strict($email);
+                if (!$emailCheck['valid']) {
                     http_response_code(422);
-                    echo json_encode(['success' => false, 'message' => 'Please enter a valid email address.']);
+                    echo json_encode(['success' => false, 'field' => 'email', 'message' => $emailCheck['error'] ?? 'Please enter a valid email address.']);
                     exit;
                 }
+                $email = $emailCheck['email'];
                 $dupStmt = $pdo->prepare('SELECT id FROM users WHERE LOWER(email) = LOWER(:email) AND id != :uid LIMIT 1');
                 $dupStmt->execute([':email' => $email, ':uid' => $userId]);
                 if ($dupStmt->fetch()) {
@@ -392,72 +390,22 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         if ($action === 'upload_verification') {
             $file = $_FILES['verification_doc'] ?? null;
-            if (!$file || !is_array($file) || ($file['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK) {
-                $errCode = (int)($file['error'] ?? UPLOAD_ERR_NO_FILE);
-                $msg = ($errCode === UPLOAD_ERR_INI_SIZE || $errCode === UPLOAD_ERR_FORM_SIZE)
-                    ? 'Verification document exceeds the 5 MB upload limit.'
-                    : 'Please select a valid verification document (JPEG, PNG, WebP, or PDF).';
+            if (!$file || !is_array($file) || ($file['error'] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_NO_FILE) {
                 http_response_code(422);
-                echo json_encode(['success' => false, 'message' => $msg]);
+                echo json_encode(['success' => false, 'message' => 'Please upload a valid verification image (JPG, PNG, or WEBP up to 5 MB).']);
                 exit;
             }
-            $size = (int)($file['size'] ?? 0);
-            if ($size <= 0 || $size > 5 * 1024 * 1024) {
+            $vImg = icd_validate_uploaded_image($file, 5 * 1024 * 1024);
+            if (empty($vImg['ok'])) {
                 http_response_code(422);
-                echo json_encode(['success' => false, 'message' => 'Verification document must be between 1 byte and 5 MB.']);
+                echo json_encode(['success' => false, 'message' => $vImg['error'] ?? 'Invalid verification image. Only JPG, PNG, or WEBP up to 5 MB are allowed.']);
                 exit;
-            }
-            $origName = (string)($file['name'] ?? '');
-            if (preg_match('/\.(php|phtml|phar|exe|sh|bat|cmd|js|html?|svg)\./i', $origName)) {
-                http_response_code(422);
-                echo json_encode(['success' => false, 'message' => 'Invalid filename. Double extensions are not permitted.']);
-                exit;
-            }
-            $tmpPath = (string)($file['tmp_name'] ?? '');
-            $finfo = finfo_open(FILEINFO_MIME_TYPE);
-            $mime = $finfo ? (string)finfo_file($finfo, $tmpPath) : '';
-            if ($finfo) finfo_close($finfo);
-
-            $allowed = [
-                'image/jpeg'      => 'jpg',
-                'image/png'       => 'png',
-                'image/webp'      => 'webp',
-                'application/pdf' => 'pdf',
-            ];
-            if (!isset($allowed[$mime])) {
-                http_response_code(422);
-                echo json_encode(['success' => false, 'message' => 'Unsupported format. Please upload JPEG, PNG, WebP, or PDF.']);
-                exit;
-            }
-            if ($mime === 'application/pdf') {
-                $head = @file_get_contents($tmpPath, false, null, 0, 5);
-                if ($head !== '%PDF-') {
-                    http_response_code(422);
-                    echo json_encode(['success' => false, 'message' => 'Invalid or corrupt PDF document.']);
-                    exit;
-                }
-            } else {
-                $imgInfo = @getimagesize($tmpPath);
-                if ($imgInfo === false || empty($imgInfo[0]) || empty($imgInfo[1]) || $imgInfo[0] > 8000 || $imgInfo[1] > 8000) {
-                    http_response_code(422);
-                    echo json_encode(['success' => false, 'message' => 'Invalid or oversized image dimensions.']);
-                    exit;
-                }
             }
 
-            $storageDir = __DIR__ . '/../storage/private_verification';
-            if (!is_dir($storageDir)) {
-                @mkdir($storageDir, 0750, true);
-            }
-            $htaccessPath = $storageDir . '/.htaccess';
-            if (!file_exists($htaccessPath)) {
-                @file_put_contents($htaccessPath, "<IfModule mod_authz_core.c>\n  Require all denied\n</IfModule>\n<IfModule !mod_authz_core.c>\n  Order allow,deny\n  Deny from all\n</IfModule>\n");
-            }
-
-            $destFile = $storageDir . '/verif_' . (int)$userId . '_' . bin2hex(random_bytes(12)) . '.' . $allowed[$mime];
-            if (!@move_uploaded_file($tmpPath, $destFile)) {
+            $fileId = icd_store_uploaded_file($pdo, (int)$userId, 'verification_evidence', 'user_verification', (int)$userId, $vImg);
+            if ($fileId <= 0) {
                 http_response_code(500);
-                echo json_encode(['success' => false, 'message' => 'Could not store verification document securely.']);
+                echo json_encode(['success' => false, 'message' => 'Could not store verification image securely.']);
                 exit;
             }
 
@@ -465,9 +413,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 ->execute([':uid' => $userId]);
 
             echo json_encode([
-                'success'             => true,
-                'verification_status' => 'pending_review',
-                'message'             => 'Verification document uploaded securely and queued for administrator review.',
+                'success'                => true,
+                'verification_status'    => 'pending_review',
+                'verification_file_id'   => $fileId,
+                'verification_image_url' => 'actions/verification_image.php?user_id=' . (int)$userId . '&v=' . $fileId,
+                'verification_file_name' => (string)($vImg['original_name'] ?? 'verification_image'),
+                'message'                => 'Verification image uploaded securely and queued for administrator review.',
             ]);
             exit;
         }
@@ -504,6 +455,12 @@ try {
         'can_request' => $hasRequesterContact,
         'is_admin'    => $isAdminUser,
     ];
+    $vRow = icd_get_latest_uploaded_file($pdo, 'verification_evidence', 'user_verification', (int)$userId, false);
+    if ($vRow !== null) {
+        $profile['verification_file_id'] = (int)$vRow['id'];
+        $profile['verification_image_url'] = 'actions/verification_image.php?user_id=' . (int)$userId . '&v=' . (int)$vRow['id'];
+        $profile['verification_file_name'] = (string)($vRow['original_name'] ?? 'verification_image');
+    }
     echo json_encode(['success' => true, 'profile' => $profile]);
 } catch (Throwable $e) {
     http_response_code(500);

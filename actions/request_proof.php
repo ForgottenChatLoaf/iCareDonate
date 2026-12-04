@@ -51,40 +51,55 @@ if ($pdo === null) {
 }
 
 try {
+    $requestedType = strtolower(trim((string)($_GET['type'] ?? 'proof')));
+    $isSupportingPdf = ($requestedType === 'supporting_pdf');
+
     $stmt = $pdo->prepare("
         SELECT r.id,
                r.requester_id,
                r.proof_file_id,
-               r.proof_file_path,
-               uf.mime_type,
-               uf.sha256_hex,
-               uf.file_data,
-               uf.original_name
+               r.proof_file_path
         FROM requests r
-        LEFT JOIN uploaded_files uf
-               ON uf.id = r.proof_file_id
-              AND uf.purpose = 'request_proof'
         WHERE r.id = :rid
         LIMIT 1
     ");
     $stmt->execute([':rid' => $requestId]);
-    $row = $stmt->fetch(PDO::FETCH_ASSOC);
+    $reqRow = $stmt->fetch(PDO::FETCH_ASSOC);
 
-    if (!$row) {
+    if (!$reqRow) {
         http_response_code(404);
         header('Content-Type: application/json; charset=utf-8');
         echo json_encode(['success' => false, 'message' => 'Assistance request not found.']);
         exit;
     }
 
-    $isOwner = ((int)$row['requester_id'] === $viewerId);
+    $isOwner = ((int)$reqRow['requester_id'] === $viewerId);
     if (!$isOwner) {
         // Delegates to existing authoritative DB admin authorization check (exits 403 if not admin)
         requireAdminApi($pdo);
     }
 
+    $row = null;
+    if ($isSupportingPdf) {
+        $row = icd_get_latest_uploaded_file($pdo, 'request_supporting_pdf', 'request', $requestId, true);
+    } else {
+        if (!empty($reqRow['proof_file_id'])) {
+            $fStmt = $pdo->prepare("
+                SELECT mime_type, sha256_hex, file_data, original_name
+                FROM uploaded_files
+                WHERE id = :fid AND purpose = 'request_proof'
+                LIMIT 1
+            ");
+            $fStmt->execute([':fid' => (int)$reqRow['proof_file_id']]);
+            $row = $fStmt->fetch(PDO::FETCH_ASSOC) ?: null;
+        }
+        if ($row === null) {
+            $row = icd_get_latest_uploaded_file($pdo, 'request_proof', 'request', $requestId, true);
+        }
+    }
+
     $asAttachment = !empty($_GET['download']);
-    $blob = $row['file_data'] ?? null;
+    $blob = $row ? ($row['file_data'] ?? null) : null;
     if (is_resource($blob)) {
         $blob = stream_get_contents($blob);
     }
@@ -99,11 +114,12 @@ try {
             'image/webp'      => 'webp',
         ];
         $ext = $extMap[$mime] ?? 'bin';
+        $suffix = $isSupportingPdf ? '-supporting.' : '-proof.';
         icd_stream_binary_response(
             $blob,
             $mime,
             $sha,
-            'request-' . $requestId . '-proof.' . $ext,
+            'request-' . $requestId . $suffix . $ext,
             false,
             $asAttachment
         );

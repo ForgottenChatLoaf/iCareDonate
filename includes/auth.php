@@ -164,14 +164,17 @@ function icd_verify_csrf_request(?array $payload = null): bool {
  * Returns null if valid, or a user-facing error message if invalid.
  */
 function icd_validate_password_policy(string $password): ?string {
-    if (strlen($password) < 8) {
+    if (trim($password) === '' || strlen($password) < 8) {
         return 'Password must be at least 8 characters long.';
     }
-    if (!preg_match('/[A-Za-z]/', $password) || !preg_match('/[0-9]/', $password)) {
-        return 'Password must contain at least one letter and one number.';
+    if (!preg_match('/[A-Z]/', $password)) {
+        return 'Password must include at least one uppercase letter (A-Z).';
     }
-    if (trim($password) === '') {
-        return 'Password cannot be empty or whitespace.';
+    if (!preg_match('/[0-9]/', $password)) {
+        return 'Password must include at least one number (0-9).';
+    }
+    if (!preg_match('/[^A-Za-z0-9\s]/', $password)) {
+        return 'Password must include at least one special character (e.g., @, #, $, !, %, &, *).';
     }
     return null;
 }

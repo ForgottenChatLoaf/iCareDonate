@@ -20,6 +20,7 @@ require_once __DIR__ . '/../includes/auth.php';
 require_once __DIR__ . '/../includes/database.php';
 require_once __DIR__ . '/../includes/admin_auth.php';
 require_once __DIR__ . '/../includes/rate_limiter.php';
+require_once __DIR__ . '/../includes/disposable_domains.php';
 
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store, no-cache, must-revalidate');
@@ -285,11 +286,13 @@ if ($method === 'POST') {
                 echo json_encode(['success' => false, 'error' => 'Name can only contain letters, spaces, periods, hyphens, and apostrophes.']);
                 exit;
             }
-            if (!filter_var($userEmail, FILTER_VALIDATE_EMAIL)) {
+            $emailCheck = icd_validate_email_strict($userEmail);
+            if (!$emailCheck['valid']) {
                 http_response_code(422);
-                echo json_encode(['success' => false, 'error' => 'Please provide a valid email address.']);
+                echo json_encode(['success' => false, 'error' => $emailCheck['error'] ?? 'Please provide a valid email address.']);
                 exit;
             }
+            $userEmail = $emailCheck['email'];
         }
 
         $stmt = $pdo->prepare('INSERT INTO support_tickets (user_id, name, email, subject, category, message, status, priority, created_at, updated_at)

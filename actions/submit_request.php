@@ -275,9 +275,11 @@ try {
         exit;
     }
 
-    // Require and validate proof file BEFORE inserting request (stored in TiDB uploaded_files)
+    // Require and validate proof IMAGE BEFORE inserting request (stored in TiDB uploaded_files)
+    // PDF documents cannot substitute for the required image; PDF may be attached separately as supporting_pdf.
     $validatedProof = null;
-    $proofFilePath = null;
+    $validatedPdf   = null;
+    $proofFilePath  = null;
     $proofFile = $_FILES['proof_file'] ?? ($_FILES['proof'] ?? ($_FILES['proof_doc'] ?? null));
     if (!$proofFile || !is_array($proofFile) || empty($proofFile['name'])) {
         $pdo->rollBack();
@@ -285,18 +287,34 @@ try {
         echo json_encode([
             'success' => false,
             'field'   => 'proof_file',
-            'message' => 'Please upload a verification proof document or image (PDF, PNG, JPG, or WEBP up to 5MB).',
+            'message' => 'Please upload a supporting proof image (JPG, PNG, or WEBP up to 5MB).',
         ]);
         exit;
     }
-    $vProof = icd_validate_uploaded_proof($proofFile, 5 * 1024 * 1024);
+    $vProof = icd_validate_uploaded_image($proofFile, 5 * 1024 * 1024);
     if (empty($vProof['ok'])) {
         $pdo->rollBack();
         http_response_code(422);
-        echo json_encode(['success' => false, 'field' => 'proof_file', 'message' => $vProof['error'] ?? 'Invalid proof document.']);
+        echo json_encode(['success' => false, 'field' => 'proof_file', 'message' => $vProof['error'] ?? 'Invalid proof image. Only JPG, PNG, or WEBP up to 5MB are allowed.']);
         exit;
     }
     $validatedProof = $vProof;
+
+    $supPdf = $_FILES['supporting_pdf'] ?? null;
+    if ($supPdf && is_array($supPdf) && ($supPdf['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_NO_FILE) {
+        $vPdf = icd_validate_uploaded_proof($supPdf, 5 * 1024 * 1024);
+        if (empty($vPdf['ok']) || ($vPdf['mime'] ?? '') !== 'application/pdf') {
+            $pdo->rollBack();
+            http_response_code(422);
+            echo json_encode([
+                'success' => false,
+                'field'   => 'supporting_pdf',
+                'message' => 'Additional supporting attachment must be a valid PDF document under 5MB.',
+            ]);
+            exit;
+        }
+        $validatedPdf = $vPdf;
+    }
 
     // If donationId passed, verify it exists, is approved, and does NOT belong to the requester (F-04)
     $finalDonationId = null;
@@ -367,6 +385,9 @@ try {
         $proofEndpoint = 'actions/request_proof.php?request_id=' . $newRequestId;
         $pdo->prepare("UPDATE requests SET proof_file_id = :pfid, proof_file_path = :pfp WHERE id = :rid")
             ->execute([':pfid' => $proofFileId, ':pfp' => $proofEndpoint, ':rid' => $newRequestId]);
+    }
+    if ($validatedPdf !== null) {
+        icd_store_uploaded_file($pdo, $userId, 'request_supporting_pdf', 'request', $newRequestId, $validatedPdf);
     }
 
     // 8. Generate Automated System Notification for Requester

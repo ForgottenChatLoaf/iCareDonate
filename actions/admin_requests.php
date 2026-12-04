@@ -73,6 +73,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         switch ($action) {
             case 'approve_proof':
+                $hasProof = !empty($request['proof_file_id']) || trim((string)($request['proof_file_path'] ?? '')) !== '';
+                if (!$hasProof) {
+                    http_response_code(422);
+                    echo json_encode([
+                        'success' => false,
+                        'code'    => 'INCOMPLETE_EVIDENCE',
+                        'message' => 'Cannot approve request: supporting proof document or image is missing.',
+                    ]);
+                    exit;
+                }
                 $pdo->beginTransaction();
                 $stmtUpdate = $pdo->prepare("UPDATE requests SET status = 'approved', updated_at = NOW() WHERE id = :id");
                 $stmtUpdate->execute([':id' => $requestId]);

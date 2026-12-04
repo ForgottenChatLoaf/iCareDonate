@@ -83,7 +83,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     try {
         // Find existing donation
-        $stmtFind = $pdo->prepare('SELECT id, donor_id, title, description, category, quantity, city, location, status FROM donations WHERE id = :id LIMIT 1');
+        $stmtFind = $pdo->prepare('SELECT id, donor_id, title, description, category, quantity, city, location, image_url, status FROM donations WHERE id = :id LIMIT 1');
         $stmtFind->execute([':id' => $donationId]);
         $donation = $stmtFind->fetch();
 
@@ -114,6 +114,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $hasLoc = trim((string)($donation['city'] ?? '')) !== '' || trim((string)($donation['location'] ?? '')) !== '';
                 if (!$hasLoc) {
                     $missingFields[] = 'pickup location/city';
+                }
+                $hasPhoto = trim((string)($donation['image_url'] ?? '')) !== '';
+                if (!$hasPhoto) {
+                    try {
+                        $imgCntStmt = $pdo->prepare('SELECT COUNT(*) FROM donation_images WHERE donation_id = :did');
+                        $imgCntStmt->execute([':did' => $donationId]);
+                        $hasPhoto = ((int)$imgCntStmt->fetchColumn() > 0);
+                    } catch (PDOException $e) {}
+                }
+                if (!$hasPhoto) {
+                    $missingFields[] = 'at least 1 item photo';
                 }
                 if (!empty($missingFields)) {
                     http_response_code(422);

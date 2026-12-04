@@ -288,13 +288,30 @@
             </div>
 
             <div class="form-group" style="margin-bottom:16px;">
-              <label class="form-label">Upload Proof of Need Document <span style="color:var(--coral, #E0553D);">*</span></label>
+              <label class="form-label">Upload Supporting Proof Image <span style="color:var(--coral, #E0553D);">*</span> <span class="badge badge-danger" style="font-size:11px;vertical-align:middle;margin-left:6px;">Image Required</span></label>
               <div id="proof-dropzone" style="border:2px dashed #CBD5E1;border-radius:10px;padding:24px;text-align:center;background:#F8FAFC;cursor:pointer;transition:all 0.15s ease;">
-                <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="margin:0 auto 8px;color:var(--color-primary, #1F4FA3);"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" x2="8" y1="13" y2="13"/><line x1="16" x2="8" y1="17" y2="17"/></svg>
-                <div style="font-weight:600;font-size:13.5px;color:var(--text, #1E293B);" id="proof-label-text">Click to choose verification file (Indigency / Valid ID)</div>
-                <div style="font-size:12px;color:#64748B;margin-top:3px;">PDF, PNG, JPG, or WEBP up to 5MB</div>
-                <input type="file" id="req-proof-file" style="display:none;" accept=".pdf,image/*">
+                <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="margin:0 auto 8px;color:var(--color-primary, #1F4FA3);"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+                <div style="font-weight:600;font-size:13.5px;color:var(--text, #1E293B);" id="proof-label-text">Click to choose supporting proof image (Indigency / Valid ID photo)</div>
+                <div style="font-size:12px;color:#64748B;margin-top:3px;">JPG, PNG, or WEBP image up to 5MB (PDF cannot substitute for the required image)</div>
+                <input type="file" id="req-proof-file" style="display:none;" accept="image/jpeg,image/png,image/webp">
               </div>
+              <div id="proof-preview-wrap" style="display:none;margin-top:10px;padding:10px 12px;border:1px solid var(--border, #CBD5E1);border-radius:8px;background:#FFFFFF;align-items:center;gap:12px;">
+                <img id="proof-preview-img" src="" alt="Proof preview" style="display:none;width:56px;height:56px;object-fit:cover;border-radius:6px;border:1px solid #E2E8F0;flex-shrink:0;">
+                <div style="flex:1;min-width:0;">
+                  <div id="proof-preview-name" style="font-size:13px;font-weight:600;color:#1E293B;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;"></div>
+                  <div id="proof-preview-size" style="font-size:11.5px;color:#64748B;"></div>
+                </div>
+                <button type="button" id="btn-remove-proof" class="btn btn-outline-danger btn-sm" style="font-size:12px;padding:4px 10px;">Remove</button>
+              </div>
+            </div>
+
+            <div class="form-group" style="margin-bottom:16px;">
+              <label class="form-label" for="req-supporting-pdf">Additional Supporting PDF Attachment <span style="font-size:12px;font-weight:400;color:#64748B;">(Optional)</span></label>
+              <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+                <input type="file" id="req-supporting-pdf" class="form-input" accept="application/pdf,.pdf" style="flex:1;min-width:220px;padding:7px 10px;">
+                <button type="button" id="btn-clear-pdf" class="btn btn-outline btn-sm" style="display:none;font-size:12px;padding:5px 10px;">Remove PDF</button>
+              </div>
+              <div style="font-size:11.5px;color:#64748B;margin-top:4px;">Optional PDF document (max 5MB) in addition to the required proof image above.</div>
             </div>
           </div>
 
@@ -324,11 +341,15 @@
             <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:16px;">
               <div class="form-group">
                 <label class="form-label" for="req-city">City / Municipality <span style="color:var(--coral, #E0553D);">*</span></label>
-                <input type="text" id="req-city" name="city" class="form-input" required maxlength="100" placeholder="e.g. Quezon City">
+                <select id="req-city" name="city" class="form-input" required>
+                  <option value="">Select City / Municipality</option>
+                </select>
               </div>
               <div class="form-group">
                 <label class="form-label" for="req-barangay">Barangay / Locality <span style="color:var(--coral, #E0553D);">*</span></label>
-                <input type="text" id="req-barangay" name="barangay" class="form-input" required placeholder="e.g. Barangay Central">
+                <select id="req-barangay" name="barangay" class="form-input" required disabled>
+                  <option value="">Select a city first</option>
+                </select>
               </div>
             </div>
 
@@ -406,11 +427,10 @@ document.addEventListener('DOMContentLoaded', function() {
       if (contactInput && !contactInput.value) {
         contactInput.value = u.phone || '';
       }
-      if (cityInput && !cityInput.value) {
-        cityInput.value = u.city || '';
-      }
-      if (brgyInput && !brgyInput.value) {
-        brgyInput.value = u.barangay || '';
+      if (cityInput && brgyInput && !cityInput.value) {
+        if (window.ICD_LOCATIONS && typeof window.ICD_LOCATIONS.setLocationPair === 'function') {
+          window.ICD_LOCATIONS.setLocationPair(cityInput, brgyInput, u.city || '', u.barangay || '');
+        }
       }
       if (addrInput && !addrInput.value) {
         addrInput.value = u.address || '';
@@ -497,20 +517,91 @@ document.addEventListener('DOMContentLoaded', function() {
     }
   }
 
-  // 3. Dropzone file upload preview
+  // 3. Dropzone file upload preview & remove/replace
   const dropzone = document.getElementById('proof-dropzone');
   const fileInput = document.getElementById('req-proof-file');
   const labelText = document.getElementById('proof-label-text');
+  const previewWrap = document.getElementById('proof-preview-wrap');
+  const previewImg = document.getElementById('proof-preview-img');
+  const previewName = document.getElementById('proof-preview-name');
+  const previewSize = document.getElementById('proof-preview-size');
+  const removeProofBtn = document.getElementById('btn-remove-proof');
+
+  function resetProofSelection() {
+    if (fileInput) fileInput.value = '';
+    if (labelText) labelText.textContent = 'Click to choose supporting proof image (Indigency / Valid ID photo)';
+    if (dropzone) {
+      dropzone.style.borderColor = '#CBD5E1';
+      dropzone.style.background = '#F8FAFC';
+    }
+    if (previewWrap) previewWrap.style.display = 'none';
+    if (previewImg) { previewImg.src = ''; previewImg.style.display = 'none'; }
+  }
+
+  const pdfInput = document.getElementById('req-supporting-pdf');
+  const clearPdfBtn = document.getElementById('btn-clear-pdf');
+  if (pdfInput && clearPdfBtn) {
+    pdfInput.addEventListener('change', () => {
+      const pf = pdfInput.files && pdfInput.files[0];
+      if (!pf) { clearPdfBtn.style.display = 'none'; return; }
+      if (pf.type !== 'application/pdf' && !/\.pdf$/i.test(pf.name || '')) {
+        if (window.showPortalFlash) window.showPortalFlash('error', 'Additional attachment must be a PDF file.');
+        pdfInput.value = '';
+        clearPdfBtn.style.display = 'none';
+        return;
+      }
+      if (pf.size > 5 * 1024 * 1024) {
+        if (window.showPortalFlash) window.showPortalFlash('error', 'Additional PDF attachment exceeds the 5MB limit.');
+        pdfInput.value = '';
+        clearPdfBtn.style.display = 'none';
+        return;
+      }
+      clearPdfBtn.style.display = 'inline-flex';
+    });
+    clearPdfBtn.addEventListener('click', () => {
+      pdfInput.value = '';
+      clearPdfBtn.style.display = 'none';
+    });
+  }
 
   if (dropzone && fileInput) {
     dropzone.addEventListener('click', () => fileInput.click());
     fileInput.addEventListener('change', () => {
-      if (fileInput.files && fileInput.files[0]) {
-        labelText.textContent = 'Selected: ' + fileInput.files[0].name + ' (' + Math.round(fileInput.files[0].size / 1024) + ' KB)';
-        dropzone.style.borderColor = 'var(--color-primary, #1F4FA3)';
-        dropzone.style.background = '#EFF6FF';
+      const f = fileInput.files && fileInput.files[0];
+      if (!f) { resetProofSelection(); return; }
+      const allowedProofTypes = ['image/jpeg', 'image/png', 'image/webp'];
+      if (f.size > 5 * 1024 * 1024) {
+        if (window.showPortalFlash) window.showPortalFlash('error', 'Proof image exceeds the 5MB limit.');
+        resetProofSelection();
+        return;
+      }
+      if (!allowedProofTypes.includes((f.type || '').toLowerCase())) {
+        if (window.showPortalFlash) window.showPortalFlash('error', 'Unsupported format. Please upload a JPG, PNG, or WEBP image (PDF cannot substitute for the required image).');
+        resetProofSelection();
+        return;
+      }
+      labelText.textContent = 'Selected: ' + f.name + ' (' + Math.round(f.size / 1024) + ' KB)';
+      dropzone.style.borderColor = 'var(--color-primary, #1F4FA3)';
+      dropzone.style.background = '#EFF6FF';
+      if (previewWrap) {
+        previewWrap.style.display = 'flex';
+        if (previewName) previewName.textContent = f.name;
+        if (previewSize) previewSize.textContent = (f.size < 1048576 ? Math.round(f.size / 1024) + ' KB' : (f.size / 1048576).toFixed(1) + ' MB');
+        if (previewImg) {
+          if (f.type.startsWith('image/')) {
+            const reader = new FileReader();
+            reader.onload = (ev) => { previewImg.src = ev.target.result; previewImg.style.display = 'block'; };
+            reader.readAsDataURL(f);
+          } else {
+            previewImg.src = '';
+            previewImg.style.display = 'none';
+          }
+        }
       }
     });
+  }
+  if (removeProofBtn) {
+    removeProofBtn.addEventListener('click', resetProofSelection);
   }
 
   // 4. Pending Submission Restriction Check
@@ -675,12 +766,23 @@ document.addEventListener('DOMContentLoaded', function() {
         addErr(contactEl, 'Contact Number', 'Please enter a valid 11-digit mobile contact number (e.g. 0960-213-2833).');
       }
 
-      if (!city || !cityPattern.test(city)) {
-        addErr(cityEl, 'City / Municipality', 'City / Municipality contains invalid characters.');
-      }
-
-      if (!barangay) {
-        addErr(barangayEl, 'Barangay', 'Please enter your barangay for coordination.');
+      if (window.ICD_LOCATIONS) {
+        const cRes = window.ICD_LOCATIONS.validateCity(city);
+        if (!cRes.valid) {
+          addErr(cityEl, 'City / Municipality', cRes.message);
+        } else {
+          const bRes = window.ICD_LOCATIONS.validateBarangay(city, barangay, true);
+          if (!bRes.valid) {
+            addErr(barangayEl, 'Barangay', bRes.message);
+          }
+        }
+      } else {
+        if (!city) {
+          addErr(cityEl, 'City / Municipality', 'Please select your City / Municipality.');
+        }
+        if (!barangay) {
+          addErr(barangayEl, 'Barangay', 'Please select your Barangay.');
+        }
       }
 
       if (!address || address.length < 5) {
@@ -690,14 +792,18 @@ document.addEventListener('DOMContentLoaded', function() {
       const proofFileInput = document.getElementById('req-proof-file');
       const proofFile = proofFileInput && proofFileInput.files ? proofFileInput.files[0] : null;
       const dropzoneEl = document.getElementById('proof-dropzone');
+      const allowedImgTypes = ['image/jpeg', 'image/png', 'image/webp'];
       if (!proofFile) {
         if (dropzoneEl) dropzoneEl.style.borderColor = '#DC2626';
-        addErr(dropzoneEl || proofTypeEl, 'Proof of Need Document', 'Please upload a verification proof document or image (PDF, PNG, JPG, or WEBP up to 5MB).');
+        addErr(dropzoneEl || proofTypeEl, 'Supporting Proof Image', 'Please upload a supporting proof image (JPG, PNG, or WEBP up to 5MB).');
+      } else if (!allowedImgTypes.includes((proofFile.type || '').toLowerCase())) {
+        if (dropzoneEl) dropzoneEl.style.borderColor = '#DC2626';
+        addErr(dropzoneEl || proofTypeEl, 'Supporting Proof Image', 'Supporting proof must be a JPG, PNG, or WEBP image (PDF cannot substitute).');
       } else {
         if (dropzoneEl) dropzoneEl.style.borderColor = '#CBD5E1';
         if (proofFile.size > 5 * 1024 * 1024) {
           if (dropzoneEl) dropzoneEl.style.borderColor = '#DC2626';
-          addErr(dropzoneEl || proofTypeEl, 'Proof of Need Document', 'Proof file exceeds the 5MB limit.');
+          addErr(dropzoneEl || proofTypeEl, 'Supporting Proof Image', 'Proof image exceeds the 5MB limit.');
         }
       }
 
@@ -727,6 +833,11 @@ document.addEventListener('DOMContentLoaded', function() {
       fd.append('unit', unit || 'packs');
       fd.append('reason', reason);
       fd.append('proof_type', proofType);
+      const supPdfInput = document.getElementById('req-supporting-pdf');
+      const supPdfFile = supPdfInput && supPdfInput.files ? supPdfInput.files[0] : null;
+      if (supPdfFile) {
+        fd.append('supporting_pdf', supPdfFile, supPdfFile.name);
+      }
       fd.append('requester_name', fullName);
       fd.append('contact_number', contact);
       fd.append('barangay', barangay);

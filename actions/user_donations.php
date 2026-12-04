@@ -502,14 +502,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 exit;
             }
 
-            if ($activeClaims > 0 && (int)$imgRow['is_primary'] === 1) {
-                $cntStmt = $pdo->prepare('SELECT COUNT(*) FROM donation_images WHERE donation_id = :did');
-                $cntStmt->execute([':did' => $donationId]);
-                if ((int)$cntStmt->fetchColumn() <= 1) {
-                    http_response_code(409);
-                    echo json_encode(['success' => false, 'message' => 'Cannot remove the only primary image while active claims exist. Upload another image first.']);
-                    exit;
-                }
+            $cntStmt = $pdo->prepare('SELECT COUNT(*) FROM donation_images WHERE donation_id = :did');
+            $cntStmt->execute([':did' => $donationId]);
+            if ((int)$cntStmt->fetchColumn() <= 1) {
+                http_response_code(422);
+                echo json_encode(['success' => false, 'message' => 'At least 1 item photo is required. Upload a replacement image before removing the last one.']);
+                exit;
             }
 
             $pdo->prepare('DELETE FROM donation_images WHERE id = :iid AND donation_id = :did')

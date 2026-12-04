@@ -221,6 +221,16 @@ if ($singleFallback && is_array($singleFallback) && !empty($singleFallback['name
     $photoQueue[] = $singleFallback;
 }
 
+if (empty($photoQueue)) {
+    http_response_code(422);
+    echo json_encode([
+        'success' => false,
+        'field'   => 'item_photos',
+        'message' => 'Please upload at least one clear photo of the donated item (JPG, PNG, or WEBP up to 5MB).',
+    ]);
+    exit;
+}
+
 if (count($photoQueue) > 4) {
     http_response_code(422);
     echo json_encode(['success' => false, 'message' => 'You may upload a maximum of 4 photographs per donation.']);

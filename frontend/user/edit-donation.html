@@ -289,13 +289,17 @@
 
             <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:14px;">
               <div class="form-group">
-                <label class="form-label" for="edit-city">City / Municipality</label>
-                <input type="text" id="edit-city" class="form-input" required maxlength="100" oninput="this.value=this.value.replace(/[0-9]/g,'')">
+                <label class="form-label" for="edit-city">City / Municipality <span style="color:var(--coral, #E0553D);">*</span></label>
+                <select id="edit-city" class="form-input" required>
+                  <option value="">Select City / Municipality</option>
+                </select>
               </div>
 
               <div class="form-group">
-                <label class="form-label" for="edit-barangay">Barangay</label>
-                <input type="text" id="edit-barangay" class="form-input" required maxlength="100">
+                <label class="form-label" for="edit-barangay">Barangay <span style="color:var(--coral, #E0553D);">*</span></label>
+                <select id="edit-barangay" class="form-input" required disabled>
+                  <option value="">Select a city first</option>
+                </select>
               </div>
             </div>
 
@@ -624,8 +628,17 @@ document.addEventListener('DOMContentLoaded', function() {
       syncExpiryInputs();
 
       document.getElementById('edit-handover').value = d.pickup_method || d.handover_method || 'pickup';
-      document.getElementById('edit-city').value = d.city || d.pickup_city || '';
-      document.getElementById('edit-barangay').value = d.barangay || d.pickup_barangay || '';
+      if (window.ICD_LOCATIONS && typeof window.ICD_LOCATIONS.setLocationPair === 'function') {
+        window.ICD_LOCATIONS.setLocationPair(
+          document.getElementById('edit-city'),
+          document.getElementById('edit-barangay'),
+          d.city || d.pickup_city || '',
+          d.barangay || d.pickup_barangay || ''
+        );
+      } else {
+        document.getElementById('edit-city').value = d.city || d.pickup_city || '';
+        document.getElementById('edit-barangay').value = d.barangay || d.pickup_barangay || '';
+      }
       document.getElementById('edit-location').value = d.designated_location || d.location || '';
 
       currentImages = Array.isArray(d.images) ? d.images : [];
@@ -665,8 +678,25 @@ document.addEventListener('DOMContentLoaded', function() {
     }
 
     const cityVal = document.getElementById('edit-city').value.trim();
-    if (!cityVal || !/^[\p{L}\s.'-]+$/u.test(cityVal)) {
-      setEditAlert('error', 'City / Municipality must contain letters only.');
+    const brgyVal = document.getElementById('edit-barangay').value.trim();
+    if (window.ICD_LOCATIONS) {
+      const cCheck = window.ICD_LOCATIONS.validateCity(cityVal);
+      if (!cCheck.valid) {
+        setEditAlert('error', cCheck.message);
+        return;
+      }
+      const bCheck = window.ICD_LOCATIONS.validateBarangay(cityVal, brgyVal, true);
+      if (!bCheck.valid) {
+        setEditAlert('error', bCheck.message);
+        return;
+      }
+    } else if (!cityVal || !brgyVal) {
+      setEditAlert('error', 'Please select both City / Municipality and Barangay.');
+      return;
+    }
+
+    if (!Array.isArray(currentImages) || currentImages.length === 0) {
+      setEditAlert('error', 'At least 1 donation item photo is required before saving.');
       return;
     }
 
